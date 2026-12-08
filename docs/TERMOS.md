@@ -24,6 +24,7 @@ Os termos mudam. Volta a lê-los antes da primeira publicação e sempre que ent
 | Páginas vigiadas | ver "watch" abaixo | — | cinzento, a favor | depende da página | 5 de 6 a responder |
 | Meetup | [termos](https://help.meetup.com/hc/en-us/articles/360027447252), 1 out 2026 | **proíbe o URL de pesquisa** (`/*?keywords=*`) | cinzento, contra | **proibido** | fora |
 | Eventbrite | Terms of Service §13.1, 20 ago 2025 | permite a página de pesquisa | **proibido** | **proibido** | fora |
+| Starfield Labs (ex-lablab.ai) | [termos](https://starfieldlabs.ai/terms), sem data | permite as páginas; proíbe `/api/` | **proibido** fora do servidor MCP (pede conta) | **proibido** | fora |
 | DrivenData | [termos](https://www.drivendata.org/termsofuse/), 7 ago 2014 | permite `/competitions/` | **proibido** | **proibido** | fora |
 
 **Regra para a página pública (Fase 2):** só entram as fontes com "Publicar" permitido ou cinzento a favor. As que estão em cinzento contra (MLH, Zindi, Topcoder, HackUPC) só entram depois de perguntar à fonte.
@@ -157,6 +158,12 @@ Legenda:
   - Os eventos do Meetup em Lisboa chegam pelo hackathonmaxxing.
 - **Eventbrite:** a secção 13.1 proíbe "scrape, crawl, or employ any automated means".
 - **DrivenData:** os termos proíbem "any robot, spider or other automatic device".
+
+## Starfield Labs (fora)
+
+- **Lido a 8 dez 2026.** A página `/ai-hackathons` tem a lista em JSON-LD. O robots só proíbe `/api/`.
+- **Os termos (secção 8)** proíbem "automated means beyond the MCP server and the access you granted to an agent". O único acesso automático permitido é pelo servidor MCP, ligado a uma conta.
+- **Conclusão:** fica de fora, porque a regra 3 não deixa usar login. Os eventos que interessarem (por exemplo, o Dark Factory) entram à mão no Sheet.
 
 ## O que a página pública mostra (todas as fontes)
 

@@ -1,0 +1,27 @@
+# Perfil de exemplo (público). Copia para perfil.yaml (que está no .gitignore) e ajusta.
+# É usado na elegibilidade e no ranking; a página pública usa este perfil genérico.
+
+pessoa:
+  base: Lisboa, Portugal
+  estudante:
+    instituicao: universidade portuguesa
+    nivel: licenciatura
+  idade_minima_ok: true
+
+formatos_aceites: [remoto, presencial, hibrido]
+locais_presenciais: [Lisboa]
+
+exclusoes: []        # ex.: {organizador: X, motivo: "faço parte da organização"}
+
+indisponivel: []     # ex.: {data: 2027-01-15, motivo: exame}
+
+equipa: []
+
+ranking:
+  criterios:
+    - premio_por_inscrito
+    - total_e_numero_de_premios
+    - peso_cv
+    - horas_estimadas
+    - prazo_compativel
+  peso_cv_organizadores: {}

@@ -1,0 +1,163 @@
+# Medição das fontes (8 dez 2026)
+
+Feita com pedidos GET reais (`curl`):
+- User-Agent `hackathon-research/0.1`;
+- no máximo 1 pedido por segundo por site;
+- sem login nem cookies.
+
+Serve para quem escrever os adaptadores (Fase 1) não ter de medir tudo outra vez. **[M]** = medido; **[I]** = inferido.
+
+## Plataformas globais
+
+### Devpost [M]
+
+**Lista:** `GET https://devpost.com/api/hackathons?status[]=upcoming&status[]=open&page=N`
+- Com curl dá 200: o CORS só existe no browser.
+- 9 por página por omissão. Com `per_page=100` devolve 40, que é o teto.
+- Havia 152 abertos ou futuros, 56 deles com `challenge_type[]=in-person`.
+
+**Chaves de cada hackathon:**
+- `id`, `title`, `url`, `organization_name`;
+- `displayed_location{icon,location}`, `open_state`, `thumbnail_url`, `analytics_identifier`;
+- `time_left_to_submission`, `submission_period_dates` (texto, por exemplo "Oct 27 - Dec 22, 2026");
+- `themes[{id,name}]`, `prize_amount` (string HTML com o símbolo, $ ou ₹), `prizes_counts{cash,other}`, `registrations_count`;
+- `featured`, `winners_announced`, `submission_gallery_url`, `start_a_submission_url`;
+- `invite_only`, `eligibility_requirement_invite_only_description`, `managed_by_devpost_badge`.
+
+**Não tem** o tamanho da equipa nem o prazo de inscrição.
+
+**Histórico:** `status[]=ended` tem `total_count` 14 338. A página 1500 já tem eventos de 2013–2014. A ordem por omissão não é por data.
+
+**Submissões:**
+- Não há nenhum campo JSON com elas.
+- Calcula-se pela galeria: a última página × 24, mais os que estão nela. É uma inferência: 24 por página [I].
+- Exemplo: o Nebius x NVIDIA tem a galeria com a última página 102 e 15 projetos nela, ou seja, ~2 439 submissões. A página principal diz "Participants (29839)", o que dá ~8%.
+- A galeria só existe depois de o organizador a publicar.
+
+**Regras:** `<sub>.devpost.com/rules` dá 200, com ~169 KB de HTML e ~5 700 palavras. Tem uma secção "Eligibility".
+
+**robots.txt:** permite tudo.
+
+### Devfolio [M]
+
+- `GET https://api.devfolio.co/api/hackathons?filter=application_open&page=1&limit=50` dá 23 abertos.
+- Devolve `count` e `pages`.
+- **Campos:** `reg_ends_at`, `is_online`, `is_hybrid`, cidade e país, lat/lon, `participants_count`, `team_min`, `team_size`, temas e a URL (`<slug>.devfolio.co`).
+- **Prémios:**
+  - `/hackathons/<slug>/prizesAggregate` devolve, por exemplo, `{"USD":1620}`;
+  - `?field=prizes` dá o valor, a moeda e a quantidade.
+- **Não testado [I]:** `/hackathons/<slug>/organizers/public` e um `POST api.devfolio.co/api/search/hackathons`.
+
+### Unstop [M]
+
+- `GET https://unstop.com/api/public/opportunity/search-result?opportunity=hackathons&oppstatus=open&per_page=30&page=1`
+- Paginação ao estilo Laravel (`total`, `last_page`): 202 abertos, 7 167 no total.
+- O `/api/public/*` está permitido explicitamente no robots.
+- **Campos:** `end_regn_dt`, `region` (online/offline/hybrid), `prizes[]` (dinheiro, código da moeda e tipo), `registerCount`, o tamanho mínimo e máximo da equipa, etiquetas de elegibilidade, `tags`, competências e `seo_url`.
+- **Ruído:** traz coisas que não são hackathons (apareceu um "Java training Re-Exam") e é quase tudo na Índia.
+
+### MLH [M]
+
+- `https://www.mlh.com/seasons/2027/events` (o `mlh.io` e o `mlh.com` redirecionam para aqui).
+- O JSON vem dentro do HTML, no Inertia: `<script data-page="app">`.
+- 24 por página, com `upcoming_page=N`. Com `?region=EMEA` aparecem 2.
+- **Campos:** datas ISO, cidade, estado e país, `formatType`, `region`, `hackathon_focus` e a URL.
+- **Sem** organizador, prémio, inscritos nem tamanho de equipa.
+
+### Hack Club [M]
+
+- `GET https://hackathons.hackclub.com/api/events/upcoming`: 14 eventos, sem paginação.
+- **Campos:** datas, cidade e país, lat/lon, `virtual`, `hybrid`, a URL e `mlhAssociated`.
+
+### Taikai [M]
+
+- **A lista em HTML** só mostra eventos terminados.
+- **A página de detalhe** (`taikai.network/en/<org>/hackathons/<slug>`) tem `__NEXT_DATA__` → `challengeBySlug`. Traz:
+  - as etapas do calendário e o `endParticipantRegistrationDate`;
+  - o `prize` e a `prizeCurrency`, o `participantsCount`;
+  - o `maxMembersPerProject` e os `allowedParticipants`;
+  - as `tags` e as `categories`, e o `isClosed`.
+- **O GraphQL** (`api.taikai.network/api/graphql?query=...`, por GET) responde, mas não devolveu eventos recentes. O site deve usar outra query.
+- O robots tem `ai-train=no`.
+
+### Starfield Labs (ex-lablab.ai) [M]
+
+- `https://starfieldlabs.ai/ai-hackathons`: HTML + JSON-LD, 24 cartões, 2 abertos.
+- O detalhe tem JSON-LD do tipo Event.
+- A `/api/` está proibida no robots.
+
+### De fora [M]
+
+| Fonte | Porquê |
+|---|---|
+| DoraHacks | 405 com `x-amzn-waf-action: captcha` em tudo, incluindo o robots.txt |
+| ETHGlobal | 403 com `cf-mitigated: challenge` |
+| HackerEarth | A lista só aparece com JS; o `/chrome-extension/events/` só tinha 1 item |
+| Hackathon.com | Responde, mas tinha 0 eventos online e 0 em Lisboa |
+
+## Lisboa e Portugal
+
+### Luma [M]
+
+- `GET https://api.lu.ma/discover/get-paginated-events?discover_place_api_id=discplace-mgGFFo5EDdyekyE&pagination_limit=100&query=hackathon`
+  - Devolveu 34 resultados, só 1 deles um hackathon.
+  - O `/search/get-results` pede login (401).
+- **Página do evento:** JSON-LD Event e `__NEXT_DATA__`, com a data, o local com geo, o organizador e a descrição.
+
+### Os outros [M]
+
+| Fonte | Como ler | Notas |
+|---|---|---|
+| **hackathonmaxxing** | `https://www.hackathonmaxxing.com/lisbon`: JSON-LD com 40 eventos, mais um `.ics` por evento | Deixa de fora os eventos pagos e os só online. A `/api` está proibida |
+| **Meetup** | `https://www.meetup.com/find/?keywords=hackathon&location=pt--Lisbon&source=EVENTS`: estado Apollo em `__NEXT_DATA__` (13) e JSON-LD (12) | O RSS e o atom estão proibidos. O GraphQL precisa de OAuth |
+| **Eventbrite** | `https://www.eventbrite.pt/d/portugal--lisboa/hackathon/`: JSON-LD ItemList (20) e `__SERVER_DATA__` | A `/api/v3/destination/events/` está **proibida** no robots |
+| **Técnico** | `https://tecnico.ulisboa.pt/pt/eventos/feed/` (RSS do WordPress) | O `pubDate` é a data do evento. Foi a única fonte com o TecStorm'27 |
+| **hackathonhub.eu** | `/hackathons/lisbon` (HTML pré-renderizado) e `sitemap-events.xml` (1 991 URLs, com `lastmod`) | — |
+| **HackathonRadar** | Páginas de detalhe com JSON-LD; sitemap com 4 746 URLs | Não pede login. A `/api/` está proibida |
+| **GDG Lisbon** | `https://gdg.community.dev/gdg-lisbon/` (`__NEXT_DATA__`) | A `/api/` está proibida para todos |
+
+**Bloqueados ou inúteis:**
+- Nova SBE: bloqueio da Incapsula.
+- NOVA IMS: os eventos vêm de `/api/events/pt-PT/2183/1`, que só aceita POST (405 por GET).
+- colabcomps: só com JS.
+- Startup Lisboa: 404, e o robots bloqueia bots de IA.
+- Portugal Tech Week: um só `.ics` com a semana inteira.
+
+**O que existia a 8/12:** 5 eventos.
+- Nova AI Night (14/12);
+- AI Hacking Lisbon (10/12);
+- AI Hackday Lisbon (22/1), só no Eventbrite e no hackathonhub;
+- TecStorm'27 (16/4), só no RSS do Técnico;
+- ETHGlobal Lisbon (out. 2027).
+
+## Competições de ML e do espaço
+
+### Listas com scraper [M]
+
+| Fonte | Como ler | O que se viu |
+|---|---|---|
+| **Zindi** | `https://api.zindi.world/v1/competitions?page=0&per_page=50` (o `api.zindi.africa` faz 308 para aqui) | 10 abertas de 529. Campos: `entries_close_at`, `reward` (texto), `participations_count`, `organization`. O detalhe `/v1/competitions/{id}` dá a equipa máxima, `allow_teams` e as regras |
+| **DrivenData** | `https://www.drivendata.org/competitions/`: atributos `data-*` em cada cartão | O prazo vem codificado como `-1YYYYMMDD`. Também `total_prize_purse` e `joined`. 8 ativas |
+| **Hackster** | `/contests.atom` (5 entradas) e `/contests` em HTML | O valor dos prémios está em "View prizes" |
+| **Topcoder** | `https://api.topcoder.com/v6/challenges` (a v5 dá 404) | Paginação com `x-total` e `Link rel=next`. 0 ativos sem login. Os `prizeSets` vêm em USD por lugar |
+| **Kaggle** | A API e a CLI precisam de uma chave (grátis, pessoal). Sem chave, a página é só JS com reCAPTCHA | A `kaggle competitions list --format json` dá ref, deadline, category, reward e teamCount |
+
+### Páginas a vigiar (hash de um bloco de texto) [M]
+
+| Página | O que se viu |
+|---|---|
+| **NASA Space Apps** | O TLS falha no WSL: falta a raiz "AAA Certificate Services". Não se desligou a verificação. Testar no Actions |
+| **CASSINI** (`https://www.cassini.eu/hackathons/`) | Estava desatualizado: ainda dizia "inscrições abertas" para 27–29/11/2026. Sem hub em Portugal. As inscrições são no Taikai |
+| **ActInSpace** | Diz "Preparations for the 2028 edition" |
+| **Junction** | `https://www.hackjunction.com/api/events` (JSON) tem 1 item, com as datas todas a null |
+| **JunctionX Lisbon** | `https://lisbon.hackjunction.com/news/` (Astro). A 2.ª edição foi a 10–11/10/2026 |
+| **HackUPC** | O JSON-LD está desatualizado (datas de 2024). Usa-se o `<title>` |
+
+### De fora [M]
+
+- Google AI competition: redireciona para o AI Studio.
+- HF competitions: o último é de 2024-06.
+- Calendário da ESA e API da ESA Education: 0 eventos.
+- EU Datathon: 404.
+- Copernicus: só eventos passados.
+- AIcrowd: `Crawl-delay: 10`, e o GPTBot e o ClaudeBot estão proibidos.

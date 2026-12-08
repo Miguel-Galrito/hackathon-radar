@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Pre-commit: bloqueia segredos (gitleaks) e ficheiros privados.
+set -euo pipefail
+
+# 1) Ficheiros privados nunca entram, mesmo com `git add -f`.
+privados='^(CLAUDE\.local\.md|perfil\.yaml|\.env($|\.)|dados/|privado/|docs/PLANO\.md)|\.url$'
+bloqueados=$(git diff --cached --name-only --diff-filter=ACMR | grep -E "$privados" | grep -v '^\.env\.example$' || true)
+if [ -n "$bloqueados" ]; then
+  echo "pre-commit: ficheiros privados no commit (retira-os com git restore --staged):" >&2
+  echo "$bloqueados" >&2
+  exit 1
+fi
+
+# 2) gitleaks sobre o que está staged.
+GL=$(command -v gitleaks || true)
+if [ -z "$GL" ] && [ -n "${LOCALAPPDATA:-}" ]; then
+  # winget instala em Packages\Gitleaks.Gitleaks_*; o PATH só é atualizado em shells novas
+  for c in "$LOCALAPPDATA"/Microsoft/WinGet/Links/gitleaks.exe "$LOCALAPPDATA"/Microsoft/WinGet/Packages/Gitleaks.Gitleaks_*/gitleaks.exe; do
+    [ -x "$c" ] && GL="$c" && break
+  done
+fi
+if [ -z "$GL" ] && [ -x "$HOME/go/bin/gitleaks" ]; then
+  GL="$HOME/go/bin/gitleaks"
+fi
+if [ -z "$GL" ]; then
+  echo "pre-commit: gitleaks não encontrado. Instala-o (Windows: winget install Gitleaks.Gitleaks; Linux/WSL: go install github.com/zricethezav/gitleaks/v8@v8.30.1)." >&2
+  exit 1
+fi
+
+if "$GL" git --help >/dev/null 2>&1; then
+  "$GL" git --pre-commit --staged --redact --no-banner
+else
+  "$GL" protect --staged --redact --no-banner
+fi

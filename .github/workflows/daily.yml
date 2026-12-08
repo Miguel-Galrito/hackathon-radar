@@ -1,0 +1,19 @@
+# Fase 5: o cron diário (ingest → enrich → publish) entra aqui.
+# Por agora só corre à mão e prova que a base de dados se cria.
+name: daily
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go run ./go/cmd/radar migrate --db out/radar.db

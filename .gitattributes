@@ -1,0 +1,6 @@
+# O repo é editado no Windows e corre no WSL/Linux (GitHub Actions): tudo em LF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary

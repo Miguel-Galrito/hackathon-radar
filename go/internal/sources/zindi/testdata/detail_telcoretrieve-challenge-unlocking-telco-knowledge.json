@@ -1,0 +1,83 @@
+{
+ "data": {
+  "end_time": "2027-01-13T22:55:00.000Z",
+  "entries_close_at": "2027-01-06T23:59:00.000Z",
+  "id": "telcoretrieve-challenge-unlocking-telco-knowledge",
+  "is_access_restricted": false,
+  "is_beginner_friendly": false,
+  "is_participant": false,
+  "kind": "competition",
+  "open": true,
+  "organization": "ITU",
+  "participations_count": 891,
+  "reward": "€25 000 EUR",
+  "reward_type": "prize",
+  "sealed": false,
+  "secret_code_required": false,
+  "show_ranks": false,
+  "start_time": "2026-11-13T12:00:00.000Z",
+  "title": "TelcoRetrieve Challenge: Unlocking Telco Knowledge",
+  "cohort": false,
+  "allow_teams": true,
+  "city": null,
+  "country": null,
+  "countrycode": null,
+  "data_type": [
+   "Structured"
+  ],
+  "difficulty": [
+   "Intermediate"
+  ],
+  "entries_closed": false,
+  "helping": [],
+  "helping_countrycode": null,
+  "impact": [
+   "SDG9",
+   "SDG17"
+  ],
+  "industry": [
+   "Telecommunication"
+  ],
+  "leaderboard_participations_count": 340,
+  "max_number_of_participants_per_team": 3,
+  "organization_url": null,
+  "skills": [
+   "Retrieval-Augmented Generation (RAG)",
+   "NLP",
+   "LLM fine-tuning"
+  ],
+  "subtitle": "Can you build an AI system that delivers accurate, trustworthy answers grounded in telco standards?",
+  "topics": [],
+  "type_of_problem": [],
+  "benchmark_submission_private_score": null,
+  "benchmark_submission_private_scoring_rubric": null,
+  "benchmark_submission_public_score": 0.0,
+  "benchmark_submission_public_scoring_rubric": {},
+  "discussions_are_private": false,
+  "error_metric": "multi",
+  "error_metrics": [
+   {
+    "id": "KXMhoY",
+    "name": "Token efficiency"
+   },
+   {
+    "id": "GMOhMW",
+    "name": "Accuracy"
+   }
+  ],
+  "has_benchmark": false,
+  "has_children": false,
+  "is_restricted_for_user": false,
+  "max_rank": 325,
+  "meta_emoji": null,
+  "requires_phone_verification": false,
+  "reveal_time": "2027-01-31T00:00:00.000Z",
+  "rubric_type": "multi",
+  "sealing_time": "2027-02-03T22:55:00.000Z",
+  "show_private_scores": false,
+  "show_submission_count": true,
+  "submissions_closed_at": "2027-01-13T22:25:00.000Z",
+  "supports_rubric": true,
+  "parent": null
+ }
+}

@@ -1,0 +1,356 @@
+{
+ "entries": [
+  {
+   "api_id": "evt-teKbDXYKoEVkERD",
+   "event": {
+    "api_id": "evt-teKbDXYKoEVkERD",
+    "calendar_api_id": "cal-jkdd155x2s6ZyVh",
+    "cover_url": "https://images.lumacdn.com/uploads/ui/aa05e36f-bdb0-4c6e-a7b9-42f11c8dc4f6.png",
+    "end_at": "2026-12-08T18:00:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "Reading Session @ Cafézinho",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": true,
+    "social_image_url": "https://images.lumacdn.com/event-social/jg/1d5892b5-9019-4aad-8ac1-c7c552a203c6.png",
+    "start_at": "2026-12-08T15:00:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "3s4ycy0f",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Lisboa",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "Cafézinho",
+     "country": "Portugal",
+     "place_id": "ChIJ5zG1wOEzGQ0R2sxS2wnTfgY",
+     "localized": {
+      "pt-BR": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Cafézinho",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "Cafézinho, Rua de Arroios 15, 1150-191 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "Rua de Arroios 15, Lisboa"
+      },
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Cafézinho",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "Cafézinho, Rua de Arroios 15, 1150-191 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "Rua de Arroios 15, Lisboa"
+      }
+     },
+     "city_state": "Lisboa, Portugal",
+     "description": "",
+     "sublocality": null,
+     "country_code": "PT",
+     "full_address": "Cafézinho, Rua de Arroios 15, 1150-191 Lisboa, Portugal",
+     "region_short": "Lisboa",
+     "short_address": "Rua de Arroios 15, Lisboa",
+     "place_coordinate": {
+      "latitude": 38.727550199999996,
+      "longitude": -9.136453
+     },
+     "apple_maps_place_id": null,
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.136453,
+     "latitude": 38.727550199999996
+    },
+    "waitlist_enabled": false,
+    "waitlist_status": "disabled"
+   },
+   "cover_image": {
+    "colors": [
+     "#120d08",
+     "#b7a693",
+     "#413a32",
+     "#5e3d2a"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#120d08",
+       "percentage": 15.19
+      },
+      {
+       "color": "#413a32",
+       "percentage": 10.28
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#b7a693",
+       "percentage": 14.61
+      },
+      {
+       "color": "#5e3d2a",
+       "percentage": 5.93
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-jkdd155x2s6ZyVh",
+    "avatar_url": "https://images.lumacdn.com/uploads/kg/4b29db75-fb85-4e32-9879-2bdad93e5152.png",
+    "coordinate": {
+     "longitude": -9.1393366,
+     "latitude": 38.722252399999995
+    },
+    "cover_image_url": "https://images.lumacdn.com/uploads/b6/353a0dcb-63cf-430a-be8e-129ad561757d.png",
+    "description_short": "",
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": null,
+    "instagram_handle": "cafezinho.pt",
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": null,
+    "location": {
+     "city": "Lisbon",
+     "region": null,
+     "country": "Portugal",
+     "place_id": "ChIJO_PkYRozGQ0R0DaQ5L3rAAQ",
+     "timezone": "Europe/Lisbon",
+     "localized": {
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": null,
+       "country": "Portugal"
+      }
+     },
+     "country_code": "PT"
+    },
+    "luma_plan": "free",
+    "luma_plus_active": false,
+    "meta_pixel_id": null,
+    "name": "Cafézinho",
+    "refund_policy": null,
+    "slug": "cafezinho",
+    "social_image_url": null,
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#2b3a12",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": null,
+    "website": null,
+    "youtube_handle": null,
+    "is_personal": false,
+    "timezone": "Europe/Lisbon"
+   },
+   "start_at": "2026-12-08T15:00:00.000Z",
+   "guest_count": 6,
+   "ticket_count": 6,
+   "ticket_info": {
+    "price": {
+     "cents": 600,
+     "currency": "eur",
+     "is_flexible": false
+    },
+    "is_free": false,
+    "max_price": null,
+    "is_sold_out": false,
+    "spots_remaining": 6,
+    "is_near_capacity": false,
+    "require_approval": false
+   },
+   "registration_availability": "open",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": false,
+   "featured_city": {
+    "api_id": "discplace-mgGFFo5EDdyekyE",
+    "name": "Lisbon",
+    "slug": "lisbon"
+   }
+  },
+  {
+   "api_id": "evt-knOoXTky6Vgcvt4",
+   "event": {
+    "api_id": "evt-knOoXTky6Vgcvt4",
+    "calendar_api_id": "cal-ynUDnuJUxnYfBaS",
+    "cover_url": "https://images.lumacdn.com/uploads/mv/782b6506-a082-47b8-a491-833756ea9a34.jpg",
+    "end_at": "2026-12-08T21:30:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "Sketch Club in Anjos",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": true,
+    "social_image_url": "https://images.lumacdn.com/event-social/2w/55304de3-9317-4db1-b587-c975c3a7a85c.png",
+    "start_at": "2026-12-08T19:30:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "tenndhv1",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Lisboa",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "The Practice",
+     "country": "Portugal",
+     "place_id": "ChIJ4w2gRGUzGQ0R3lXDUkfQfKI",
+     "localized": {
+      "en-GB": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "The Practice",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "The Practice, R. Maria Andrade 32, 1170-216 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. Maria Andrade 32, Lisboa"
+      },
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "The Practice",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "The Practice, R. Maria Andrade 32, 1170-216 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. Maria Andrade 32, Lisboa"
+      }
+     },
+     "city_state": "Lisboa, Portugal",
+     "description": "",
+     "sublocality": null,
+     "country_code": "PT",
+     "full_address": "The Practice, R. Maria Andrade 32, 1170-216 Lisboa, Portugal",
+     "region_short": "Lisboa",
+     "short_address": "R. Maria Andrade 32, Lisboa",
+     "place_coordinate": {
+      "latitude": 38.723410699999995,
+      "longitude": -9.1329937
+     },
+     "apple_maps_place_id": "I5A1C79C1385F99C9",
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.1329937,
+     "latitude": 38.723410699999995
+    },
+    "waitlist_enabled": true,
+    "waitlist_status": "enabled"
+   },
+   "cover_image": {
+    "colors": [
+     "#556eab",
+     "#fbfcde",
+     "#131417",
+     "#f5cb3a"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#131417",
+       "percentage": 8.97
+      },
+      {
+       "color": "#fbfcde",
+       "percentage": 33.57
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#556eab",
+       "percentage": 44.04
+      },
+      {
+       "color": "#f5cb3a",
+       "percentage": 3.88
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-ynUDnuJUxnYfBaS",
+    "avatar_url": "https://cdn.lu.ma/avatars-default/community_avatar_15.png",
+    "coordinate": null,
+    "cover_image_url": null,
+    "description_short": null,
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": null,
+    "instagram_handle": null,
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": null,
+    "location": null,
+    "luma_plan": "free",
+    "luma_plus_active": false,
+    "meta_pixel_id": null,
+    "name": "Personal",
+    "refund_policy": null,
+    "slug": null,
+    "social_image_url": null,
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#F31A7C",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": null,
+    "website": null,
+    "youtube_handle": null,
+    "is_personal": true,
+    "timezone": null
+   },
+   "start_at": "2026-12-08T19:30:00.000Z",
+   "guest_count": 12,
+   "ticket_count": 12,
+   "ticket_info": {
+    "price": {
+     "cents": 700,
+     "currency": "eur",
+     "min_cents": 0,
+     "is_flexible": true
+    },
+    "is_free": false,
+    "max_price": null,
+    "is_sold_out": true,
+    "spots_remaining": 0,
+    "is_near_capacity": false,
+    "require_approval": false
+   },
+   "registration_availability": "waitlist",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": true,
+   "featured_city": {
+    "api_id": "discplace-mgGFFo5EDdyekyE",
+    "name": "Lisbon",
+    "slug": "lisbon"
+   }
+  }
+ ],
+ "has_more": true,
+ "next_cursor": "eyJzdiI6IjIwMjYtMTItMTAgMTg6MDA6MDArMDAiLCJmYiI6ImV2dC1DNWZIQk52MmlTZGk0dE0ifQ"
+}

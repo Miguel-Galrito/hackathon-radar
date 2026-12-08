@@ -1,3 +1,3 @@
-// Package runs registará cada execução por fonte na tabela runs (Fase 1):
-// itens, erros, p50/p95 de latência e duração.
+// Package runs regista cada execução do ingest por fonte na tabela runs:
+// estado, contagens de itens, pedidos HTTP, latências p50/p95 e duração.
 package runs

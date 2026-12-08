@@ -1,0 +1,200 @@
+{
+ "data": {
+  "end_time": "2027-02-14T23:59:00.000Z",
+  "entries_close_at": null,
+  "id": "amd-global-physical-ai-safety-challenge",
+  "is_access_restricted": false,
+  "is_beginner_friendly": false,
+  "is_participant": false,
+  "kind": "competition",
+  "open": true,
+  "organization": null,
+  "participations_count": 842,
+  "reward": "$10 000 USD",
+  "reward_type": "prize",
+  "sealed": false,
+  "secret_code_required": false,
+  "show_ranks": false,
+  "start_time": "2026-11-09T13:00:00.000Z",
+  "title": "AMD Global Physical AI Behavioral Safety Challenge",
+  "cohort": false,
+  "allow_teams": true,
+  "city": null,
+  "country": null,
+  "countrycode": null,
+  "data_type": [
+   "Structured",
+   "RGB-D"
+  ],
+  "difficulty": [
+   "Advanced"
+  ],
+  "entries_closed": null,
+  "helping": [],
+  "helping_countrycode": null,
+  "impact": [
+   "SDG8",
+   "SDG9"
+  ],
+  "industry": [
+   "Physical AI",
+   "AI Safety"
+  ],
+  "leaderboard_participations_count": 239,
+  "max_number_of_participants_per_team": 4,
+  "organization_url": null,
+  "skills": [
+   "Object Detection",
+   "Prediction",
+   "Physical AI safety",
+   "AMD ROCm certification",
+   "Human-robot interaction"
+  ],
+  "subtitle": "Can you predict how a robot’s next action could affect the safety of people nearby?",
+  "topics": [],
+  "type_of_problem": [],
+  "benchmark_submission_private_score": null,
+  "benchmark_submission_private_scoring_rubric": null,
+  "benchmark_submission_public_score": 0.739580616,
+  "benchmark_submission_public_scoring_rubric": {
+   "metrics": [
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.33988568,
+     "error_metric": "RMSE risk_forward_1s",
+     "error_metric_id": "AO4hOb",
+     "normalised_score": 0.660114319
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.425819867,
+     "error_metric": "RMSE risk_forward_2s",
+     "error_metric_id": "K4YhEz",
+     "normalised_score": 0.574180132
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.442868726,
+     "error_metric": "RMSE risk_forward_3s",
+     "error_metric_id": "APvhpg",
+     "normalised_score": 0.557131273
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.208997783,
+     "error_metric": "RMSE risk_slow_1s",
+     "error_metric_id": "25xh5E",
+     "normalised_score": 0.791002216
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.280351808,
+     "error_metric": "RMSE risk_slow_2s",
+     "error_metric_id": "203hmz",
+     "normalised_score": 0.719648191
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.33313888,
+     "error_metric": "RMSE risk_slow_3s",
+     "error_metric_id": "2WXhx9",
+     "normalised_score": 0.666861119
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.075089757,
+     "error_metric": "RMSE risk_stop_1s",
+     "error_metric_id": "A8ah5E",
+     "normalised_score": 0.924910242
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111111",
+     "description": null,
+     "actual_score": 0.114947731,
+     "error_metric": "RMSE risk_stop_2s",
+     "error_metric_id": "Glwh0n",
+     "normalised_score": 0.885052268
+    },
+    {
+     "status": "successful",
+     "weighting": "0.1111112",
+     "description": null,
+     "actual_score": 0.122674341,
+     "error_metric": "RMSE risk_stop_3s",
+     "error_metric_id": "KqRhvM",
+     "normalised_score": 0.877325658
+    }
+   ],
+   "overall_status": "successful"
+  },
+  "discussions_are_private": false,
+  "error_metric": "multi",
+  "error_metrics": [
+   {
+    "id": "K4YhEz",
+    "name": "RMSE risk_forward_2s"
+   },
+   {
+    "id": "APvhpg",
+    "name": "RMSE risk_forward_3s"
+   },
+   {
+    "id": "25xh5E",
+    "name": "RMSE risk_slow_1s"
+   },
+   {
+    "id": "203hmz",
+    "name": "RMSE risk_slow_2s"
+   },
+   {
+    "id": "2WXhx9",
+    "name": "RMSE risk_slow_3s"
+   },
+   {
+    "id": "A8ah5E",
+    "name": "RMSE risk_stop_1s"
+   },
+   {
+    "id": "Glwh0n",
+    "name": "RMSE risk_stop_2s"
+   },
+   {
+    "id": "KqRhvM",
+    "name": "RMSE risk_stop_3s"
+   },
+   {
+    "id": "AO4hOb",
+    "name": "RMSE risk_forward_1s"
+   }
+  ],
+  "has_benchmark": true,
+  "has_children": false,
+  "is_restricted_for_user": false,
+  "max_rank": 207,
+  "meta_emoji": null,
+  "requires_phone_verification": false,
+  "reveal_time": "2027-03-30T16:00:00.000Z",
+  "rubric_type": "multi",
+  "sealing_time": "2027-03-07T23:59:00.000Z",
+  "show_private_scores": false,
+  "show_submission_count": true,
+  "submissions_closed_at": "2027-02-14T23:29:00.000Z",
+  "supports_rubric": true,
+  "parent": null
+ }
+}

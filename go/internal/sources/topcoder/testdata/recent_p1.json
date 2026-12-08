@@ -1,0 +1,1023 @@
+[
+ {
+  "id": "870f3e1f-bce1-43e2-9f7f-88284aecbb16",
+  "name": "DLT",
+  "descriptionFormat": "markdown",
+  "projectId": 1001372,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "numOfRegistrants": 0,
+  "numOfSubmissions": 0,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-12-04T09:19:11.589Z",
+  "submissionEndDate": "2026-12-09T09:19:11.589Z",
+  "registrationStartDate": "2026-12-04T09:19:11.589Z",
+  "registrationEndDate": "2026-12-09T09:19:11.589Z",
+  "startDate": "2026-12-04T09:19:11.589Z",
+  "endDate": "2026-12-10T21:19:11.589Z",
+  "status": "DRAFT",
+  "approvalStatus": "PENDING_APPROVAL",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   }
+  ],
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 1
+     }
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "id": "e74f8fe0-29df-41a3-b641-5ba098db9413",
+    "name": "Ethereum",
+    "category": {
+     "id": "f1daa100-b63b-45c1-a638-90fbfc817200",
+     "name": "Blockchain"
+    }
+   },
+   {
+    "id": "32899253-5989-4c33-9948-cad29c9e0ab0",
+    "name": "Node.js",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "16ee1403-8e73-497d-a766-623eefd3c806",
+    "name": "JavaScript",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "ce207fa3-84ce-44c4-b229-78b33c461ee7",
+    "name": "MongoDB",
+    "category": {
+     "id": "38fadd80-8721-4ce0-9387-cb6ad3ce48da",
+     "name": "Database Management"
+    }
+   },
+   {
+    "id": "dd531479-57ec-49ec-be6c-ca8e2b421311",
+    "name": "Software Architecture",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "d0e4760a-6ae2-4e75-9e9e-62f9d7aabdb3",
+    "name": "Tokenization",
+    "category": {
+     "id": "221f4e3f-1ac8-438b-9dc1-977e30656789",
+     "name": "Cybersecurity"
+    }
+   },
+   {
+    "id": "bf6b82de-4c61-4fa5-8676-25cda553feaa",
+    "name": "Systems Design",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "8145bf39-f248-4098-b0f6-a4ea0427e8ac",
+    "name": "Smart Contracts",
+    "category": {
+     "id": "f1daa100-b63b-45c1-a638-90fbfc817200",
+     "name": "Blockchain"
+    }
+   },
+   {
+    "id": "01ce9e68-0fb5-4904-81f5-68ef48648f73",
+    "name": "Middleware",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "43b4024f-4d0c-41f9-b93e-2cf0235e91f2",
+    "name": "Amazon DocumentDB",
+    "category": {
+     "id": "cc346829-c9e4-44a9-996b-34054cf20fec",
+     "name": "Cloud Computing"
+    }
+   },
+   {
+    "id": "e9187ea7-fd4a-4d83-8a55-57fd5e8ade15",
+    "name": "Blockchain",
+    "category": {
+     "id": "f1daa100-b63b-45c1-a638-90fbfc817200",
+     "name": "Blockchain"
+    }
+   },
+   {
+    "id": "79308fb7-b1d2-45a1-a88d-9c47b9e23759",
+    "name": "Software Documentation",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "9cc2af09-3a3c-474b-a00b-d8ce88be05b9",
+    "name": "Document-Oriented Databases",
+    "category": {
+     "id": "e50b1794-e08d-4dc3-a4b1-6b5213c7da8e",
+     "name": "Databases and Data Warehousing"
+    }
+   },
+   {
+    "id": "0a08113c-9d91-4fc5-aa78-4129f7d94c5a",
+    "name": "User Interface (UI) Design",
+    "category": {
+     "id": "3eb5163c-cd3f-4c7d-b059-95c901bc2066",
+     "name": "User Experience Design and Multimedia"
+    }
+   },
+   {
+    "id": "ab224237-8608-4143-80b9-b134ba4f9634",
+    "name": "Custom Backend",
+    "category": {
+     "id": "5aadafad-da63-488e-8499-32b596215789",
+     "name": "Web Development"
+    }
+   },
+   {
+    "id": "f59bcb05-5d3a-4aa9-b50d-114ad05cd085",
+    "name": "Web UI Design",
+    "category": {
+     "id": "5aadafad-da63-488e-8499-32b596215789",
+     "name": "Web Development"
+    }
+   }
+  ],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 0,
+  "numOfSubmitters": 0,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": true,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-12-04T09:19:11.619Z",
+  "updated": "2026-12-04T09:20:01.155Z",
+  "overview": {
+   "totalPrizes": 1,
+   "type": "USD"
+  },
+  "stalled": false
+ },
+ {
+  "id": "4170bd94-996f-40cb-9c2d-c0afd57c3fb0",
+  "name": "Advanced AI & Autonomous Enterprise",
+  "descriptionFormat": "markdown",
+  "projectId": 1001372,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "numOfRegistrants": 0,
+  "numOfSubmissions": 0,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-12-04T09:17:39.503Z",
+  "submissionEndDate": "2026-12-09T09:17:39.503Z",
+  "registrationStartDate": "2026-12-04T09:17:39.503Z",
+  "registrationEndDate": "2026-12-09T09:17:39.503Z",
+  "startDate": "2026-12-04T09:17:39.503Z",
+  "endDate": "2026-12-10T21:17:39.503Z",
+  "status": "DRAFT",
+  "approvalStatus": "PENDING_APPROVAL",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   }
+  ],
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 1
+     }
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "id": "74990079-9e34-4237-bb89-45a9f4a2c41b",
+    "name": "Conversational AI",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "50603fd1-067d-4cf7-9937-1537ba5cc1ca",
+    "name": "Text-To-Speech",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "cae35fc8-2be6-491b-b9f4-8042f213949c",
+    "name": "Speech Synthesis",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "558558a4-4bab-4f24-b6cf-aa8596496a0c",
+    "name": "Computer Vision",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "1199113a-ab82-4a38-942e-5843f22d6019",
+    "name": "WebRTC",
+    "category": {
+     "id": "5aadafad-da63-488e-8499-32b596215789",
+     "name": "Web Development"
+    }
+   },
+   {
+    "id": "ae54d082-04f6-4b78-b9e5-3ee9647136e9",
+    "name": "Profiling",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "be85b096-b841-45b4-a5cb-1d3ee7ce1126",
+    "name": "Docker",
+    "category": {
+     "id": "e2429c1b-7609-49e0-93cc-341a89e12269",
+     "name": "DevOps and Automation"
+    }
+   },
+   {
+    "id": "81295b29-f346-4e1f-948b-3f472f8c5ec4",
+    "name": "Containerization",
+    "category": {
+     "id": "e2429c1b-7609-49e0-93cc-341a89e12269",
+     "name": "DevOps and Automation"
+    }
+   },
+   {
+    "id": "bf6b82de-4c61-4fa5-8676-25cda553feaa",
+    "name": "Systems Design",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "02def3d7-5ba6-4140-9e05-7113327e27c5",
+    "name": "Speech Recognition",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "8d7dc3aa-bc86-4a38-943e-deb1a5966a62",
+    "name": "Debugging",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "37a78482-8866-4b94-8640-ee420daf6944",
+    "name": "Git",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "c4626b6c-3062-47f0-aec1-833b94fe8ba1",
+    "name": "Large Language Modeling",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "070986c1-ded0-43d5-9bd9-e7a6f530a670",
+    "name": "Low Latency",
+    "category": {
+     "id": "cfb17211-2abd-41e1-b169-e90cf038c6a7",
+     "name": "Networking and Telecommunications"
+    }
+   },
+   {
+    "id": "75172337-53b6-4305-b212-b791bb99525f",
+    "name": "Event-Driven Programming",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "88d0658d-eb6d-4f83-9da4-8cc12d84731b",
+    "name": "Real-Time Operating Systems",
+    "category": {
+     "id": "185f4bf3-50de-46af-aaa6-9011872395cf",
+     "name": "Operating Systems"
+    }
+   },
+   {
+    "id": "6104bbc2-10d6-42c1-b84d-6483ea7e6650",
+    "name": "Real-Time Computing",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "79308fb7-b1d2-45a1-a88d-9c47b9e23759",
+    "name": "Software Documentation",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "41ba8c14-b6ca-4e0c-9eb3-f176083d3c17",
+    "name": "WebSocket",
+    "category": {
+     "id": "5aadafad-da63-488e-8499-32b596215789",
+     "name": "Web Development"
+    }
+   },
+   {
+    "id": "d006bbd6-6965-4155-8dc3-253296b53871",
+    "name": "Asynchronous Communication",
+    "category": {
+     "id": "cfb17211-2abd-41e1-b169-e90cf038c6a7",
+     "name": "Networking and Telecommunications"
+    }
+   }
+  ],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 0,
+  "numOfSubmitters": 0,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": true,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-12-04T09:17:39.537Z",
+  "updated": "2026-12-04T09:18:51.071Z",
+  "overview": {
+   "totalPrizes": 1,
+   "type": "USD"
+  },
+  "stalled": false
+ },
+ {
+  "id": "8c3bfe21-53cf-4972-99cb-2f76f199e540",
+  "name": "SpaceTek",
+  "descriptionFormat": "markdown",
+  "projectId": 1001372,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "numOfRegistrants": 0,
+  "numOfSubmissions": 0,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-12-04T09:14:50.587Z",
+  "submissionEndDate": "2026-12-09T09:14:50.587Z",
+  "registrationStartDate": "2026-12-04T09:14:50.587Z",
+  "registrationEndDate": "2026-12-09T09:14:50.587Z",
+  "startDate": "2026-12-04T09:14:50.587Z",
+  "endDate": "2026-12-10T21:14:50.587Z",
+  "status": "DRAFT",
+  "approvalStatus": "PENDING_APPROVAL",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   }
+  ],
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 1
+     }
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "id": "9c468275-a1c1-4b65-bdf4-c2f0ed30e1e2",
+    "name": "Remote Sensing",
+    "category": {
+     "id": "6b9717ef-9520-4507-9039-2acedbec002d",
+     "name": "Geospatial Information Systems (GIS)"
+    }
+   },
+   {
+    "id": "5675d948-e5ed-4a7b-abd0-d1cd5f2c5c71",
+    "name": "Geospatial Analysis",
+    "category": {
+     "id": "6b9717ef-9520-4507-9039-2acedbec002d",
+     "name": "Geospatial Information Systems (GIS)"
+    }
+   },
+   {
+    "id": "0885b710-a123-4129-8914-8fcc136f6078",
+    "name": "Multivariate Analysis",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   },
+   {
+    "id": "51d1c9ba-6fe9-4454-9d02-e4a18559cdca",
+    "name": "Data Validation",
+    "category": {
+     "id": "38fadd80-8721-4ce0-9387-cb6ad3ce48da",
+     "name": "Database Management"
+    }
+   },
+   {
+    "id": "fcbac194-35ab-4a31-aa7c-a2867fff9c4b",
+    "name": "Python",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "8bd53441-8c4d-4021-847c-24dadbaa7a75",
+    "name": "Time Series Analysis And Forecasting",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   },
+   {
+    "id": "5ab4c589-1cb7-448d-998e-9056185070bd",
+    "name": "Raster Graphics",
+    "category": {
+     "id": "3eb5163c-cd3f-4c7d-b059-95c901bc2066",
+     "name": "User Experience Design and Multimedia"
+    }
+   },
+   {
+    "id": "992105aa-f223-40ee-a2b9-24635e6423c5",
+    "name": "Geospatial Mapping",
+    "category": {
+     "id": "6b9717ef-9520-4507-9039-2acedbec002d",
+     "name": "Geospatial Information Systems (GIS)"
+    }
+   },
+   {
+    "id": "ebccefe8-fe92-4116-8c2e-08d2c06646c2",
+    "name": "Geospatial Engineering",
+    "category": {
+     "id": "6b9717ef-9520-4507-9039-2acedbec002d",
+     "name": "Geospatial Information Systems (GIS)"
+    }
+   },
+   {
+    "id": "d73ef8de-97bb-4875-b79c-d1333d703ac9",
+    "name": "Model Validation",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   },
+   {
+    "id": "f338a59e-913d-4143-859a-3f95c6cd902b",
+    "name": "Forecasting",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   },
+   {
+    "id": "87fd250c-2c18-4fa1-87f9-d46cfc2663df",
+    "name": "Geospatial Databases",
+    "category": {
+     "id": "e50b1794-e08d-4dc3-a4b1-6b5213c7da8e",
+     "name": "Databases and Data Warehousing"
+    }
+   },
+   {
+    "id": "cae0a7da-b065-48e1-bdab-ace7bdf9ef43",
+    "name": "Time Series Modeling",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   }
+  ],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 0,
+  "numOfSubmitters": 0,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": true,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-12-04T09:14:50.650Z",
+  "updated": "2026-12-04T09:16:08.836Z",
+  "overview": {
+   "totalPrizes": 1,
+   "type": "USD"
+  },
+  "stalled": false
+ },
+ {
+  "id": "5f8139ad-829a-406f-b020-d178d6d109a5",
+  "name": "Physical AI",
+  "descriptionFormat": "markdown",
+  "projectId": 1001372,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "numOfRegistrants": 0,
+  "numOfSubmissions": 0,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-12-04T09:10:36.384Z",
+  "submissionEndDate": "2026-12-09T09:10:36.384Z",
+  "registrationStartDate": "2026-12-04T09:10:36.384Z",
+  "registrationEndDate": "2026-12-09T09:10:36.384Z",
+  "startDate": "2026-12-04T09:10:36.384Z",
+  "endDate": "2026-12-10T21:10:36.384Z",
+  "status": "DRAFT",
+  "approvalStatus": "PENDING_APPROVAL",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   }
+  ],
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 1
+     }
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "id": "1157473d-8bd9-4b06-abb6-d7d420059cc3",
+    "name": "Ubuntu",
+    "category": {
+     "id": "185f4bf3-50de-46af-aaa6-9011872395cf",
+     "name": "Operating Systems"
+    }
+   },
+   {
+    "id": "558558a4-4bab-4f24-b6cf-aa8596496a0c",
+    "name": "Computer Vision",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "6875763d-b4fa-45dc-a127-f043a78c6949",
+    "name": "Systems Integration",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "8d7dc3aa-bc86-4a38-943e-deb1a5966a62",
+    "name": "Debugging",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "99e5fc45-5fc0-4794-a578-f42dfabcbf74",
+    "name": "Machine Learning",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "37a78482-8866-4b94-8640-ee420daf6944",
+    "name": "Git",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "64b04178-3604-4364-b65b-9ce209d14174",
+    "name": "Machine Learning Methods",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "a855a299-7f8e-4fb5-97ad-def8e0daefb5",
+    "name": "Machine Learning Algorithms",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "79308fb7-b1d2-45a1-a88d-9c47b9e23759",
+    "name": "Software Documentation",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "3ea5ac8c-a045-4d87-af16-20dbab6d9d38",
+    "name": "Machine Learning Model Training",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "1dfdb001-f74f-4b7e-ac80-c84712ef8f2d",
+    "name": "Coordinate Geometry",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   },
+   {
+    "id": "60cf5f65-1137-47e8-a4bc-0a28366c1490",
+    "name": "Automated Machine Learning",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "6ba3f06b-0bb5-4885-a715-69daf189a2ca",
+    "name": "Computer Simulation",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   }
+  ],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 0,
+  "numOfSubmitters": 0,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": true,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-12-04T09:10:36.416Z",
+  "updated": "2026-12-04T09:12:04.263Z",
+  "overview": {
+   "totalPrizes": 1,
+   "type": "USD"
+  },
+  "stalled": false
+ },
+ {
+  "id": "fdf4e58a-d97f-4936-8e67-5746e24db6b3",
+  "name": "Marathon Match 168",
+  "descriptionFormat": "markdown",
+  "projectId": 1001311,
+  "typeId": "929bc408-9cf2-4b3e-ba71-adfbf693046c",
+  "trackId": "c0f5d461-8219-4c14-878a-c3a3f356466d",
+  "timelineTemplateId": "6969125a-a12f-4b89-8de6-e66b0056f36b",
+  "numOfRegistrants": 87,
+  "numOfSubmissions": 52,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": true,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-11-25T06:00:03.235Z",
+  "submissionEndDate": "2026-12-02T06:00:22.133Z",
+  "registrationStartDate": "2026-11-25T06:00:02.136Z",
+  "registrationEndDate": "2026-12-02T06:00:02.398Z",
+  "startDate": "2026-11-25T06:00:02.136Z",
+  "endDate": "2026-12-03T15:01:41.376Z",
+  "status": "COMPLETED",
+  "approvalStatus": "APPROVED",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "true"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   },
+   {
+    "name": "show_data_dashboard",
+    "value": "true"
+   },
+   {
+    "name": "challengeStartMode",
+    "value": "scheduled"
+   }
+  ],
+  "prizeSets": [],
+  "skills": [
+   {
+    "id": "948e5879-e8b7-47cc-bdcf-8d3df639e957",
+    "name": "Algorithm Design",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "57d75dc3-65e2-4037-bfdc-5ad02881c367",
+    "name": "Discrete Event Simulation",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "428c31e4-ae5f-4007-958a-d8dcb713ec5c",
+    "name": "Combinatorial Optimization",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   },
+   {
+    "id": "10a4ead6-8744-434f-b10c-38b58ca0a762",
+    "name": "Search Algorithms",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "874dfff4-7bf4-47f5-a6d7-295b965cbf19",
+    "name": "Data Structures",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "735c6e0c-f93a-465b-8a22-0d97bcf700b7",
+    "name": "Rule-Based Systems",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "17058521-cc71-4bf5-885d-fd92dff91dcd",
+    "name": "Path Finding",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "6afcd6cb-8f15-4c24-8014-f60fbc02a04c",
+    "name": "Video Game Development",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "41090a75-cdb9-4630-be5c-2c891a0aa007",
+    "name": "Pathfinder",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "6ba3f06b-0bb5-4885-a715-69daf189a2ca",
+    "name": "Computer Simulation",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "73d39950-380a-48eb-8a9f-80d08103cc39",
+    "name": "Heuristic Analysis",
+    "category": {
+     "id": "221f4e3f-1ac8-438b-9dc1-977e30656789",
+     "name": "Cybersecurity"
+    }
+   },
+   {
+    "id": "1d17c009-312f-479f-9834-94c93837b3f7",
+    "name": "Game Design",
+    "category": {
+     "id": "3eb5163c-cd3f-4c7d-b059-95c901bc2066",
+     "name": "User Experience Design and Multimedia"
+    }
+   },
+   {
+    "id": "6dcf7d9e-0bc1-44e4-be86-313f1264fe52",
+    "name": "Game Mechanics",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "596f563d-c54e-4a46-9a45-3b212e930e20",
+    "name": "Program Optimization",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "b4a223c4-6a4a-4d2a-8526-488a2ddae0d7",
+    "name": "Heuristic Evaluation",
+    "category": {
+     "id": "3eb5163c-cd3f-4c7d-b059-95c901bc2066",
+     "name": "User Experience Design and Multimedia"
+    }
+   },
+   {
+    "id": "713a95e1-9b5e-4506-847c-e28cdd61f319",
+    "name": "Business Simulation",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   }
+  ],
+  "track": {
+   "id": "c0f5d461-8219-4c14-878a-c3a3f356466d",
+   "name": "Data Science",
+   "track": "DATA_SCIENCE"
+  },
+  "type": {
+   "id": "929bc408-9cf2-4b3e-ba71-adfbf693046c",
+   "name": "Marathon Match"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 609,
+  "numOfSubmitters": 52,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": true,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-11-23T09:59:51.709Z",
+  "updated": "2026-12-03T15:01:41.379Z",
+  "overview": {
+   "totalPrizes": 0
+  },
+  "stalled": false
+ }
+]

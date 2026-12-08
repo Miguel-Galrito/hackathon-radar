@@ -1,0 +1,77 @@
+{
+ "data": {
+  "end_time": "2026-12-13T23:59:00.000Z",
+  "entries_close_at": null,
+  "id": "frugal-tonal-asr-challenge-for-fongbe",
+  "is_access_restricted": false,
+  "is_beginner_friendly": false,
+  "is_participant": false,
+  "kind": "competition",
+  "open": true,
+  "organization": null,
+  "participations_count": 871,
+  "reward": "$5 000 USD",
+  "reward_type": "prize",
+  "sealed": false,
+  "secret_code_required": false,
+  "show_ranks": false,
+  "start_time": "2026-11-20T21:00:00.000Z",
+  "title": "BENIN Fongbe Tonal ASR Challenge",
+  "cohort": false,
+  "allow_teams": true,
+  "city": null,
+  "country": null,
+  "countrycode": null,
+  "data_type": [
+   "Structured"
+  ],
+  "difficulty": [
+   "Intermediate"
+  ],
+  "entries_closed": null,
+  "helping": [
+   "Benin"
+  ],
+  "helping_countrycode": "bj",
+  "impact": [
+   "SDG4",
+   "SDG9",
+   "SDG10"
+  ],
+  "industry": [
+   "Language Technology"
+  ],
+  "leaderboard_participations_count": 444,
+  "max_number_of_participants_per_team": 4,
+  "organization_url": null,
+  "skills": [
+   "Automatic Speech Recognition",
+   "Natural Language Processing",
+   "Multilingual AI"
+  ],
+  "subtitle": "Are you ready to build AI that doesn’t just recognise words, but understands the importance of tone?",
+  "topics": [],
+  "type_of_problem": [],
+  "benchmark_submission_private_score": null,
+  "benchmark_submission_private_scoring_rubric": null,
+  "benchmark_submission_public_score": 0.0,
+  "benchmark_submission_public_scoring_rubric": {},
+  "discussions_are_private": true,
+  "error_metric": "word_error_rate_weighted_normalized",
+  "error_metrics": [],
+  "has_benchmark": false,
+  "has_children": false,
+  "is_restricted_for_user": false,
+  "max_rank": 368,
+  "meta_emoji": null,
+  "requires_phone_verification": false,
+  "reveal_time": "2026-12-14T01:00:00.000Z",
+  "rubric_type": null,
+  "sealing_time": "2027-01-03T23:59:00.000Z",
+  "show_private_scores": false,
+  "show_submission_count": true,
+  "submissions_closed_at": "2026-12-13T23:29:00.000Z",
+  "supports_rubric": false,
+  "parent": null
+ }
+}

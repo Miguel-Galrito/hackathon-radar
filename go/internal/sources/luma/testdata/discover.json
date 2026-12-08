@@ -1,0 +1,1070 @@
+{
+ "entries": [
+  {
+   "api_id": "evt-1PW6s9ZKYch5ZmH",
+   "event": {
+    "api_id": "evt-1PW6s9ZKYch5ZmH",
+    "calendar_api_id": "cal-8nTwHTU9Snn63EB",
+    "cover_url": "https://images.lumacdn.com/uploads/x5/2cae1215-6e98-4108-9654-89199ec461bc.png",
+    "end_at": "2026-12-12T17:00:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "1.º Torneio SudoCrime",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": false,
+    "social_image_url": "https://images.lumacdn.com/event-social/ws/9b63e948-6db0-44c4-a565-6ddabcfd8304.png",
+    "start_at": "2026-12-12T15:00:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "sqd3h383",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Lisboa",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "Livraria Portal",
+     "country": "Portugal",
+     "place_id": "ChIJZ5AA4IszGQ0R3pVPn-ovMuY",
+     "localized": {
+      "pt": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Livraria Portal",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "Livraria Portal, R. Rosa Damasceno 2A, 1900-396 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. Rosa Damasceno 2A, Lisboa"
+      },
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Livraria Portal",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "Livraria Portal, R. Rosa Damasceno 2A, 1900-396 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. Rosa Damasceno 2A, Lisboa"
+      }
+     },
+     "city_state": "Lisboa, Portugal",
+     "description": "",
+     "sublocality": null,
+     "country_code": "PT",
+     "full_address": "Livraria Portal, R. Rosa Damasceno 2A, 1900-396 Lisboa, Portugal",
+     "region_short": "Lisboa",
+     "short_address": "R. Rosa Damasceno 2A, Lisboa",
+     "place_coordinate": {
+      "latitude": 38.7357259,
+      "longitude": -9.1320435
+     },
+     "apple_maps_place_id": null,
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.1320435,
+     "latitude": 38.7357259
+    },
+    "waitlist_enabled": true,
+    "waitlist_status": "active"
+   },
+   "cover_image": {
+    "colors": [
+     "#feedcf",
+     "#d62337",
+     "#252221",
+     "#43a2a9"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#252221",
+       "percentage": 5.19
+      },
+      {
+       "color": "#feedcf",
+       "percentage": 41.83
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#d62337",
+       "percentage": 27.82
+      },
+      {
+       "color": "#43a2a9",
+       "percentage": 0.4
+      },
+      {
+       "color": "#d1a46c",
+       "percentage": 7.37
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-8nTwHTU9Snn63EB",
+    "avatar_url": "https://images.lumacdn.com/uploads/dy/6fb871a0-2cd0-41d8-b395-c3091fcde253.png",
+    "coordinate": null,
+    "cover_image_url": null,
+    "description_short": "",
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": null,
+    "instagram_handle": null,
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": null,
+    "location": null,
+    "luma_plan": "free",
+    "luma_plus_active": false,
+    "meta_pixel_id": null,
+    "name": "Jogos Observador x Guerra e Paz",
+    "refund_policy": null,
+    "slug": null,
+    "social_image_url": null,
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#d52338",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": null,
+    "website": null,
+    "youtube_handle": null,
+    "is_personal": false,
+    "timezone": null
+   },
+   "start_at": "2026-12-12T15:00:00.000Z",
+   "guest_count": 0,
+   "ticket_count": 0,
+   "ticket_info": {
+    "price": null,
+    "is_free": true,
+    "max_price": null,
+    "is_sold_out": true,
+    "spots_remaining": 0,
+    "is_near_capacity": false,
+    "require_approval": true
+   },
+   "registration_availability": "waitlist",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": true,
+   "featured_city": {
+    "api_id": "discplace-mgGFFo5EDdyekyE",
+    "name": "Lisbon",
+    "slug": "lisbon"
+   }
+  },
+  {
+   "api_id": "evt-qAg545PPVHpnlaH",
+   "event": {
+    "api_id": "evt-qAg545PPVHpnlaH",
+    "calendar_api_id": "cal-P2rVG4u6ZSlDgA5",
+    "cover_url": "https://images.lumacdn.com/uploads/1l/f1ea5b0c-a1ce-4bc4-abe5-4a5ddc8eea91.jpg",
+    "end_at": "2026-12-14T22:00:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "Nova AI Night: Build & Break",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": false,
+    "social_image_url": "https://images.lumacdn.com/event-social/aq/b72cbc8e-298b-4879-a559-82219fa63294.png",
+    "start_at": "2026-12-14T12:00:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "w3g9utv9",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Carcavelos",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "Nova School of Business and Economics",
+     "country": "Portugal",
+     "place_id": "ChIJh2YMMRMzGQ0Roeo9BjYMoIw",
+     "localized": {
+      "en-GB": {
+       "city": "Carcavelos",
+       "region": "Lisboa",
+       "address": "Nova School of Business and Economics",
+       "country": "Portugal",
+       "city_state": "Carcavelos, Portugal",
+       "sublocality": null,
+       "full_address": "Nova School of Business and Economics, R. da Holanda 1, 2775-405 Carcavelos, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. da Holanda 1, Carcavelos"
+      },
+      "pt-PT": {
+       "city": "Carcavelos",
+       "region": "Lisboa",
+       "address": "Nova School of Business and Economics",
+       "country": "Portugal",
+       "city_state": "Carcavelos, Portugal",
+       "sublocality": null,
+       "full_address": "Nova School of Business and Economics, R. da Holanda 1, 2775-405 Carcavelos, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. da Holanda 1, Carcavelos"
+      }
+     },
+     "city_state": "Carcavelos, Portugal",
+     "description": "",
+     "sublocality": null,
+     "country_code": "PT",
+     "full_address": "Nova School of Business and Economics, R. da Holanda 1, 2775-405 Carcavelos, Portugal",
+     "region_short": "Lisboa",
+     "short_address": "R. da Holanda 1, Carcavelos",
+     "place_coordinate": {
+      "latitude": 38.6784797,
+      "longitude": -9.3257771
+     },
+     "apple_maps_place_id": "IFA45F2F54768B08",
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.325905846032725,
+     "latitude": 38.67922931608369
+    },
+    "waitlist_enabled": true,
+    "waitlist_status": "enabled"
+   },
+   "cover_image": {
+    "colors": [
+     "#122d56",
+     "#f7f8f8"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#f7f8f8",
+       "percentage": 2.43
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#122d56",
+       "percentage": 16
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-P2rVG4u6ZSlDgA5",
+    "avatar_url": "https://images.lumacdn.com/uploads/uq/b3e25a50-0f0d-42d3-8a26-001cbdd0905d.png",
+    "coordinate": null,
+    "cover_image_url": null,
+    "description_short": null,
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": null,
+    "instagram_handle": null,
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": null,
+    "location": null,
+    "luma_plan": "free",
+    "luma_plus_active": false,
+    "meta_pixel_id": null,
+    "name": "Nova SBE AI CLUB",
+    "refund_policy": null,
+    "slug": null,
+    "social_image_url": null,
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#1a1a1a",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": null,
+    "website": null,
+    "youtube_handle": null,
+    "is_personal": false,
+    "timezone": null
+   },
+   "start_at": "2026-12-14T12:00:00.000Z",
+   "guest_count": 0,
+   "ticket_count": 0,
+   "ticket_info": {
+    "price": null,
+    "is_free": true,
+    "max_price": null,
+    "is_sold_out": false,
+    "spots_remaining": 437,
+    "is_near_capacity": false,
+    "require_approval": true
+   },
+   "registration_availability": "open",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": false,
+   "featured_city": null
+  },
+  {
+   "api_id": "evt-MOH3x0I81O80EUB",
+   "event": {
+    "api_id": "evt-MOH3x0I81O80EUB",
+    "calendar_api_id": "cal-cIL2FvDfGyDzLLI",
+    "cover_url": "https://images.lumacdn.com/api-uploads/t0/661f8bbe-9c3b-4b9a-8a49-e50c7eb2aaf9.png",
+    "end_at": "2027-01-27T21:30:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "AI Builders Lisbon - Jan 27",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": false,
+    "social_image_url": "https://images.lumacdn.com/event-social/ft/acf4c7fa-5ea8-4d38-a667-2fe3d39526b9.png",
+    "start_at": "2027-01-27T18:00:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "lis-jan27",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Lisboa",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "IDEA Spaces - São Sebastião",
+     "country": "Portugal",
+     "place_id": "ChIJpU7S_cczGQ0RQ2KzWv80l7s",
+     "localized": {
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "IDEA Spaces - São Sebastião",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "IDEA Spaces - São Sebastião, Av. António Augusto de Aguiar 122C, 1050-046 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "Av. António Augusto de Aguiar 122C, Lisboa"
+      }
+     },
+     "city_state": "Lisboa, Portugal",
+     "description": "IDEA Spaces - São Sebastião",
+     "sublocality": null,
+     "country_code": "PT",
+     "full_address": "IDEA Spaces - São Sebastião, Av. António Augusto de Aguiar 122C, 1050-046 Lisboa, Portugal",
+     "region_short": "Lisboa",
+     "short_address": "Av. António Augusto de Aguiar 122C, Lisboa",
+     "place_coordinate": {
+      "latitude": 38.733277099999995,
+      "longitude": -9.1526888
+     },
+     "apple_maps_place_id": "IDD64A7949A6619BE",
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.1526888,
+     "latitude": 38.733277099999995
+    },
+    "waitlist_enabled": true,
+    "waitlist_status": "enabled"
+   },
+   "cover_image": {
+    "colors": [
+     "#0d1316",
+     "#5f5950",
+     "#fdfdfd",
+     "#5970a4"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#0d1316",
+       "percentage": 24.68
+      },
+      {
+       "color": "#fdfdfd",
+       "percentage": 10.38
+      },
+      {
+       "color": "#5f5950",
+       "percentage": 11.45
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#fa7b91",
+       "percentage": 0.67
+      },
+      {
+       "color": "#70d4dd",
+       "percentage": 0.61
+      },
+      {
+       "color": "#5970a4",
+       "percentage": 1.5
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-cIL2FvDfGyDzLLI",
+    "avatar_url": "https://images.lumacdn.com/calendars/zb/a71378e0-7676-44ca-b9ea-3fcf8ef5cad7",
+    "coordinate": {
+     "longitude": 4.904139,
+     "latitude": 52.367573
+    },
+    "cover_image_url": "https://images.lumacdn.com/calendar-cover-images/33/c64a6cfc-bea7-4756-a38f-d8f0fbe89909",
+    "description_short": "A self-organizing bunch of AI nerds.\nWe host meetups, hackathons & conferences around the world.",
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": "G-7GSWJEKD11",
+    "instagram_handle": "aibuildersclub",
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": "/company/98731573",
+    "location": {
+     "city": "Amsterdam",
+     "region": "North Holland",
+     "country": "Netherlands",
+     "place_id": "ChIJVXealLU_xkcRja_At0z9AGY",
+     "timezone": "Europe/Amsterdam",
+     "localized": {
+      "nl": {
+       "city": "Amsterdam",
+       "region": "Noord-Holland",
+       "country": "Nederland"
+      }
+     },
+     "country_code": "NL"
+    },
+    "luma_plan": "plus",
+    "luma_plus_active": true,
+    "meta_pixel_id": null,
+    "name": "AI Builders",
+    "refund_policy": null,
+    "slug": "ai-builders",
+    "social_image_url": "https://images.lumacdn.com/calendar-cover-images/7v/60902b42-d041-43ff-9baa-9e93ca6fecb3",
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#1455eb",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": null,
+    "website": "https://aibuilders.club",
+    "youtube_handle": null,
+    "is_personal": false,
+    "timezone": "Europe/Amsterdam"
+   },
+   "start_at": "2027-01-27T18:00:00.000Z",
+   "guest_count": 0,
+   "ticket_count": 0,
+   "ticket_info": {
+    "price": {
+     "cents": 700,
+     "currency": "eur",
+     "min_cents": 0,
+     "is_flexible": true
+    },
+    "is_free": false,
+    "max_price": {
+     "cents": 1400,
+     "currency": "eur"
+    },
+    "is_sold_out": false,
+    "spots_remaining": null,
+    "is_near_capacity": false,
+    "require_approval": true
+   },
+   "registration_availability": "open",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": false,
+   "featured_city": null
+  },
+  {
+   "api_id": "evt-0JuzvFqGa3hxCUs",
+   "event": {
+    "api_id": "evt-0JuzvFqGa3hxCUs",
+    "calendar_api_id": "cal-SACzdBU7tCk30QI",
+    "cover_url": "https://images.lumacdn.com/api-uploads/2g/3ee38086-696d-403d-a602-9fc24c3861fa.png",
+    "end_at": "2026-12-10T22:00:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "Lightning Talks #6: The part AI doesn't do for you @ Kübe",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": true,
+    "social_image_url": "https://images.lumacdn.com/event-social/m3/b53c9c15-93b6-4b12-809f-87508084715a.png",
+    "start_at": "2026-12-10T19:30:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "gawrili6",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Lisboa",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "Kube Coworking | Lisboa",
+     "country": "Portugal",
+     "place_id": "ChIJSSq4i74zGQ0RuoAgIFj3wKU",
+     "localized": {
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Kube Coworking | Lisboa",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": "São João de Brito",
+       "full_address": "Kube Coworking | Lisboa, R. do Centro Cultural 27A, 1700-106 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "Escola dos Mestres, R. do Centro Cultural 27A, Lisboa"
+      }
+     },
+     "city_state": "Lisboa, Portugal",
+     "description": "Metro Alvalade (Green Line), about a 5 minute walk. Near Continente Bom Dia as a landmark. Uber and Bolt both work well. Street parking can be tight.",
+     "sublocality": "São João de Brito",
+     "country_code": "PT",
+     "full_address": "Kube Coworking | Lisboa, R. do Centro Cultural 27A, 1700-106 Lisboa, Portugal",
+     "region_short": "Lisboa",
+     "short_address": "Escola dos Mestres, R. do Centro Cultural 27A, Lisboa",
+     "place_coordinate": {
+      "latitude": 38.7562048,
+      "longitude": -9.142031099999999
+     },
+     "apple_maps_place_id": "IFE88A6E20A44CFC3",
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.142031099999999,
+     "latitude": 38.7562048
+    },
+    "waitlist_enabled": true,
+    "waitlist_status": "enabled"
+   },
+   "cover_image": {
+    "colors": [
+     "#18181b",
+     "#fefefe",
+     "#7c3aed"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#18181b",
+       "percentage": 67.29
+      },
+      {
+       "color": "#fefefe",
+       "percentage": 3.49
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#7c3aed",
+       "percentage": 1
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-SACzdBU7tCk30QI",
+    "avatar_url": "https://images.lumacdn.com/uploads/v6/b7e1aa28-5e37-46f4-a022-424d4356ca56.png",
+    "coordinate": {
+     "longitude": -9.139337,
+     "latitude": 38.722252
+    },
+    "cover_image_url": "https://images.lumacdn.com/uploads/8e/903a0576-991b-41b5-aab5-9891314483a7.png",
+    "description_short": "🟪 In-person nights in Lisbon for people building a career or a business in Portugal. Lightning Talks at Kübe, hosted by Van. Join the community: worktugal.com",
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": null,
+    "instagram_handle": "worktugalpass",
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": "/company/worktugal",
+    "location": {
+     "city": "Lisbon",
+     "region": null,
+     "country": "Portugal",
+     "place_id": "ChIJO_PkYRozGQ0R0DaQ5L3rAAQ",
+     "timezone": "Europe/Lisbon",
+     "localized": {
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": null,
+       "country": "Portugal"
+      }
+     },
+     "country_code": "PT"
+    },
+    "luma_plan": "free",
+    "luma_plus_active": false,
+    "meta_pixel_id": null,
+    "name": "Worktugal",
+    "refund_policy": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "text": "At Worktugal, most of our events and services are currently free, so refunds are not applicable at this time. For any future paid events or memberships, refunds will generally be available for cancellations made up to 48 hours before the event or service start date. Memberships or digital products will typically be non-refundable once activated or accessed, except in cases of service failure or defects.",
+         "type": "text"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "text": "If Worktugal cancels an event or service, participants will receive a full refund or the option to transfer their payment to a future event or service. Refund requests can be sent to ",
+         "type": "text"
+        },
+        {
+         "text": "hello@worktugal.com",
+         "type": "text",
+         "marks": [
+          {
+           "type": "link",
+           "attrs": {
+            "href": "mailto:hello@worktugal.com"
+           }
+          },
+          {
+           "type": "bold"
+          }
+         ]
+        },
+        {
+         "text": " and will be processed within 7–10 business days. For questions or further clarification, please reach out to our team.",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    "slug": "worktugal",
+    "social_image_url": "https://images.lumacdn.com/uploads/vq/8af99ac6-75db-4b28-99fc-a86d8320d85d.png",
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#7c3aed",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": null,
+    "website": "https://worktugal.com/",
+    "youtube_handle": null,
+    "is_personal": false,
+    "timezone": "Europe/Lisbon"
+   },
+   "start_at": "2026-12-10T19:30:00.000Z",
+   "guest_count": 67,
+   "ticket_count": 67,
+   "ticket_info": {
+    "price": null,
+    "is_free": true,
+    "max_price": {
+     "cents": 1300,
+     "currency": "eur"
+    },
+    "is_sold_out": false,
+    "spots_remaining": 3,
+    "is_near_capacity": true,
+    "require_approval": false
+   },
+   "registration_availability": "open",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": false,
+   "featured_city": null
+  },
+  {
+   "api_id": "evt-a8B1YpmkXGu3d0M",
+   "event": {
+    "api_id": "evt-a8B1YpmkXGu3d0M",
+    "calendar_api_id": "cal-aFleKjLOfOq3fyR",
+    "cover_url": "https://images.lumacdn.com/event-covers/fm/33d370e1-0599-4f4a-8098-7190a996da1a",
+    "end_at": "2026-12-11T18:00:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "Co-working for Developers",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": true,
+    "social_image_url": "https://images.lumacdn.com/event-social/63/15ffeed4-012a-45ce-9abc-c6411f017b0e.png",
+    "start_at": "2026-12-11T09:30:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "awup45hs",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Lisboa",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "Casa do Impacto",
+     "country": "Portugal",
+     "place_id": "ChIJc8nOl_ozGQ0Rr_3ni8fUgIk",
+     "localized": {
+      "en-GB": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Casa do Impacto",
+       "country": "Portugal",
+       "city_state": "Lisboa, Lisboa",
+       "sublocality": "Bairro Alto",
+       "full_address": "Casa do Impacto, Tv. de São Pedro 8, 1200-432 Lisboa, Portugal",
+       "short_address": "Tv. de São Pedro 8, Lisboa"
+      },
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Casa do Impacto",
+       "country": "Portugal",
+       "city_state": "Lisboa, Lisboa",
+       "sublocality": "Bairro Alto",
+       "full_address": "Casa do Impacto, Tv. de São Pedro 8, 1200-432 Lisboa, Portugal",
+       "short_address": "Tv. de São Pedro 8, Lisboa"
+      }
+     },
+     "city_state": "Lisboa, Lisboa",
+     "description": "",
+     "sublocality": "Bairro Alto",
+     "country_code": "PT",
+     "full_address": "Casa do Impacto, Tv. de São Pedro 8, 1200-432 Lisboa, Portugal",
+     "short_address": "Tv. de São Pedro 8, Lisboa",
+     "place_coordinate": null,
+     "apple_maps_place_id": "IED9B180084D393D9",
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.1458097,
+     "latitude": 38.714711099999995
+    },
+    "waitlist_enabled": true,
+    "waitlist_status": "active"
+   },
+   "cover_image": {
+    "colors": [
+     "#ede7e2",
+     "#ffd564",
+     "#060606",
+     "#84807d"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#ece7e1",
+       "percentage": 71.84
+      },
+      {
+       "color": "#040303",
+       "percentage": 1.26
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#ffd665",
+       "percentage": 24.7
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-aFleKjLOfOq3fyR",
+    "avatar_url": "https://images.lumacdn.com/calendars/ve/6bc5a81d-5831-4d4d-8ad0-5b907cc159c6",
+    "coordinate": {
+     "longitude": -9.139337,
+     "latitude": 38.722252
+    },
+    "cover_image_url": "https://images.lumacdn.com/calendar-cover-images/vi/42de87f6-ef0d-4e36-9549-f5b62f3f7431",
+    "description_short": "The Lisbon JavaScript Community. Sponsored by Cherrydock and RoundTwenty",
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": null,
+    "instagram_handle": null,
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": "/company/lisboajs",
+    "location": {
+     "city": "Lisbon",
+     "region": null,
+     "country": "Portugal",
+     "place_id": "ChIJO_PkYRozGQ0R0DaQ5L3rAAQ",
+     "timezone": "Europe/Lisbon",
+     "localized": {
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": null,
+       "country": "Portugal"
+      }
+     },
+     "country_code": "PT"
+    },
+    "luma_plan": "free",
+    "luma_plus_active": false,
+    "meta_pixel_id": null,
+    "name": "LisboaJS",
+    "refund_policy": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "text": "Students and anyone currently between jobs can request a ticket refund after the event, as long as they attended or were unable to attend due to an emergency.",
+         "type": "text"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "text": "You can get in touch with us via Luma or through our ",
+         "type": "text"
+        },
+        {
+         "text": "Telegram Community",
+         "type": "text",
+         "marks": [
+          {
+           "type": "link",
+           "attrs": {
+            "href": "https://lisboajs.org/join"
+           }
+          }
+         ]
+        },
+        {
+         "text": ". You can also email us at hi@lisboajs.org",
+         "type": "text"
+        }
+       ]
+      }
+     ]
+    },
+    "slug": "lisboajs",
+    "social_image_url": null,
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#ecfbba",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": "LisboaJS_",
+    "website": "https://lisboajs.org",
+    "youtube_handle": "lisboajs",
+    "is_personal": false,
+    "timezone": "Europe/Lisbon"
+   },
+   "start_at": "2026-12-11T09:30:00.000Z",
+   "guest_count": 0,
+   "ticket_count": 0,
+   "ticket_info": {
+    "price": {
+     "cents": 500,
+     "currency": "eur",
+     "is_flexible": false
+    },
+    "is_free": false,
+    "max_price": {
+     "cents": 1000,
+     "currency": "eur"
+    },
+    "is_sold_out": false,
+    "spots_remaining": 11,
+    "is_near_capacity": false,
+    "require_approval": false
+   },
+   "registration_availability": "open",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": false,
+   "featured_city": null
+  },
+  {
+   "api_id": "evt-MJIw3WNxgh3drvZ",
+   "event": {
+    "api_id": "evt-MJIw3WNxgh3drvZ",
+    "calendar_api_id": "cal-vdDBswiODQMGCKb",
+    "cover_url": "https://images.lumacdn.com/uploads/ta/9989f6f4-ad9a-492b-98cc-c7d044f610de.jpg",
+    "end_at": "2026-12-10T18:00:00.000Z",
+    "event_type": "independent",
+    "hide_rsvp": false,
+    "location_type": "offline",
+    "name": "Super Intelligence Creators Circle Lisbon (Online)",
+    "one_to_one": true,
+    "recurrence_id": null,
+    "show_guest_list": true,
+    "social_image_url": "https://images.lumacdn.com/event-social/p2/caec26c9-369f-45ec-bf71-fa770eb9914e.png",
+    "start_at": "2026-12-10T17:00:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "url": "ps2i54pn",
+    "visibility": "public",
+    "virtual_info": {
+     "has_access": false
+    },
+    "geo_address_info": {
+     "city": "Lisboa",
+     "type": "google",
+     "region": "Lisboa",
+     "address": "Biblioteca de Alcântara - José Dias Coelho",
+     "country": "Portugal",
+     "place_id": "ChIJv6vq1k41GQ0Ri8Tdza6lIRU",
+     "localized": {
+      "en-GB": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Biblioteca de Alcântara - José Dias Coelho",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "Biblioteca de Alcântara - José Dias Coelho, R. José Dias Coelho 27 - 29, 1300-327 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. José Dias Coelho 27 - 29, Lisboa"
+      },
+      "pt-PT": {
+       "city": "Lisboa",
+       "region": "Lisboa",
+       "address": "Biblioteca de Alcântara - José Dias Coelho",
+       "country": "Portugal",
+       "city_state": "Lisboa, Portugal",
+       "sublocality": null,
+       "full_address": "Biblioteca de Alcântara - José Dias Coelho, R. José Dias Coelho 27 - 29, 1300-327 Lisboa, Portugal",
+       "region_short": "Lisboa",
+       "short_address": "R. José Dias Coelho 27 - 29, Lisboa"
+      }
+     },
+     "city_state": "Lisboa, Portugal",
+     "description": "",
+     "sublocality": null,
+     "country_code": "PT",
+     "full_address": "Biblioteca de Alcântara - José Dias Coelho, R. José Dias Coelho 27 - 29, 1300-327 Lisboa, Portugal",
+     "region_short": "Lisboa",
+     "short_address": "R. José Dias Coelho 27 - 29, Lisboa",
+     "place_coordinate": {
+      "latitude": 38.706416100000006,
+      "longitude": -9.177842799999999
+     },
+     "apple_maps_place_id": "IFFE99FE0D4464088",
+     "mode": "shown"
+    },
+    "geo_address_visibility": "public",
+    "coordinate": {
+     "longitude": -9.177842799999999,
+     "latitude": 38.706416100000006
+    },
+    "waitlist_enabled": false,
+    "waitlist_status": "disabled"
+   },
+   "cover_image": {
+    "colors": [
+     "#0c0b17",
+     "#ad6b53",
+     "#fcfdfd",
+     "#3687fb"
+    ],
+    "palette": {
+     "neutral": [
+      {
+       "color": "#0c0b17",
+       "percentage": 37.1
+      },
+      {
+       "color": "#fcfdfd",
+       "percentage": 3.23
+      }
+     ],
+     "vibrant": [
+      {
+       "color": "#3687fb",
+       "percentage": 1.86
+      },
+      {
+       "color": "#ad6b53",
+       "percentage": 5.4
+      }
+     ]
+    }
+   },
+   "calendar": {
+    "access_level": "public",
+    "api_id": "cal-vdDBswiODQMGCKb",
+    "avatar_url": "https://cdn.lu.ma/avatars-default/community_avatar_16.png",
+    "coordinate": null,
+    "cover_image_url": null,
+    "description_short": null,
+    "end_date": null,
+    "event_submission_restriction": "open",
+    "google_measurement_id": null,
+    "instagram_handle": null,
+    "is_blocked": false,
+    "is_verified": false,
+    "launch_status": "launched",
+    "linkedin_handle": null,
+    "location": null,
+    "luma_plan": "free",
+    "luma_plus_active": false,
+    "meta_pixel_id": null,
+    "name": "Personal",
+    "refund_policy": null,
+    "slug": null,
+    "social_image_url": null,
+    "start_date": null,
+    "tax_config": null,
+    "tiktok_handle": null,
+    "tint_color": "#F31A7C",
+    "track_meta_ads_from_luma": false,
+    "twitter_handle": null,
+    "website": null,
+    "youtube_handle": null,
+    "is_personal": true,
+    "timezone": null
+   },
+   "start_at": "2026-12-10T17:00:00.000Z",
+   "guest_count": 0,
+   "ticket_count": 0,
+   "ticket_info": {
+    "price": null,
+    "is_free": true,
+    "max_price": null,
+    "is_sold_out": false,
+    "spots_remaining": 50,
+    "is_near_capacity": false,
+    "require_approval": false
+   },
+   "registration_availability": "open",
+   "manager_info": null,
+   "guest_info": null,
+   "host_info": null,
+   "waitlist_active": false,
+   "featured_city": null
+  }
+ ],
+ "has_more": false
+}

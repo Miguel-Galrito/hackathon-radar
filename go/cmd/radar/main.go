@@ -1,15 +1,23 @@
-// Comando radar: ingestão de hackathons (Fase 0: version e migrate).
+// Comando radar: ingestão de hackathons.
 package main
 
 import (
 	"context"
+	"database/sql"
 	"flag"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
+	"time"
 
+	"github.com/Miguel-Galrito/hackathon-radar/go/internal/httpx"
+	"github.com/Miguel-Galrito/hackathon-radar/go/internal/ingest"
+	"github.com/Miguel-Galrito/hackathon-radar/go/internal/runs"
+	"github.com/Miguel-Galrito/hackathon-radar/go/internal/sources"
+	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/all" // regista os adaptadores
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/store"
 )
 
@@ -20,7 +28,12 @@ const usage = `radar — ingestão de hackathons
 
 Uso:
   radar version
+  radar sources                                   lista as fontes registadas
   radar migrate [--db out/radar.db]
+  radar ingest  [--db out/radar.db] [--source a,b]
+  radar fetch   [-o ficheiro] [--accept tipo] URL  GET com o cliente do projeto
+                                                  (robots, User-Agent, retry),
+                                                  para gravar fixtures
 `
 
 func main() {
@@ -38,8 +51,16 @@ func main() {
 	switch os.Args[1] {
 	case "version":
 		fmt.Println(version)
+	case "sources":
+		for _, s := range sources.All() {
+			fmt.Println(s.Name())
+		}
 	case "migrate":
 		err = runMigrate(ctx, os.Args[2:])
+	case "ingest":
+		err = runIngest(ctx, os.Args[2:])
+	case "fetch":
+		err = runFetch(ctx, os.Args[2:])
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 	default:
@@ -58,10 +79,7 @@ func runMigrate(ctx context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(*dbPath), 0o755); err != nil {
-		return err
-	}
-	db, err := store.Open(ctx, *dbPath)
+	db, err := openDB(ctx, *dbPath)
 	if err != nil {
 		return err
 	}
@@ -72,4 +90,106 @@ func runMigrate(ctx context.Context, args []string) error {
 	}
 	slog.Info("migrate", "db", *dbPath, "aplicadas", n)
 	return nil
+}
+
+func runIngest(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("ingest", flag.ContinueOnError)
+	dbPath := fs.String("db", "out/radar.db", "caminho da base SQLite")
+	only := fs.String("source", "", "fontes separadas por vírgulas (por omissão, todas)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	srcs, err := pick(*only)
+	if err != nil {
+		return err
+	}
+	db, err := openDB(ctx, *dbPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := store.Migrate(ctx, db); err != nil {
+		return err
+	}
+
+	runID := runs.NewRunID(time.Now())
+	var failed []string
+	// As fontes correm uma de cada vez: cada uma tem o seu cliente (e as suas
+	// estatísticas), e assim duas fontes no mesmo host nunca passam de 1 pedido/s.
+	for _, s := range srcs {
+		res, err := ingest.Run(ctx, db, s, httpx.New(httpx.Options{}), runID, ingest.Config{})
+		if err != nil {
+			return fmt.Errorf("%s: %w", s.Name(), err)
+		}
+		slog.Info("run", "source", s.Name(), "status", res.Status,
+			"seen", res.ItemsSeen, "new", res.ItemsNew, "changed", res.ItemsChanged,
+			"unchanged", res.ItemsUnchanged, "errors", res.Errors,
+			"requests", res.HTTPRequests, "retries", res.HTTPRetries,
+			"p50_ms", res.LatencyP50.Milliseconds(), "p95_ms", res.LatencyP95.Milliseconds(),
+			"duration_ms", res.Duration.Milliseconds(), "error", res.ErrorMessage)
+		if res.Status != runs.StatusOK {
+			failed = append(failed, s.Name())
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("fontes com falha: %s", strings.Join(failed, ", "))
+	}
+	return nil
+}
+
+func runFetch(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
+	out := fs.String("o", "", "ficheiro de saída (por omissão, stdout)")
+	accept := fs.String("accept", "", "cabeçalho Accept")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("uso: radar fetch [-o ficheiro] [--accept tipo] URL")
+	}
+	var header map[string][]string
+	if *accept != "" {
+		header = map[string][]string{"Accept": {*accept}}
+	}
+	resp, err := httpx.New(httpx.Options{}).Get(ctx, fs.Arg(0), header)
+	if err != nil {
+		return err
+	}
+	if *out == "" {
+		_, err = os.Stdout.Write(resp.Body)
+	} else {
+		if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+			return err
+		}
+		err = os.WriteFile(*out, resp.Body, 0o644)
+	}
+	slog.Info("fetch", "url", resp.URL, "status", resp.Status, "bytes", len(resp.Body),
+		"content_type", resp.Header.Get("Content-Type"))
+	return err
+}
+
+func pick(only string) ([]sources.Source, error) {
+	if only == "" {
+		all := sources.All()
+		if len(all) == 0 {
+			return nil, fmt.Errorf("não há fontes registadas")
+		}
+		return all, nil
+	}
+	var out []sources.Source
+	for _, name := range strings.Split(only, ",") {
+		s, ok := sources.Get(strings.TrimSpace(name))
+		if !ok {
+			return nil, fmt.Errorf("fonte desconhecida %q (ver: radar sources)", name)
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+func openDB(ctx context.Context, path string) (*sql.DB, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	return store.Open(ctx, path)
 }

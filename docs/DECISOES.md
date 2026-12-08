@@ -78,3 +78,96 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
 - **Escolha:** os termos de cada fonte ficam resumidos em `TERMOS.md` com um veredito para "ler" e outro para "publicar".
 - **Pendente:** o Devpost proíbe a recolha automática. Fica de fora até haver decisão.
+
+## D11. Um só cliente HTTP para todas as fontes (8 dez 2026)
+
+- **Contexto:** as regras das fontes (robots, 1 pedido/s, retry) não podem depender de cada adaptador se lembrar delas.
+- **Escolha:**
+  - `go/internal/httpx` é a única porta para a rede. Os adaptadores recebem o cliente no `List`.
+  - **robots.txt** (RFC 9309):
+    - o grupo `hackathon-radar` ganha ao `*`;
+    - regras com `*` e `$`; ganha o padrão mais comprido e, em empate, o Allow;
+    - 4xx no robots quer dizer sem restrições; 5xx, 429 ou erro de rede quer dizer tudo proibido;
+    - o `Crawl-delay` é respeitado.
+  - **Ritmo:** cada pedido reserva o próximo intervalo livre do host, por isso o limite vale também com goroutines.
+  - **Retry:** só para 429, 5xx e erros de rede, no máximo 2. Espera 2 s e depois 4 s, ou o `Retry-After`. Se o `Retry-After` passar de 60 s, desiste.
+  - **Sem cookie jar:** não há sessões.
+- **Custo:** um pedido extra por host para ler o robots.txt.
+
+## D12. Dois hashes por item (8 dez 2026)
+
+- **Contexto:** "se nada mudou, não se escreve nem se chama a LLM". Mas uma correção no código de normalização também tem de chegar às linhas que já existem.
+- **Escolha:**
+  - `content_hash` é o sha256 do registo bruto em JSON canónico (chaves ordenadas). Só ele cria uma linha nova em `raw_snapshots` e, na Fase 3, uma chamada à LLM;
+  - `norm_hash` é o hash dos campos normalizados. Se só ele mudar, atualiza-se a linha sem snapshot novo;
+  - cada adaptador tira do registo bruto os campos voláteis (contagens decrescentes, posição na lista), para o hash ser estável.
+- **Custo:** um item igual ainda leva uma escrita, a do `last_seen_at`. É a forma de saber que continua listado.
+
+## D13. Um run de uma fonte é uma transação (8 dez 2026)
+
+- **Escolha:**
+  - os upserts de um run entram ou saem todos juntos;
+  - a linha em `runs` grava-se fora da transação: lê-se o último run antes de a abrir e fecha-se o run depois;
+  - isto é obrigatório, porque com `SetMaxOpenConns(1)` uma query fora da transação ficaria à espera da ligação que a transação tem.
+- **Custo:** um erro da base de dados a meio deita fora o run inteiro. É o que se quer: nunca fica meio run escrito.
+
+## D14. As guardas têm um mínimo absoluto (8 dez 2026)
+
+- **Escolha:** o run falha (`guard_failed`) sem escrever nada em três casos:
+  - a fonte devolve 0 itens, salvo se implementar `EmptyOK`;
+  - vêm mais de 3× os itens do último run ok **e** mais de 20 itens a mais.
+- **Porquê o mínimo:** numa fonte pequena, passar de 2 para 7 eventos é normal e não deve parar o run.
+
+## D15. Filtro por regras nas fontes ruidosas (8 dez 2026)
+
+- **Contexto:** as pesquisas por "hackathon" no Luma, no Meetup ou no Eventbrite dão entre 1 em 13 e 1 em 34 hackathons de verdade.
+- **Escolha:** `extract.LooksLikeHackathon` procura termos em PT e EN (hackathon, datathon, game jam, maratona de programação…) no nome, na descrição e nas etiquetas.
+- **Depois:** o classificador com LLM da Fase 3 vai ser medido contra este filtro.
+
+## D16. Os adaptadores registam-se sozinhos (8 dez 2026)
+
+- **Escolha:**
+  - cada fonte é um pacote que chama `sources.Register` no `init()`;
+  - o pacote `sources/all` importa-os a todos.
+- **Porquê:** três agentes escreveram adaptadores em paralelo sem tocar em nenhum ficheiro comum.
+
+## D17. Fixtures gravadas com o próprio cliente (8 dez 2026)
+
+- **Escolha:**
+  - `radar fetch -o ficheiro URL` grava respostas reais com o mesmo robots, User-Agent e retry do ingest;
+  - cada fixture tem no máximo 300 KB e não leva dados pessoais;
+  - os testes não usam rede.
+
+## D18. Prémios na moeda da fonte (8 dez 2026)
+
+- **Escolha:**
+  - o Go grava `prize_total` e `prize_currency` tal como a fonte os dá;
+  - a conversão para uma moeda comum fica para o Python (Fase 2), com uma taxa de câmbio datada.
+- **Porquê:** uma conversão sem data faz o content_hash mudar sozinho.
+
+## D19. Os inscritos ficam fora dos hashes (8 dez 2026)
+
+- **Contexto:** o número de inscritos sobe ao longo do dia. Medido a 8 dez, a Zindi GenAI passou de 1 130 para 1 139 entre as 14:02 e as 17:30. Se entrasse nos hashes, quase todos os itens dariam `changed` todos os dias.
+- **Escolha:**
+  - os contadores vão para `Raw.Volatile`, que chega ao `Normalize` mas não entra no `content_hash`;
+  - o `norm_hash` ignora `participants`;
+  - o `participants` atualiza-se em todos os runs, sem contar como mudança.
+- **Custo:** não fica histórico dos inscritos. Se fizer falta para o ML (Fase 4), passa a haver uma tabela de métricas por run.
+
+## D20. Fontes fora pelos termos ou pelo robots (8 dez 2026)
+
+- **Fora:**
+  - Devpost, Eventbrite e DrivenData: os termos proíbem a recolha automática;
+  - Meetup: o robots proíbe o URL de pesquisa e os termos proíbem publicar.
+- **Pendente:** o Kaggle, que precisa de uma chave pessoal.
+- **Custo:** 19 das 28 linhas da pesquisa manual vinham do Devpost. Sem ele, a revocação global cai muito (ver o README).
+
+## D21. Falhas parciais contam nos erros do run (8 dez 2026)
+
+- **Contexto:** o watch, o hackster e a zindi pedem uma página por item. Quando uma falhava, o adaptador escrevia um aviso no log e seguia, e o run ficava com `errors=0`. A medição da Fase 1 apanhou isto: a página da NASA falhava (TLS) e o run dizia 0 erros.
+- **Escolha:**
+  - o `List` devolve os itens que conseguiu e um `*sources.PartialError{Failed, Err}`;
+  - o ingest grava esses itens e soma `Failed` aos erros, com o motivo em `error_message`;
+  - o run continua `ok`. Se nada vier, é `error`.
+- **Porquê:** um run com 5 de 6 páginas é útil e não deve deitar fora as 5. Mas o número de erros tem de ser verdadeiro, porque é o que o alerta da Fase 2 vai ler.
+- **Pormenor:** as falhas da listagem não contam para a regra "todos os itens falharam a normalização". 1 item visto com 1 falha na listagem não é um run falhado.

@@ -108,8 +108,8 @@ Serve para quem escrever os adaptadores (Fase 1) não ter de medir tudo outra ve
 
 | Fonte | Como ler | Notas |
 |---|---|---|
-| **hackathonmaxxing** | `https://www.hackathonmaxxing.com/lisbon`: JSON-LD com 40 eventos, mais um `.ics` por evento | Deixa de fora os eventos pagos e os só online. A `/api` está proibida |
-| **Meetup** | `https://www.meetup.com/find/?keywords=hackathon&location=pt--Lisbon&source=EVENTS`: estado Apollo em `__NEXT_DATA__` (13) e JSON-LD (12) | O RSS e o atom estão proibidos. O GraphQL precisa de OAuth |
+| **hackathonmaxxing** | API JSON oficial `https://www.hackathonmaxxing.com/lisbon.json?limit=100` (ver `/dev`); a página `/lisbon` tem JSON-LD com 40 eventos | Deixa de fora os eventos pagos e os só online. **Correção (Fase 1):** o robots só proíbe `/admin`, `/api/admin` e `/auth/` |
+| **Meetup** | `https://www.meetup.com/find/?keywords=hackathon&location=pt--Lisbon&source=EVENTS`: estado Apollo em `__NEXT_DATA__` (13) e JSON-LD (12) | O RSS e o atom estão proibidos. O GraphQL precisa de OAuth. **Correção (Fase 1):** o robots proíbe este URL (`/*?keywords=*`), por isso a fonte ficou de fora |
 | **Eventbrite** | `https://www.eventbrite.pt/d/portugal--lisboa/hackathon/`: JSON-LD ItemList (20) e `__SERVER_DATA__` | A `/api/v3/destination/events/` está **proibida** no robots |
 | **Técnico** | `https://tecnico.ulisboa.pt/pt/eventos/feed/` (RSS do WordPress) | O `pubDate` é a data do evento. Foi a única fonte com o TecStorm'27 |
 | **hackathonhub.eu** | `/hackathons/lisbon` (HTML pré-renderizado) e `sitemap-events.xml` (1 991 URLs, com `lastmod`) | — |

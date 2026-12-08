@@ -1,0 +1,87 @@
+{
+ "data": {
+  "end_time": "2027-02-05T22:00:00.000Z",
+  "entries_close_at": null,
+  "id": "ai-agents-for-ran-challenge",
+  "is_access_restricted": false,
+  "is_beginner_friendly": false,
+  "is_participant": false,
+  "kind": "competition",
+  "open": true,
+  "organization": "ITU",
+  "participations_count": 669,
+  "reward": "€30 000 EUR",
+  "reward_type": "prize",
+  "sealed": false,
+  "secret_code_required": false,
+  "show_ranks": false,
+  "start_time": "2026-11-27T12:00:00.000Z",
+  "title": "AI Agents for RAN Challenge",
+  "cohort": false,
+  "allow_teams": true,
+  "city": null,
+  "country": null,
+  "countrycode": null,
+  "data_type": [],
+  "difficulty": [
+   "Intermediate"
+  ],
+  "entries_closed": null,
+  "helping": [],
+  "helping_countrycode": null,
+  "impact": [
+   "SDG9",
+   "SDG7",
+   "SDG11"
+  ],
+  "industry": [
+   "Telecommunication"
+  ],
+  "leaderboard_participations_count": 84,
+  "max_number_of_participants_per_team": 4,
+  "organization_url": null,
+  "skills": [
+   "Network Engineering",
+   "Large Language Models",
+   "Network Simulation",
+   "Agentic AI"
+  ],
+  "subtitle": "Can your AI agent reason, experiment and solve complex radio network problems?",
+  "topics": [],
+  "type_of_problem": [],
+  "benchmark_submission_private_score": null,
+  "benchmark_submission_private_scoring_rubric": null,
+  "benchmark_submission_public_score": 0.0,
+  "benchmark_submission_public_scoring_rubric": {},
+  "discussions_are_private": false,
+  "error_metric": "telco_ran_agent",
+  "error_metrics": [
+   {
+    "id": "KNEhB2",
+    "name": "word_error_rate"
+   },
+   {
+    "id": "KeVhaA",
+    "name": "multi_col_acc"
+   },
+   {
+    "id": "2Z3hPK",
+    "name": "iou_polygon_geo"
+   }
+  ],
+  "has_benchmark": false,
+  "has_children": false,
+  "is_restricted_for_user": false,
+  "max_rank": 77,
+  "meta_emoji": null,
+  "requires_phone_verification": false,
+  "reveal_time": "2027-02-06T22:00:00.000Z",
+  "rubric_type": null,
+  "sealing_time": "2027-02-26T22:00:00.000Z",
+  "show_private_scores": false,
+  "show_submission_count": true,
+  "submissions_closed_at": "2027-02-05T21:30:00.000Z",
+  "supports_rubric": false,
+  "parent": null
+ }
+}

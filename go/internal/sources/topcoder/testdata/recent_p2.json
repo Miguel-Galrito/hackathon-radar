@@ -1,0 +1,626 @@
+[
+ {
+  "id": "fed5be1e-1dbd-43b9-b74d-df1d936b1e1a",
+  "name": "Combinator: Build the Best-of-All Submission Agent",
+  "descriptionFormat": "markdown",
+  "projectId": 1000289,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "numOfRegistrants": 67,
+  "numOfSubmissions": 35,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [
+   "Rapid Development Match",
+   "AI Exponential League",
+   "AI"
+  ],
+  "groups": [],
+  "submissionStartDate": "2026-11-20T07:35:19.601Z",
+  "submissionEndDate": "2026-11-23T08:00:00.497Z",
+  "registrationStartDate": "2026-11-20T07:35:19.602Z",
+  "registrationEndDate": "2026-11-23T07:00:00.896Z",
+  "startDate": "2026-11-20T07:35:19.601Z",
+  "endDate": "2026-11-28T08:01:11.817Z",
+  "status": "COMPLETED",
+  "approvalStatus": "APPROVED",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   },
+   {
+    "name": "challengeStartMode",
+    "value": "scheduled"
+   }
+  ],
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 300
+     },
+     {
+      "type": "USD",
+      "value": 200
+     },
+     {
+      "type": "USD",
+      "value": 100
+     }
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "id": "5e1fa006-3c62-4db5-813c-e903550a4928",
+    "name": "Test Automation",
+    "category": {
+     "id": "c5f83f60-4dcf-4305-b55e-b38fe5afec60",
+     "name": "Software Testing and Quality Assurance"
+    }
+   },
+   {
+    "id": "c74266f8-eaf6-402a-b7ae-a0ba11cdd52c",
+    "name": "Automated Testing Framework",
+    "category": {
+     "id": "c5f83f60-4dcf-4305-b55e-b38fe5afec60",
+     "name": "Software Testing and Quality Assurance"
+    }
+   },
+   {
+    "id": "79308fb7-b1d2-45a1-a88d-9c47b9e23759",
+    "name": "Software Documentation",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "f230107c-a96f-4fa2-8468-674efe597a86",
+    "name": "User Experience (UX) Design",
+    "category": {
+     "id": "3eb5163c-cd3f-4c7d-b059-95c901bc2066",
+     "name": "User Experience Design and Multimedia"
+    }
+   },
+   {
+    "id": "de572977-0058-4d0e-9f2a-00f4dac38dd3",
+    "name": "User Interface Architecture",
+    "category": {
+     "id": "3eb5163c-cd3f-4c7d-b059-95c901bc2066",
+     "name": "User Experience Design and Multimedia"
+    }
+   },
+   {
+    "id": "b035db78-ab50-42d1-83d3-53bfa2f9fd2a",
+    "name": "User Interface (UI)",
+    "category": {
+     "id": "3eb5163c-cd3f-4c7d-b059-95c901bc2066",
+     "name": "User Experience Design and Multimedia"
+    }
+   },
+   {
+    "id": "bd7000b1-5f1e-4d6e-ab98-93c980613c45",
+    "name": "Agentic AI",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "d8405133-13ab-4058-9432-74449d5db606",
+    "name": "Artificial Intelligence",
+    "category": {
+     "id": "a1289278-a734-4523-918f-ea0f05667e24",
+     "name": "Machine Learning and AI"
+    }
+   },
+   {
+    "id": "7bcd7c2f-5c3e-470e-95de-d04f301fdf43",
+    "name": "Code Review",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "8810423c-5c35-4ad1-9c48-92127867b887",
+    "name": "Code Analysis",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "e12e1307-5247-4c1b-b236-39aa623dc6bf",
+    "name": "Requirements Traceability",
+    "category": {
+     "id": "07a0abe3-2791-4068-b5b5-be48fefa3551",
+     "name": "Project Management"
+    }
+   },
+   {
+    "id": "2473b0fd-836f-4b22-901a-578cf59c6151",
+    "name": "Requirements Analysis",
+    "category": {
+     "id": "07a0abe3-2791-4068-b5b5-be48fefa3551",
+     "name": "Project Management"
+    }
+   },
+   {
+    "id": "8bf05f37-20b8-4115-abb9-526f6f354a78",
+    "name": "Traceability Matrix",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "bce9b892-173f-421c-acf4-143cd74c24e0",
+    "name": "Build Automation",
+    "category": {
+     "id": "e2429c1b-7609-49e0-93cc-341a89e12269",
+     "name": "DevOps and Automation"
+    }
+   },
+   {
+    "id": "eed5a5fd-b26a-464e-af04-d89ddd7f2a3a",
+    "name": "Dependency Management",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "dd531479-57ec-49ec-be6c-ca8e2b421311",
+    "name": "Software Architecture",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   },
+   {
+    "id": "fb126741-9c2d-440b-9e21-6dafa9c8cd38",
+    "name": "Decision Support Systems",
+    "category": {
+     "id": "4064574c-befa-4fb3-a8e2-34038d7f845b",
+     "name": "Data Analysis and Big Data"
+    }
+   },
+   {
+    "id": "81295b29-f346-4e1f-948b-3f472f8c5ec4",
+    "name": "Containerization",
+    "category": {
+     "id": "e2429c1b-7609-49e0-93cc-341a89e12269",
+     "name": "DevOps and Automation"
+    }
+   },
+   {
+    "id": "2f6df29a-95c5-4ff7-8c06-253dcbdfcd69",
+    "name": "Data Integrity",
+    "category": {
+     "id": "38fadd80-8721-4ce0-9387-cb6ad3ce48da",
+     "name": "Database Management"
+    }
+   },
+   {
+    "id": "be85b096-b841-45b4-a5cb-1d3ee7ce1126",
+    "name": "Docker",
+    "category": {
+     "id": "e2429c1b-7609-49e0-93cc-341a89e12269",
+     "name": "DevOps and Automation"
+    }
+   },
+   {
+    "id": "84d13e08-e2a4-4370-b473-13dc628f8c12",
+    "name": "JSON",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "12fe611e-0d78-4c2f-857e-7d83f3355e78",
+    "name": "Software Testing",
+    "category": {
+     "id": "c5f83f60-4dcf-4305-b55e-b38fe5afec60",
+     "name": "Software Testing and Quality Assurance"
+    }
+   },
+   {
+    "id": "674033df-de23-48ea-8e5e-231b9a826525",
+    "name": "Code Generation",
+    "category": {
+     "id": "481b5ebc-2fe6-45ed-a90c-736936d458d7",
+     "name": "Programming and Development"
+    }
+   },
+   {
+    "id": "2055da83-6d93-45a2-90c9-b63f619166a5",
+    "name": "Software Validation",
+    "category": {
+     "id": "aa495f25-2f2d-4334-9b6f-2ffe11d835d2",
+     "name": "Software Development Lifecycle (SDLC)"
+    }
+   }
+  ],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 69,
+  "numOfSubmitters": 35,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "directProjectId": 42734,
+   "isTask": false,
+   "useSchedulingAPI": true,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-11-19T08:20:12.016Z",
+  "updated": "2026-11-28T08:01:11.820Z",
+  "overview": {
+   "totalPrizes": 600,
+   "type": "USD"
+  },
+  "stalled": false
+ },
+ {
+  "id": "429c3cab-a0b3-43ba-a61d-0fc1273e49da",
+  "name": "test",
+  "descriptionFormat": "markdown",
+  "projectId": 1001120,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "7ebf1c69-f62f-4d3a-bdfb-fe9ddb56861c",
+  "numOfRegistrants": 0,
+  "numOfSubmissions": 0,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-11-12T11:22:08.162Z",
+  "submissionEndDate": "2026-11-17T11:22:08.162Z",
+  "registrationStartDate": "2026-11-12T11:22:08.162Z",
+  "registrationEndDate": "2026-11-17T11:22:08.162Z",
+  "startDate": "2026-11-12T11:22:08.162Z",
+  "endDate": "2026-11-20T23:22:08.162Z",
+  "status": "NEW",
+  "approvalStatus": "PENDING_APPROVAL",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   }
+  ],
+  "prizeSets": [],
+  "skills": [],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 0,
+  "numOfSubmitters": 0,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": false,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-11-12T11:22:08.195Z",
+  "updated": "2026-11-12T11:22:08.178Z",
+  "overview": {
+   "totalPrizes": 0
+  },
+  "stalled": false
+ },
+ {
+  "id": "8e8be378-c27f-4a71-b18c-49b504f30482",
+  "name": "Test PM-6641",
+  "descriptionFormat": "markdown",
+  "projectId": 1001120,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "7ebf1c69-f62f-4d3a-bdfb-fe9ddb56861c",
+  "numOfRegistrants": 0,
+  "numOfSubmissions": 0,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-11-11T03:48:35.568Z",
+  "submissionEndDate": "2026-11-16T03:48:35.568Z",
+  "registrationStartDate": "2026-11-11T03:48:35.568Z",
+  "registrationEndDate": "2026-11-16T03:48:35.568Z",
+  "startDate": "2026-11-11T03:48:35.568Z",
+  "endDate": "2026-11-19T15:48:35.568Z",
+  "status": "NEW",
+  "approvalStatus": "PENDING_APPROVAL",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   }
+  ],
+  "prizeSets": [],
+  "skills": [],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 0,
+  "numOfSubmitters": 0,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": false,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-11-11T03:48:35.665Z",
+  "updated": "2026-11-11T03:48:35.619Z",
+  "overview": {
+   "totalPrizes": 0
+  },
+  "stalled": false
+ },
+ {
+  "id": "e68b8eaf-48d9-4f9a-86a2-1f7f3fab9e83",
+  "name": "FAST - Premium Fashion Storefront Design Challenge (48 hrs)",
+  "descriptionFormat": "markdown",
+  "projectId": 1001589,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "5fa04185-041f-49a6-bfd1-fe82533cd6c8",
+  "timelineTemplateId": "918f6a3e-1a63-4680-8b5e-deb95b1411e7",
+  "numOfRegistrants": 59,
+  "numOfSubmissions": 56,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [
+   "Web Design"
+  ],
+  "groups": [],
+  "submissionStartDate": "2026-10-23T15:46:46.712Z",
+  "submissionEndDate": "2026-10-25T15:45:00.436Z",
+  "registrationStartDate": "2026-10-23T15:46:46.712Z",
+  "registrationEndDate": "2026-10-25T15:45:13.459Z",
+  "startDate": "2026-10-23T15:46:46.712Z",
+  "endDate": "2026-11-09T17:26:13.452Z",
+  "status": "COMPLETED",
+  "approvalStatus": "APPROVED",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "true"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   },
+   {
+    "name": "submissionLimit",
+    "value": "{\"count\":\"\",\"limit\":\"false\",\"unlimited\":\"true\"}"
+   },
+   {
+    "name": "allowStockArt",
+    "value": "true"
+   },
+   {
+    "name": "fileTypes",
+    "value": "[\"fig\"]"
+   },
+   {
+    "name": "challengeStartMode",
+    "value": "immediately"
+   }
+  ],
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 600
+     },
+     {
+      "type": "USD",
+      "value": 300
+     },
+     {
+      "type": "USD",
+      "value": 150
+     }
+    ]
+   },
+   {
+    "type": "COPILOT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 300
+     }
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "id": "f59bcb05-5d3a-4aa9-b50d-114ad05cd085",
+    "name": "Web UI Design",
+    "category": {
+     "id": "5aadafad-da63-488e-8499-32b596215789",
+     "name": "Web Development"
+    }
+   },
+   {
+    "id": "8fbb8553-0416-4ea1-9d0b-673ee878b9be",
+    "name": "Web Design",
+    "category": {
+     "id": "5aadafad-da63-488e-8499-32b596215789",
+     "name": "Web Development"
+    }
+   }
+  ],
+  "track": {
+   "id": "5fa04185-041f-49a6-bfd1-fe82533cd6c8",
+   "name": "Design",
+   "track": "DESIGN"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 56,
+  "numOfSubmitters": 29,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": true,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-10-23T13:26:00.212Z",
+  "updated": "2026-11-09T17:26:13.455Z",
+  "overview": {
+   "totalPrizes": 1050,
+   "type": "USD"
+  },
+  "stalled": false
+ },
+ {
+  "id": "66844e00-8141-43ee-b0bf-17c66fb6d909",
+  "name": "Sanity test2",
+  "descriptionFormat": "markdown",
+  "projectId": 1001120,
+  "typeId": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+  "trackId": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+  "timelineTemplateId": "7ebf1c69-f62f-4d3a-bdfb-fe9ddb56861c",
+  "numOfRegistrants": 0,
+  "numOfSubmissions": 0,
+  "numOfCheckpointSubmissions": 0,
+  "currentPhaseNames": [],
+  "wiproAllowed": false,
+  "funChallenge": false,
+  "tags": [],
+  "groups": [],
+  "submissionStartDate": "2026-11-05T04:17:15.793Z",
+  "submissionEndDate": "2026-11-10T04:17:15.793Z",
+  "registrationStartDate": "2026-11-05T04:17:15.793Z",
+  "registrationEndDate": "2026-11-10T04:17:15.793Z",
+  "startDate": "2026-11-05T04:17:15.793Z",
+  "endDate": "2026-11-13T16:17:15.793Z",
+  "status": "NEW",
+  "approvalStatus": "PENDING_APPROVAL",
+  "metadata": [
+   {
+    "name": "allowAllRegistrantsToDownloadWinningSubmissions",
+    "value": "false"
+   },
+   {
+    "name": "is_test_challenge",
+    "value": "false"
+   }
+  ],
+  "prizeSets": [],
+  "skills": [],
+  "track": {
+   "id": "9b6fc876-f4d9-4ccb-9dfd-419247628825",
+   "name": "Development",
+   "track": "DEVELOPMENT"
+  },
+  "type": {
+   "id": "927abff4-7af9-4145-8ba1-577c16e64e2e",
+   "name": "Challenge"
+  },
+  "numOfPosts": 0,
+  "totalSubmissions": 0,
+  "numOfSubmitters": 0,
+  "legacy": {
+   "reviewType": "INTERNAL",
+   "confidentialityType": "public",
+   "isTask": false,
+   "useSchedulingAPI": false,
+   "pureV5Task": false,
+   "pureV5": false,
+   "selfService": false
+  },
+  "task": {
+   "isTask": false,
+   "isAssigned": false
+  },
+  "created": "2026-11-05T04:17:15.949Z",
+  "updated": "2026-11-05T04:17:15.830Z",
+  "overview": {
+   "totalPrizes": 0
+  },
+  "stalled": false
+ }
+]

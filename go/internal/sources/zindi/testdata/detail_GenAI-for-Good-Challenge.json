@@ -1,0 +1,78 @@
+{
+ "data": {
+  "end_time": "2026-12-14T04:59:00.000Z",
+  "entries_close_at": null,
+  "id": "GenAI-for-Good-Challenge",
+  "is_access_restricted": false,
+  "is_beginner_friendly": false,
+  "is_participant": false,
+  "kind": "competition",
+  "open": true,
+  "organization": "IEEE Humanitarian Technologies x UNDP",
+  "participations_count": 1130,
+  "reward": "$40 000 USD",
+  "reward_type": "prize",
+  "sealed": false,
+  "secret_code_required": false,
+  "show_ranks": false,
+  "start_time": "2026-11-05T16:30:00.000Z",
+  "title": "GenAI for Good Challenge: Cities Edition (Phase 1 Technical Assessment)",
+  "cohort": false,
+  "allow_teams": true,
+  "city": null,
+  "country": null,
+  "countrycode": null,
+  "data_type": [
+   "Structured"
+  ],
+  "difficulty": [
+   "Intermediate"
+  ],
+  "entries_closed": null,
+  "helping": [],
+  "helping_countrycode": null,
+  "impact": [
+   "SDG7",
+   "SDG9",
+   "SDG11"
+  ],
+  "industry": [
+   "Transportation",
+   "Environment",
+   "Energy",
+   "Urban planning"
+  ],
+  "leaderboard_participations_count": 400,
+  "max_number_of_participants_per_team": 10,
+  "organization_url": null,
+  "skills": [
+   "Natural Language Processing",
+   "Generative AI",
+   "Questioning and Answering"
+  ],
+  "subtitle": "Phase 1 Technical Assessment of the GenAI for Good Challenge: Cities Edition: Build an AI assistant that answers municipal questions using evidence from documents, tables and maps.",
+  "topics": [],
+  "type_of_problem": [],
+  "benchmark_submission_private_score": null,
+  "benchmark_submission_private_scoring_rubric": null,
+  "benchmark_submission_public_score": 0.0,
+  "benchmark_submission_public_scoring_rubric": {},
+  "discussions_are_private": false,
+  "error_metric": "llm_judge_proposal_evaluation_ieee",
+  "error_metrics": [],
+  "has_benchmark": true,
+  "has_children": false,
+  "is_restricted_for_user": false,
+  "max_rank": 278,
+  "meta_emoji": "🔋",
+  "requires_phone_verification": false,
+  "reveal_time": "2027-01-31T04:20:00.000Z",
+  "rubric_type": null,
+  "sealing_time": "2027-01-04T04:59:00.000Z",
+  "show_private_scores": false,
+  "show_submission_count": true,
+  "submissions_closed_at": "2026-12-14T04:29:00.000Z",
+  "supports_rubric": false,
+  "parent": null
+ }
+}

@@ -10,11 +10,23 @@ Os termos mudam. Volta a lê-los antes da primeira publicação e sempre que ent
 
 | Fonte | Termos (versão) | robots.txt | Ler (ingest) | Publicar factos | Estado |
 |---|---|---|---|---|---|
-| Devpost | [info.devpost.com/terms](https://info.devpost.com/terms), atualizados a 5 dez 2025 | permite `*` | **proibido** sem autorização escrita | **proibido** sem autorização | bloqueado, à espera de decisão |
-| Devfolio | [devfolio.co/terms-of-use](https://devfolio.co/terms-of-use), em vigor desde 29 dez 2020 | permite tudo (site e API) | cinzento, a favor | cinzento, a favor | pode entrar na Fase 1 |
-| Unstop | [unstop.com/legal/terms-of-use](https://unstop.com/legal/terms-of-use), sem data | `Allow: /api/public/*`, `Disallow: /api/*`, `Allow: /hackathons/` | cinzento, a favor (só `/api/public/`) | cinzento, a favor | pode entrar na Fase 1 |
-| Luma | [luma.com/terms](https://luma.com/terms), sem data | permite; `api.lu.ma` só bloqueia `/insights/` | cinzento (só por interfaces públicas) | cinzento, a favor | pode entrar, com cuidado |
-| MLH | [mlh.com/terms](https://www.mlh.com/terms), 16 jun 2021 | permite `/seasons/` | cinzento, a favor (uso pessoal) | cinzento, contra | ler sim; publicar só depois de perguntar |
+| Devpost | [termos](https://info.devpost.com/terms), 5 dez 2025 | permite `*` | **proibido** sem autorização escrita | **proibido** | fora, à espera de decisão |
+| Devfolio | [termos](https://devfolio.co/terms-of-use), 29 dez 2020 | permite tudo | cinzento, a favor | cinzento, a favor | adaptador feito |
+| Unstop | [termos](https://unstop.com/legal/terms-of-use), sem data | `Allow: /api/public/*` | cinzento, a favor | cinzento, a favor | adaptador feito |
+| Luma | [termos](https://luma.com/terms), sem data | permite; `api.lu.ma` só bloqueia `/insights/` | cinzento, a favor | cinzento, a favor | adaptador feito (ver a decisão abaixo) |
+| MLH | [termos](https://www.mlh.com/terms), 16 jun 2021 | `Allow: /` | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito; não publicar sem perguntar |
+| Hack Club | [/data](https://hackathons.hackclub.com/data), sem data; repo MIT | sem robots (404) | permitido | permitido, **com crédito** | adaptador feito |
+| hackathonmaxxing | [/dev](https://www.hackathonmaxxing.com/dev) e /legal, 22 nov 2026 | só bloqueia `/admin`, `/api/admin`, `/auth/` | permitido (API oficial) | permitido, **com atribuição** | adaptador feito |
+| Técnico | Termos e Condições, 25 nov 2026; Direitos de Autor, 21 jun 2016 | só bloqueia `/wp-admin/`, `/login`… | cinzento, a favor (RSS público) | cinzento, a favor (só factos) | adaptador feito |
+| Zindi | [termos](https://zindi.world/terms), sem data | `api.zindi.world` sem regras | cinzento, contra | cinzento, contra | adaptador feito (só factos no bruto); não publicar sem perguntar |
+| Hackster | [termos](https://www.hackster.io/terms), 11 ago 2023 | permite `/contests` | cinzento, a favor | cinzento, a favor | adaptador feito |
+| Topcoder | [termos](https://www.topcoder.com/policy/terms-and-conditions/), 11 mai 2022 | `api.topcoder.com` sem robots (404) | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito (0 ativos sem login) |
+| Páginas vigiadas | ver "watch" abaixo | — | cinzento, a favor | depende da página | 5 de 6 a responder |
+| Meetup | [termos](https://help.meetup.com/hc/en-us/articles/360027447252), 1 out 2026 | **proíbe o URL de pesquisa** (`/*?keywords=*`) | cinzento, contra | **proibido** | fora |
+| Eventbrite | Terms of Service §13.1, 20 ago 2025 | permite a página de pesquisa | **proibido** | **proibido** | fora |
+| DrivenData | [termos](https://www.drivendata.org/termsofuse/), 7 ago 2014 | permite `/competitions/` | **proibido** | **proibido** | fora |
+
+**Regra para a página pública (Fase 2):** só entram as fontes com "Publicar" permitido ou cinzento a favor. As que estão em cinzento contra (MLH, Zindi, Topcoder, HackUPC) só entram depois de perguntar à fonte.
 
 Legenda:
 - **proibido:** os termos excluem isto de forma explícita.
@@ -81,9 +93,75 @@ Legenda:
   - os factos de cada evento podem vir da página do próprio organizador;
   - antes de publicar, perguntar ao MLH (hi@mlh.io).
 
+## Hack Club
+
+- **O que dizem:** a página /data apresenta a API para uso público, com uma condição: dar crédito a "Hack Club Hackathons", com link para hackathons.hackclub.com. O código do site é MIT.
+- **Na página pública:** cada linha do Hack Club leva esse crédito.
+
+## hackathonmaxxing
+
+- **O que dizem:**
+  - a página /dev apresenta uma API JSON gratuita, com duas condições: um link visível para o site e o link de cada evento para o seu `page_url`;
+  - o aviso legal (22 nov 2026) não fala de acesso automático.
+- **Na página pública:** "via hackathonmaxxing.com" e o `page_url` de cada evento.
+
+## Técnico
+
+- **O que dizem:**
+  - os Termos e Condições não falam de acesso automático;
+  - a página de Direitos de Autor proíbe reproduzir ou "extrair para outras utilizações" os conteúdos sem autorização.
+- **O que isto quer dizer:** lê-se o RSS público. Publicam-se só os factos (nome, datas, local, link), nunca o texto.
+
+## Zindi
+
+- **O que dizem:**
+  - não falam de robôs nem de scraping;
+  - proíbem "monitorizar ou replicar" por processos manuais;
+  - a secção de propriedade intelectual proíbe reproduzir o material.
+- **O que isto quer dizer:** o registo bruto guarda só factos, sem descrições nem regras. Não se publica sem perguntar.
+
+## Hackster
+
+- **O que dizem:** não falam de acesso automático e não proíbem reproduzir factos.
+
+## Topcoder
+
+- **O que dizem:**
+  - o site é para informação e uso pessoal;
+  - proíbem copiar ou retransmitir sem autorização escrita;
+  - a cláusula sobre bots trata de enviar software malicioso.
+- **O que isto quer dizer:** lê-se para o ranking pessoal. Não se publica sem perguntar.
+
+## Páginas vigiadas (fonte `watch`)
+
+| Página | Termos | Publicar |
+|---|---|---|
+| CASSINI | o aviso de copyright autoriza reproduzir com a fonte (© EUSPA) | permitido |
+| ActInSpace, Junction, JunctionX Lisbon | sem termos à vista; sem robots | cinzento, a favor |
+| HackUPC | o aviso legal (31 out 2022) proíbe reproduzir | cinzento, contra |
+| NASA Space Apps | **por ler**: falta uma CA raiz no WSL e no Windows; a verificação TLS não se desliga | não publicar |
+
+## Luma: o endpoint de pesquisa
+
+- **Decisão (8 dez 2026):** usa-se `api.lu.ma/discover/get-paginated-events`, porque:
+  - é o pedido que a página Descobrir faz para quem não tem sessão;
+  - não usa login, chave, cookies nem anti-bot;
+  - o robots permite-o.
+- **O que continua cinzento:** não é uma API documentada. Se o Luma pedir, sai.
+
+## Meetup, Eventbrite e DrivenData (fora)
+
+- **Meetup:**
+  - o robots.txt proíbe exatamente o URL de pesquisa (`?keywords=`, `?location=`) e o `/gql`;
+  - os termos (5.3(a)) proíbem reproduzir e publicar a plataforma.
+  - Os eventos do Meetup em Lisboa chegam pelo hackathonmaxxing.
+- **Eventbrite:** a secção 13.1 proíbe "scrape, crawl, or employ any automated means".
+- **DrivenData:** os termos proíbem "any robot, spider or other automatic device".
+
 ## O que a página pública mostra (todas as fontes)
 
 - Só factos: nome, datas, formato e local, prémio total, prazo e o link para a página original.
 - Nada de descrições copiadas, logótipos ou imagens.
 - Cada linha leva o link para a fonte.
 - Se uma fonte pedir para sair, sai no run seguinte.
+- As fontes que pedem atribuição (Hack Club, hackathonmaxxing) levam-na em cada linha.

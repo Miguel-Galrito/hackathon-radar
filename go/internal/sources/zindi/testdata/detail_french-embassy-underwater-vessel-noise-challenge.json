@@ -1,0 +1,103 @@
+{
+ "data": {
+  "end_time": "2026-12-13T23:59:00.000Z",
+  "entries_close_at": null,
+  "id": "french-embassy-underwater-vessel-noise-challenge",
+  "is_access_restricted": false,
+  "is_beginner_friendly": false,
+  "is_participant": false,
+  "kind": "competition",
+  "open": true,
+  "organization": null,
+  "participations_count": 1660,
+  "reward": "$5 000 USD",
+  "reward_type": "prize",
+  "sealed": false,
+  "secret_code_required": false,
+  "show_ranks": false,
+  "start_time": "2026-10-16T12:00:00.000Z",
+  "title": "Underwater Vessel Noise Challenge by the French Embassy in South Africa",
+  "cohort": false,
+  "allow_teams": true,
+  "city": null,
+  "country": null,
+  "countrycode": null,
+  "data_type": [],
+  "difficulty": [
+   "Intermediate"
+  ],
+  "entries_closed": null,
+  "helping": [],
+  "helping_countrycode": null,
+  "impact": [],
+  "industry": [
+   "Earth Observation"
+  ],
+  "leaderboard_participations_count": 948,
+  "max_number_of_participants_per_team": 4,
+  "organization_url": null,
+  "skills": [
+   "Prediction",
+   "Classification",
+   "Feature Engineering",
+   "Time-series",
+   "Data analysis",
+   "Data visualisation"
+  ],
+  "subtitle": "Can you help marine scientists detect and understand underwater vessel noise with machine learning?",
+  "topics": [],
+  "type_of_problem": [],
+  "benchmark_submission_private_score": null,
+  "benchmark_submission_private_scoring_rubric": null,
+  "benchmark_submission_public_score": 0.753867825,
+  "benchmark_submission_public_scoring_rubric": {
+   "metrics": [
+    {
+     "status": "successful",
+     "weighting": "1.0",
+     "description": null,
+     "actual_score": 0.246132174,
+     "error_metric": "share_added_vessel",
+     "error_metric_id": "ABwhZZ",
+     "normalised_score": 0.753867825
+    },
+    {
+     "status": "successful",
+     "weighting": "0.0",
+     "description": null,
+     "actual_score": 0.5,
+     "error_metric": "score_added_vessel",
+     "error_metric_id": "GR0hoe",
+     "normalised_score": 0.5
+    }
+   ],
+   "overall_status": "successful"
+  },
+  "discussions_are_private": true,
+  "error_metric": "multi",
+  "error_metrics": [
+   {
+    "id": "ABwhZZ",
+    "name": "share_added_vessel"
+   },
+   {
+    "id": "GR0hoe",
+    "name": "score_added_vessel"
+   }
+  ],
+  "has_benchmark": true,
+  "has_children": false,
+  "is_restricted_for_user": false,
+  "max_rank": 924,
+  "meta_emoji": "🌍",
+  "requires_phone_verification": false,
+  "reveal_time": "2027-01-29T12:00:00.000Z",
+  "rubric_type": "multi",
+  "sealing_time": "2027-01-03T23:59:00.000Z",
+  "show_private_scores": false,
+  "show_submission_count": true,
+  "submissions_closed_at": "2026-12-13T23:29:00.000Z",
+  "supports_rubric": true,
+  "parent": null
+ }
+}

@@ -1,0 +1,80 @@
+{
+ "data": {
+  "end_time": "2027-03-01T22:00:00.000Z",
+  "entries_close_at": null,
+  "id": "farmedge-tinyml-challenge",
+  "is_access_restricted": false,
+  "is_beginner_friendly": false,
+  "is_participant": false,
+  "kind": "competition",
+  "open": true,
+  "organization": "ITU",
+  "participations_count": 50,
+  "reward": "$1 000 USD",
+  "reward_type": "prize",
+  "sealed": false,
+  "secret_code_required": false,
+  "show_ranks": false,
+  "start_time": "2026-12-04T16:00:00.000Z",
+  "title": "CSIR-INSTI FarmEdge TinyML Challenge ",
+  "cohort": false,
+  "allow_teams": true,
+  "city": null,
+  "country": null,
+  "countrycode": null,
+  "data_type": [
+   "Structured"
+  ],
+  "difficulty": [
+   "Intermediate"
+  ],
+  "entries_closed": null,
+  "helping": [],
+  "helping_countrycode": null,
+  "impact": [
+   "SDG2",
+   "SDG3",
+   "SDG6",
+   "SDG13",
+   "SDG17"
+  ],
+  "industry": [
+   "Agriculture",
+   "Climate",
+   "Health"
+  ],
+  "leaderboard_participations_count": 11,
+  "max_number_of_participants_per_team": 4,
+  "organization_url": null,
+  "skills": [
+   "Data visualisation",
+   "Data analysis",
+   "GIS",
+   "Data storytelling"
+  ],
+  "subtitle": "Can low-cost, offline AI help smallholder farmers track crop growth and predict yields?",
+  "topics": [],
+  "type_of_problem": [],
+  "benchmark_submission_private_score": null,
+  "benchmark_submission_private_scoring_rubric": null,
+  "benchmark_submission_public_score": 0.0,
+  "benchmark_submission_public_scoring_rubric": {},
+  "discussions_are_private": true,
+  "error_metric": "llm_judge_proposal_evaluation",
+  "error_metrics": [],
+  "has_benchmark": true,
+  "has_children": false,
+  "is_restricted_for_user": false,
+  "max_rank": 11,
+  "meta_emoji": "🌱",
+  "requires_phone_verification": false,
+  "reveal_time": "2027-03-02T01:00:00.000Z",
+  "rubric_type": null,
+  "sealing_time": "2027-03-22T22:00:00.000Z",
+  "show_private_scores": false,
+  "show_submission_count": true,
+  "submissions_closed_at": "2027-03-01T21:30:00.000Z",
+  "supports_rubric": false,
+  "parent": null
+ }
+}

@@ -1,5 +1,13 @@
-# Fase 5: o cron diário (ingest → enrich → publish) entra aqui.
-# Por agora só corre à mão e prova que a base de dados se cria.
+# Fase 2: corre à mão (workflow_dispatch). O cron diário e a base persistente
+# (snapshots no git) entram na Fase 5.
+#
+# ingest (Go) → sync da Sheet (Python, só com os segredos) → página → GitHub Pages
+#
+# Segredos (Settings → Secrets and variables → Actions):
+#   GOOGLE_SERVICE_ACCOUNT_JSON  o JSON da conta de serviço da Google
+#   RADAR_SHEET_ID               o id da Google Sheet
+#   PERFIL_YAML                  o conteúdo do perfil.yaml (privado)
+# Sem estes segredos, o passo da Sheet é saltado e a página publica-se na mesma.
 name: daily
 
 on:
@@ -8,12 +16,59 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
 jobs:
   radar:
     runs-on: ubuntu-latest
+    env:
+      HAS_SHEET: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' && secrets.RADAR_SHEET_ID != '' && secrets.PERFIL_YAML != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go run ./go/cmd/radar migrate --db out/radar.db
+      - name: Ingest (Go)
+        run: go run ./go/cmd/radar ingest --db out/radar.db
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: py
+
+      - name: Sync da Google Sheet
+        if: env.HAS_SHEET == 'true'
+        working-directory: py
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          RADAR_SHEET_ID: ${{ secrets.RADAR_SHEET_ID }}
+          PERFIL_YAML: ${{ secrets.PERFIL_YAML }}
+        run: |
+          umask 077
+          printf '%s' "$PERFIL_YAML" > "$RUNNER_TEMP/perfil.yaml"
+          uv run radar-py sheet --db ../out/radar.db --perfil "$RUNNER_TEMP/perfil.yaml"
+          rm -f "$RUNNER_TEMP/perfil.yaml"
+
+      - name: Página pública (perfil genérico)
+        working-directory: py
+        run: uv run radar-py site --db ../out/radar.db --out ../out/site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: out/site
+
+  pages:
+    needs: radar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

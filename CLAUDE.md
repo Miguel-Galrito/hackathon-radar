@@ -24,7 +24,7 @@ go/internal/sources/<f>/   um adaptador por fonte: List → Normalize
 go/internal/store/         SQLite (modernc.org/sqlite, sem cgo) + migrações
 go/internal/runs/          registo de cada run por fonte
 migrations/*.sql           esquema; o Go aplica-as no arranque (embed)
-py/                        projeto uv: radar/{enrich,evals,ml,publish}, tests/
+py/                        projeto uv: radar/{db,rank,dedup,fx,cli}.py, radar/{enrich,evals,ml,publish}/, tests/
 docs/                      BLUEPRINT, FONTES, TERMOS, DECISOES, CARTOES, LINKS
 .github/workflows/         ci.yml, daily.yml
 ```
@@ -33,7 +33,7 @@ docs/                      BLUEPRINT, FONTES, TERMOS, DECISOES, CARTOES, LINKS
 - As migrações (`migrations/NNNN_nome.sql`) são do Go. Nunca se altera uma migração já aplicada: cria-se uma nova.
 - Cada lado só escreve nas suas tabelas:
   - **Go:** `raw_snapshots`, `hackathons`, `runs`;
-  - **Python:** `extractions`, `predictions`, `decisions`.
+  - **Python:** `extractions`, `predictions`, `decisions`. A ligação do Python (`radar/db.py`) tem um *authorizer* do SQLite que recusa o resto; não o contornes.
 - O significado de cada coluna, por fonte, está em `docs/BLUEPRINT.md`. Uma coluna nova exige uma linha no BLUEPRINT.
 
 ## Ambiente
@@ -52,6 +52,7 @@ go run ./go/cmd/radar migrate --db out/radar.db
 uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
+uv run radar-py rank|sheet|site|parity|fx-update --db ../out/radar.db
 ```
 
 ## Regras das fontes (obrigatórias)

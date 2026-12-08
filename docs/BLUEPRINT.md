@@ -111,3 +111,74 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 **watch** (`kind=watch`; uma página = um item)
 - `source_id` ← chave fixa (`cassini`, `hackupc`…); `name` ← nome fixo; `url` ← a página.
 - O bruto é `{"url", "text"}`: o bloco de texto vigiado, sem datas relativas, contadores, emails e tokens.
+
+# Tabelas do Python (Fase 2)
+
+Criadas pela migração `0003_python_rank.sql` (o Go é o dono do esquema), mas só o Python escreve nelas. O guarda está no código: a ligação do Python tem um *authorizer* do SQLite que recusa escritas fora de `extractions`, `predictions` e `decisions`, e qualquer DDL (`py/radar/db.py`). A tabela `extractions` chega na Fase 3.
+
+## `predictions`
+
+Uma linha por item e por modelo. Na Fase 2, o modelo é o ranking por regras com um perfil.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `source`, `source_id` | TEXT | o item (chave estrangeira para `hackathons`) |
+| `model` | TEXT | `rank-v1/pessoal` (perfil.yaml) ou `rank-v1/generico` (perfil.example.yaml, o da página pública) |
+| `status` | TEXT | `open`, `closing` (prazo em ≤ 7 dias), `closed` (inscrições fechadas, ou o item não apareceu no último run ok da fonte), `past`, `ineligible`, `unavailable` (presencial num dia indisponível do perfil), `declined` (decisão "Não vou" na Sheet), `duplicate` |
+| `score` | REAL | pontuação do ranking (ver o README); só em `open` e `closing` |
+| `rank` | INTEGER | posição entre os `open` e `closing`; 1 = melhor |
+| `details` | JSON | as parcelas e os motivos (abaixo) |
+| `details_hash` | TEXT | sha256 de status, score, rank e details |
+| `computed_at` | TEXT | último cálculo (RFC 3339, UTC) |
+| `changed_at` | TEXT | última vez que o `details_hash` mudou. Um 2.º cálculo sem mudanças não lhe toca |
+
+Chaves do `details`:
+- `reason`, `reason_kind`: o motivo do estado. `reason_kind` é `exclusion` (exclusões do perfil), `level` (só para o secundário), `format`, `distance` (presencial ou híbrido fora dos locais do perfil) ou `text` (regra de texto: ronda regional);
+- `prize_eur`: o prémio convertido com a taxa do BCE de `fx_date`;
+- `participants_eff`, `participants_imputed`: os inscritos usados no cálculo (com o mínimo de 30) e se foram imputados pela mediana;
+- `hours`, `hours_basis`: as horas estimadas e a regra que as deu;
+- `cv`: o peso no CV (1–5) da tabela do perfil;
+- `deadline`, `deadline_kind`, `days_left`: o prazo que interessa (`registration`, `submission`, `start` ou `end`), em dia de Lisboa;
+- `deadline_mult`: o fator do prazo (0,5, 0,7 ou 1);
+- `p_any`: nº de prémios em dinheiro ÷ inscritos, limitado a 1;
+- `duplicate_of`: `fonte:id` do item que ficou, nos duplicados;
+- `decision`: a última decisão da coluna U;
+- `notes`: notas para a coluna R da Sheet;
+- `fx_date`: a data da taxa de câmbio.
+
+## `decisions`
+
+O histórico das colunas U ("Decisão do Miguel") e V ("Notas do Miguel") da Sheet. Só entra uma linha quando o par (U, V) muda, incluindo quando é apagado.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `id` | INTEGER | ordem de leitura |
+| `source`, `source_id` | TEXT | o item (chave estrangeira para `hackathons`), encontrado pelo link da coluna S |
+| `decision` | TEXT | coluna U, tal como escrita (a lista sugere Vou, Talvez, Inscrito, Submetido, Não vou) |
+| `notes` | TEXT | coluna V |
+| `origin` | TEXT | `sheet` |
+| `read_at` | TEXT | quando foi lida (RFC 3339, UTC) |
+
+## Colunas da Google Sheet (separador "Radar")
+
+A–T são escritas pelo código a partir de `hackathons` e `predictions`; U e V são só do Miguel.
+
+| Col | Vem de |
+|---|---|
+| A Rank ROI | `predictions.rank`, ou "—" |
+| B Hackathon, C Organizador | `name`, `organizers` |
+| D Formato, E Local | `format` (Remoto, Presencial, Híbrido, "—" se a fonte não diz); `location`, ou "Online" |
+| F Prémios, G Moeda, H Nº prémios | `prize_total`, `prize_currency`, `prize_cash_count`, na moeda da fonte |
+| I Inscritos | `participants`, tal como a fonte os conta (vazio se não diz) |
+| J Prémio por inscrito | fórmula `=IFERROR(INDEX(F:F,ROW())/INDEX(I:I,ROW()),"—")`, que sobrevive ao sort |
+| K Inscrições até | `registration_deadline` |
+| L Submissão / evento | presencial: os dias do evento; remoto: a janela de submissão |
+| M Horas | `details.hours` e a regra |
+| N Tamanho da equipa | `team_min`–`team_max`, ou "Não verificado" |
+| O Peso no CV | `details.cv` |
+| P Temas | `themes` (até 5) |
+| Q Como funciona | por tipo (competição de ML, concurso do Hackster); o resto chega na Fase 3 |
+| R Notas | "NOVO (d mmm)." durante 7 dias, `details.notes`, o prémio em euros e a fonte |
+| S Link | `url`: é a chave da linha |
+| T Estado | `predictions.status` em texto ("Fecha em 3 dias", "Não vais (exame 15 jan)"…) |
+| U, V | do Miguel; lidas para `decisions` |

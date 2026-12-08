@@ -4,9 +4,15 @@ version = "0.1.0"
 description = "Hackathon Radar, lado Python: extração com LLM, evals, ML e publicação."
 requires-python = ">=3.12"
 dependencies = [
+    "gspread>=6.2.1",
     "httpx>=0.29.0",
     "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "tzdata>=2026.6",
 ]
+
+[project.scripts]
+radar-py = "radar.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]

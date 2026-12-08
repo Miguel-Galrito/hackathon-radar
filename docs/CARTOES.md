@@ -59,3 +59,38 @@ O robots é um pedido técnico aos crawlers, não um contrato. O Devpost permite
 
 **⭐ Se 1 de 6 páginas falha, o run falha?**
 Não. Gravam-se as 5 que vieram, mas o run conta 1 erro e guarda o motivo. Deitar fora as 5 seria pior, e esconder a falha (como acontecia antes da D21) faz um painel dizer "0 erros" quando há um problema.
+
+## Fase 2
+
+**⭐ Como é que garantes que o Python não escreve nas tabelas do Go?**
+Não fica só na disciplina. A ligação do Python tem um *authorizer* do SQLite: uma função chamada antes de cada operação, que recusa `INSERT`/`UPDATE`/`DELETE` fora de `extractions`, `predictions` e `decisions`, e qualquer DDL. Um teste tenta escrever em `hackathons` e espera "not authorized". É defesa em profundidade: o contrato está no esquema e é verificado em runtime.
+
+**⭐ Porque é que o ranking é prémio ÷ inscritos ÷ horas?**
+Se todos os inscritos tiverem a mesma chance, o valor esperado por pessoa é o prémio total ÷ inscritos (os prémios de equipa dividem-se pelos membros). Dividir pelas horas dá euros por hora, que é o que se quer maximizar. É uma baseline honesta: a Fase 4 troca "chances iguais" por uma previsão das submissões e tem de a bater.
+
+**Porque é que há um mínimo de 30 inscritos?**
+Os inscritos crescem até ao prazo. Um evento com 2 inscritos hoje não vai ter 2 no fim, e sem mínimo ficaria em 1.º lugar por um artefacto da data em que se olhou.
+
+**⭐ Porque é que o câmbio está num ficheiro e não vem da rede em cada run?**
+Para o ranking ser reprodutível e não depender de um serviço externo. Se o câmbio viesse da rede, o mesmo item podia mudar de posição sem nada ter mudado na fonte. Cada previsão guarda a data da taxa (`fx_date`).
+
+**⭐ Porque é que o código nunca escreve nas colunas U e V?**
+São do Miguel. Escrever lá, mesmo os valores lidos um segundo antes, abria uma corrida: se ele editasse entre a leitura e a escrita, perdia a edição. O código só escreve A–T, e o `sortRange` move linhas inteiras, por isso U e V continuam alinhadas com o evento certo. Um teste verifica que nenhum intervalo escrito começa em U ou V.
+
+**Porque é que a fórmula do prémio por inscrito é `INDEX(F:F,ROW())` e não `=F5/I5`?**
+O sort move as linhas. Uma fórmula com o número da linha escrito podia ficar a apontar para a linha de outro evento. `ROW()` é sempre a linha onde a fórmula está.
+
+**⭐ O que é formula injection e onde é que aparece aqui?**
+Um nome de evento que comece por `=` (ou `+`, `-`, `@`) seria lido pela Sheet como uma fórmula, por exemplo um `=HYPERLINK(...)` vindo de uma fonte. O texto das fontes leva um `'` à frente nesses casos.
+
+**Porque é que a página pública usa uma allowlist de fontes e não uma blocklist?**
+Com uma blocklist, uma fonte nova entrava na página por omissão, antes de alguém ler os termos. Com uma allowlist, fica de fora até ser acrescentada de propósito. O erro seguro é não publicar.
+
+**⭐ Como sabes que a regra de texto das rondas regionais não deita fora coisas boas?**
+Medi-a: apanhou 13 itens e vi-os um a um, eram todos rondas estaduais do Craft N Code (13 de 13). Isso é precisão. A revocação (quantas rondas regionais escapam) não está medida: é para isso que serve o gold set da Fase 3.
+
+**Porque é que a deduplicação da Fase 2 é só uma regra?**
+Porque chegava para os casos que existiam (4 pares, os 4 certos) e porque a versão a sério precisa de pares marcados à mão para medir precisão e revocação. Fazer embeddings sem essa medição seria complexidade sem prova.
+
+**⭐ Porque é que o pipeline e a tarefa manual correm em paralelo 2 semanas?**
+É uma migração com paridade, como TED×BOSA: só se desliga o processo antigo quando o novo apanha o que ele apanhava. Hoje o radar encontra 3 de 28 linhas da pesquisa manual, porque 18 vêm do Devpost, que está fora pelos termos. Desligar a tarefa agora seria perder esses 18.

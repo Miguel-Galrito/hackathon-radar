@@ -2,7 +2,49 @@
 
 Junta hackathons e competições de ML de várias plataformas numa só base. Ordena-os por valor esperado por hora (prémios × probabilidade ÷ horas) e publica uma página com os factos.
 
-> **Estado:** Fase 1 feita: o ingest recolhe 11 fontes para SQLite. A extração com LLM, o ranking e a página pública vêm nas fases seguintes.
+> **Estado:** Fases 1 e 2 feitas. O ingest em Go recolhe 11 fontes para SQLite; o Python ordena-as por regras, sincroniza uma Google Sheet e gera a página pública. A extração com LLM (Fase 3) e o ML (Fase 4) vêm a seguir.
+
+## Fase 2 em números
+
+Medido a 8 dez 2026 numa base nova (`out/fase2.db`, ingest das 11 fontes às 20:43 UTC).
+
+**Ranking por regras** (`radar-py rank`, perfil pessoal):
+- 255 itens (sem as páginas vigiadas) em 333 ms. 1.º run: 255 previsões novas; **2.º run: 0 mudadas**.
+- Um 2.º ingest em Go sobre a base já com previsões (21:00 UTC): 0 novos, 0 mudados em todas as fontes, e as chaves estrangeiras das tabelas do Python não o afetam. O único erro continua a ser a página da NASA (TLS).
+- Estados: 84 no ranking (52 abertos e 32 a fechar em ≤ 7 dias), 166 não elegíveis, 4 duplicados, 1 indisponível (presencial num dia bloqueado no perfil).
+- Não elegíveis por motivo: 139 presenciais ou híbridos fora de Lisboa, 15 só para o secundário (Hack Club), 11 rondas regionais (regra de texto), 1 exclusão do perfil.
+- Os 84 do ranking por fonte: unstop 61, zindi 10, hackster 5, devfolio 4, luma 2, hackathonmaxxing 2.
+- 38 dos 84 não têm prémio em dinheiro conhecido e ficam com pontuação 0; 3 têm os inscritos imputados.
+
+**Regras simples, vistas uma a uma:**
+- Duplicados (mesmo URL, ou nome + dia): 4 pares, os 4 certos.
+- Rondas regionais ("exclusively for students studying in colleges across…"): 13 itens, os 13 certos. Sem esta regra, 7 dos 10 primeiros eram rondas estaduais do Craft N Code com 1 a 14 inscritos.
+- A revocação destas duas regras não está medida (isso precisa do gold set da Fase 3).
+
+**Google Sheet** (`radar-py sheet --dry-run`): 86 linhas de 251 itens (os 84 do ranking, 1 excluído pelo perfil e 1 indisponível). Os presenciais longe, do secundário e regionais não entram. **O sync real ainda não correu**: falta a conta de serviço da Google (ver "Ligar a Google Sheet").
+
+**Página pública** (`radar-py site`, perfil genérico): 75 eventos, 31 KB. 10 eventos abertos ficaram de fora por virem de fontes sem autorização para publicar (MLH, Zindi, Topcoder).
+
+**Paridade com a pesquisa manual** (`radar-py parity`, contra as 28 linhas de 8 dez):
+- **3 de 28** (11%): AI Hacking Lisbon, Nova AI Night e TecStorm'27.
+- Em falta: 18 do Devpost (fora pelos termos), 2 da NOVA (unl.pt), e 1 de cada: Starfield Labs, Iscte, Eventbrite, hackathonhub.eu e ULisboa.
+- O radar tem 83 eventos abertos e elegíveis que a pesquisa manual não tinha.
+- A tarefa semanal continua em paralelo até 22 dez 2026; a comparação repete-se nessa data.
+
+**Testes:** 75 em `pytest`, `ruff` limpo; Go `build`/`vet`/`test` e `golangci-lint` com 0 problemas.
+
+### O ranking
+
+```
+pontuação = prémio em EUR ÷ inscritos ÷ horas × fator CV × fator prazo
+```
+
+- **Prémio ÷ inscritos:** com chances iguais, é o valor esperado por pessoa. Câmbio do BCE, datado (`py/radar/fx_rates.json`).
+- **Inscritos em falta:** a mediana do mesmo tipo e formato. Mínimo de 30, porque os inscritos crescem até ao prazo.
+- **Horas:** a duração do evento (presencial, 3 a 48 h), 25 h (remoto) ou 40 h (competição de ML). A estimativa a sério vem com a LLM (Fase 3).
+- **Fator CV:** 1 + 0,25 × (peso − 1), com o peso (1–5) da tabela de organizadores do perfil.
+- **Fator prazo:** 0,5 com menos de 2 dias; 0,7 se o prazo cai num dia indisponível do perfil ou até 2 dias depois.
+- Os pesos são escolhas, não medições. A Fase 4 troca "chances iguais" por uma previsão das submissões.
 
 ## Fase 1 em números
 
@@ -34,7 +76,7 @@ Medido a 8 dez 2026 numa base nova (`out/fase1.db`), com dois runs seguidos de t
   - **em falta:** Dark Factory (Starfield Labs, que não é fonte) e INITIATE (Iscte, sem fonte);
   - **Devpost:** 0 de 19, porque está fora pelos termos (ver [docs/TERMOS.md](docs/TERMOS.md)).
 - **O que a pesquisa manual não tinha:** os eventos de Lisboa no Luma e o ETHGlobal Lisbon 2027. Pelo menos um ("AI Builders Lisbon") é um meetup, não um hackathon: o filtro por regras deixa passar alguns e o classificador com LLM fica para a Fase 3.
-- **Duplicados entre fontes:** ainda existem. O Nova AI Night, por exemplo, vem do luma e do hackathonmaxxing. A deduplicação é da Fase 2.
+- **Duplicados entre fontes:** ainda existem no ingest. O Nova AI Night, por exemplo, vem do luma e do hackathonmaxxing. O ranking junta os óbvios com uma regra (Fase 2); a deduplicação com embeddings é da Fase 4.
 
 **Fontes fora:**
 - Devpost, Eventbrite e DrivenData: os termos proíbem a recolha automática.
@@ -47,10 +89,10 @@ Medido a 8 dez 2026 numa base nova (`out/fase1.db`), com dois runs seguidos de t
 fontes (APIs públicas, 1 pedido/s por host)
    │  Go: ingest idempotente, content_hash, guardas, tabela runs
    ▼
-SQLite ── fronteira entre o Go e o Python
-   │  Python: extração com LLM (0 €), evals, ML, ranking
+SQLite ── fronteira entre o Go e o Python (o Python só escreve as suas tabelas)
+   │  Python: ranking por regras (Fase 2) · extração com LLM, evals, ML (Fases 3–4)
    ▼
-página estática (GitHub Pages) · resumo semanal
+Google Sheet (vista privada) · página estática (GitHub Pages) · resumo semanal
 ```
 
 Padrões de scraping em produção, feitos de raiz:
@@ -79,9 +121,26 @@ go run ./go/cmd/radar ingest --db out/radar.db     # todas as fontes
 go run ./go/cmd/radar ingest --db out/radar.db --source luma,tecnico
 go run ./go/cmd/radar fetch -o x.json URL          # grava uma fixture (respeita o robots)
 
-# Python
-cd py && uv sync && uv run pytest
+# Python (em py/)
+uv sync && uv run pytest
+uv run radar-py rank --db ../out/radar.db            # ranking → predictions
+uv run radar-py sheet --db ../out/radar.db --dry-run # o que iria para a Sheet
+uv run radar-py sheet --db ../out/radar.db           # sync real (precisa dos segredos)
+uv run radar-py site --db ../out/radar.db            # página em out/site/
+uv run radar-py parity --db ../out/radar.db --manual <linhas.json>
+uv run radar-py fx-update                            # taxas do BCE
 ```
+
+O perfil vem de `perfil.yaml` (privado) se existir, senão de `perfil.example.yaml`. A página pública usa sempre o exemplo.
+
+### Ligar a Google Sheet
+
+1. Na Google Cloud, cria um projeto, ativa a **Google Sheets API** e cria uma **conta de serviço**, sem papéis. Gera uma chave JSON e guarda-a **fora** da pasta do repo.
+2. Na Sheet, partilha-a com o email da conta de serviço (`...@...iam.gserviceaccount.com`) como **Editor**.
+3. Localmente: copia `.env.example` para `.env` e preenche `RADAR_SHEET_ID` e `GOOGLE_APPLICATION_CREDENTIALS` (o caminho da chave).
+4. No GitHub: Settings → Secrets → Actions, com `GOOGLE_SERVICE_ACCOUNT_JSON` (o conteúdo da chave), `RADAR_SHEET_ID` e `PERFIL_YAML` (o conteúdo do `perfil.yaml`).
+
+O código escreve o separador **"Radar"** (colunas A–T) e só lê as colunas U ("Decisão do Miguel") e V ("Notas do Miguel"). Nunca apaga linhas. Ver DECISOES D27.
 
 Para ativar o hook de pre-commit (bloqueia ficheiros privados e corre o `gitleaks`):
 

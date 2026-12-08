@@ -171,3 +171,74 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - o run continua `ok`. Se nada vier, é `error`.
 - **Porquê:** um run com 5 de 6 páginas é útil e não deve deitar fora as 5. Mas o número de erros tem de ser verdadeiro, porque é o que o alerta da Fase 2 vai ler.
 - **Pormenor:** as falhas da listagem não contam para a regra "todos os itens falharam a normalização". 1 item visto com 1 falha na listagem não é um run falhado.
+
+## D22. As tabelas do Python vêm do Go, e o guarda está na ligação (8 dez 2026)
+
+- **Contexto:** a regra "cada lado só escreve nas suas tabelas" (D1) dependia de disciplina.
+- **Escolha:**
+  - a migração `0003` cria `predictions` e `decisions`, com chaves estrangeiras para `hackathons`. A `extractions` só entra na Fase 3, quando houver esquema para ela;
+  - o Python abre a base com um *authorizer* do SQLite (`sqlite3.set_authorizer`) que recusa `INSERT`/`UPDATE`/`DELETE` fora das tabelas do Python e qualquer DDL. Um teste confirma que escrever em `hackathons` dá "not authorized";
+  - o Python nunca cria o esquema: sem a `0003`, o `connect` falha e manda correr `radar migrate`.
+- **Custo:** as chaves estrangeiras obrigam o Go a nunca apagar linhas de `hackathons`. Hoje já é assim (o upsert é `INSERT` + `UPDATE`, sem `REPLACE`).
+
+## D23. Ranking por regras: prémio por inscrito por hora (8 dez 2026)
+
+- **Contexto:** a Fase 2 é "ranking sem LLM". A pesquisa manual ordenava por prémio por inscrito, nº de prémios, peso no CV, horas e prazo.
+- **Escolha:** `pontuação = prémio em EUR ÷ inscritos ÷ horas × fator CV × fator prazo`.
+  - Com chances iguais, prémio ÷ inscritos é o valor esperado por pessoa (os prémios de equipa dividem-se, e os inscritos contam pessoas).
+  - O nº de prémios não muda esse valor esperado; fica como desempate e como `p_any`.
+  - Inscritos em falta: a mediana do mesmo (kind, formato), marcada como imputada. Mínimo de 30, porque os inscritos crescem até ao prazo.
+  - Horas: a duração do evento (presencial, entre 3 e 48 h), 25 h (remoto) ou 40 h (competição de ML).
+  - Fator CV: 1 + 0,25 × (peso − 1). Fator prazo: 0,5 com menos de 2 dias; 0,7 se o prazo cai num dia indisponível do perfil ou até 2 dias depois.
+- **Estados:** um item que não apareceu no último run ok da sua fonte fica `closed` ("já não aparece na fonte"). O Devfolio, por exemplo, só lista inscrições abertas: quando um evento sai da lista, sai do ranking. O Python lê `runs` para isto, mas não escreve lá.
+- **Custo:** os pesos são escolhas, não medições. A Fase 4 troca as chances iguais por uma previsão das submissões, e a fórmula passa a ser medida contra a baseline.
+
+## D24. Câmbio do BCE num ficheiro datado (8 dez 2026)
+
+- **Contexto:** D18 deixou a conversão de moedas para o Python, "com uma taxa de câmbio datada". 85 dos 255 itens estão em INR.
+- **Escolha:** `radar-py fx-update` descarrega as taxas de referência do BCE (1 pedido, robots e User-Agent do projeto) para `py/radar/fx_rates.json`, que vai para o git. O ranking lê sempre o ficheiro, e cada previsão guarda o `fx_date`.
+- **Porquê:** o ranking não depende da rede, e um run não muda só porque o câmbio mexeu.
+
+## D25. Regra de texto para rondas regionais (8 dez 2026)
+
+- **Contexto:** sem ela, 7 dos 10 primeiros do ranking eram rondas estaduais do "Craft N Code" (Unstop), com 1 a 14 inscritos cada. A descrição diz que são "exclusively for students studying in colleges across" um estado indiano.
+- **Escolha:** um regex ("exclusively for / only for / open only to … students from / studying / enrolled …") sobre a descrição do registo bruto marca o item como não elegível, com `reason_kind=text`. O texto é só lido, nunca copiado.
+- **Medido (8 dez):** apanha 13 itens, todos rondas regionais do Craft N Code (13 de 13 certos, vistos um a um). 11 eram remotos; os outros 2 já caíam por serem presenciais longe.
+- **Depois:** a extração da elegibilidade com LLM (Fase 3) mede-se contra esta regra.
+
+## D26. Duplicados: só a regra simples (8 dez 2026)
+
+- **Escolha:** dois itens são o mesmo se têm o mesmo URL (sem esquema, `www.`, query e barra final), ou o mesmo dia de início em Lisboa e um nome igual ou que começa pelo outro (≥ 8 caracteres). Fica o da fonte primária (os agregadores no fim).
+- **Medido (8 dez):** 4 pares, os 4 certos: Nova AI Night (luma × hackathonmaxxing), AI Hacking Lisbon (2× no hackathonmaxxing), Makeathon 9.0 e Techacks 5.0 (MLH × Devfolio).
+- **Depois:** a Fase 4 faz a deduplicação com embeddings, com precisão e revocação em pares marcados à mão.
+
+## D27. A Sheet: separador próprio, chave pelo link, U e V intocáveis (8 dez 2026)
+
+- **Contexto:** durante 2 semanas a tarefa semanal continua a escrever no separador "Hackathons". Se o código escrevesse lá, cada um apagaria o trabalho do outro e não se podia comparar.
+- **Escolha:**
+  - o código escreve no separador **"Radar"** (`--tab` muda-o). Quando a tarefa for desligada, passa a ser o separador principal;
+  - a chave de cada linha é o link (coluna S). As linhas existentes atualizam-se no sítio, as novas entram no fim e um `sortRange` pela coluna A arruma tudo. Como o sort move linhas inteiras, U e V viajam com a linha;
+  - o código **nunca escreve em U e V** (só o cabeçalho e a lista de validação da U). Um teste confirma que nenhum intervalo escrito começa em U ou V;
+  - nunca se apagam linhas: o que deixa de aparecer fica com "—" e "Já não listado (d mmm)";
+  - só entram linhas novas para itens abertos, fechados há pouco, indisponíveis ou excluídos pelo perfil. Os ~150 presenciais longe, do secundário ou regionais não entram;
+  - "NOVO (d mmm)." vive na própria Sheet e cai ao fim de 7 dias. No Actions a base é nova em cada run, e o `first_seen_at` marcaria tudo como novo;
+  - a coluna J usa `INDEX(F:F,ROW())`, que não tem o número da linha e por isso sobrevive ao sort;
+  - texto das fontes que comece por `=`, `+`, `-` ou `@` leva um `'` à frente (formula injection).
+- **Custo:** se uma fonte mudar o URL de um evento, a linha antiga fica "Já não listado" e a decisão do Miguel não passa para a nova.
+
+## D28. A página pública: allowlist de fontes e perfil genérico (8 dez 2026)
+
+- **Escolha:**
+  - só entram as fontes de `PUBLISHABLE` em `py/radar/publish/site.py`: Devfolio, Unstop, Luma, Técnico, Hackster, Hack Club e hackathonmaxxing (publicar = permitido ou cinzento a favor, em TERMOS.md). É uma allowlist: uma fonte nova fica de fora até alguém ler os termos e a acrescentar;
+  - MLH, Zindi, Topcoder e as páginas vigiadas ficam de fora (cinzento contra ou por ler). Medido a 8 dez: 10 eventos abertos ficaram de fora por isso;
+  - só factos (nome, datas, formato e local, prémio, prazo, link) e o crédito pedido pelo Hack Club e pelo hackathonmaxxing em cada linha e no rodapé;
+  - o ranking da página usa o `perfil.example.yaml`: sem datas indisponíveis, sem exclusões pessoais, sem pesos de CV;
+  - HTML estático, sem JavaScript, com o texto das fontes escapado.
+
+## D29. Segredos e Actions na Fase 2 (8 dez 2026)
+
+- **Escolha:**
+  - a conta de serviço da Google entra por `GOOGLE_SERVICE_ACCOUNT_JSON` (conteúdo, nos GitHub Secrets) ou `GOOGLE_APPLICATION_CREDENTIALS` (caminho fora do repo). O id da Sheet vem de `RADAR_SHEET_ID`. Nenhum dos dois está no repo;
+  - o perfil pessoal vai para o secret `PERFIL_YAML`, escrito num ficheiro temporário só durante o passo da Sheet;
+  - o `daily.yml` só corre à mão: ingest → Sheet (só com os segredos) → página → GitHub Pages. O cron e a base persistente são da Fase 5.
+- **Custo:** no Actions a base é nova em cada run. O histórico de `decisions` só fica completo localmente até a Fase 5 guardar a base.

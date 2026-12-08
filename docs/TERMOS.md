@@ -140,7 +140,7 @@ Legenda:
 | CASSINI | o aviso de copyright autoriza reproduzir com a fonte (© EUSPA) | permitido |
 | ActInSpace, Junction, JunctionX Lisbon | sem termos à vista; sem robots | cinzento, a favor |
 | HackUPC | o aviso legal (31 out 2022) proíbe reproduzir | cinzento, contra |
-| NASA Space Apps | **por ler**: falta uma CA raiz no WSL e no Windows; a verificação TLS não se desliga | não publicar |
+| NASA Space Apps | **por ler**: o servidor envia uma cadeia que acaba na raiz antiga "AAA Certificate Services" (Comodo), através de "SSL.com TLS Issuing RSA CA R1". Essa raiz já não está nas lojas do WSL e do Windows (medido a 8 dez 2026). A correção é do lado da NASA; a verificação TLS não se desliga | não publicar |
 
 ## Luma: o endpoint de pesquisa
 

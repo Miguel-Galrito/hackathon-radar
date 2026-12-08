@@ -242,3 +242,17 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - o perfil pessoal vai para o secret `PERFIL_YAML`, escrito num ficheiro temporário só durante o passo da Sheet;
   - o `daily.yml` só corre à mão: ingest → Sheet (só com os segredos) → página → GitHub Pages. O cron e a base persistente são da Fase 5.
 - **Custo:** no Actions a base é nova em cada run. O histórico de `decisions` só fica completo localmente até a Fase 5 guardar a base.
+
+## D30. Regra de adoção do modelo, escrita antes do bake-off (8 dez 2026)
+
+- **Contexto:** o plano manda escolher o modelo por eval e não por opinião. Para isso valer, a regra tem de existir antes dos resultados. Este texto e o código (`py/radar/evals/bakeoff.py`, `ADOPTION`) entram no git num commit próprio, antes de qualquer chamada a um modelo.
+- **Regra:** um modelo passa se, no gold set:
+  - há pelo menos **100 itens revistos por um humano** (sem isso, o bake-off é provisório e nada é adotado);
+  - nos **campos críticos** (`is_hackathon` e `eligibility`), a exatidão é ≥ 90% **e** o limite inferior do IC de Wilson a 95% é ≥ 80%;
+  - ≥ 95% das citações que dá existem mesmo no texto (verificado por código);
+  - ≤ 5% de respostas inválidas no esquema (depois de 1 reparação);
+  - p95 da latência ≤ 15 s;
+  - responde a ≥ 95% dos itens do gold sem esgotar a quota.
+- **Escolha:** adota-se o primeiro que passa por esta ordem: Gemini Flash-Lite, GitHub Models, Groq 70B, Ollama local. O segundo que passa é o failover. Se nenhum passar, não se adota nada e o ranking continua só com as regras da Fase 2.
+- **Choque com o plano:** o plano dá como campos críticos "datas, prémio, formato, elegibilidade". As datas, o prémio e o formato não são extraídos pela LLM: vêm dos campos estruturados do ingest ("a LLM extrai, o código calcula"). Os campos críticos ficam os dois que tiram um item do ranking: `is_hackathon` e `eligibility`.
+- **Como se conta "certo":** `eligibility` só está certo se `students_ok`, `open_to_portugal`, `partners_only` e `min_age` baterem todos. `hours` aceita ±50% (mínimo ±2 h). O resumo `how_it_works` não se compara à letra: só se ambos dizem, ou não dizem, algo.

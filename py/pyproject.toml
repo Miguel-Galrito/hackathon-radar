@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "gspread>=6.2.1",
     "httpx>=0.29.0",
+    "openai>=3.66.0",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
     "tzdata>=2026.6",
@@ -38,3 +39,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# A página de revisão tem HTML e JS embutidos numa string.
+"radar/evals/review.py" = ["E501"]

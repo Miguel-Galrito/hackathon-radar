@@ -242,3 +242,109 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - o perfil pessoal vai para o secret `PERFIL_YAML`, escrito num ficheiro temporário só durante o passo da Sheet;
   - o `daily.yml` só corre à mão: ingest → Sheet (só com os segredos) → página → GitHub Pages. O cron e a base persistente são da Fase 5.
 - **Custo:** no Actions a base é nova em cada run. O histórico de `decisions` só fica completo localmente até a Fase 5 guardar a base.
+
+## D30. Regra de adoção do modelo, escrita antes do bake-off (8 dez 2026)
+
+- **Contexto:** o plano manda escolher o modelo por eval e não por opinião. Para isso valer, a regra tem de existir antes dos resultados. Este texto e o código (`py/radar/evals/bakeoff.py`, `ADOPTION`) entram no git num commit próprio, antes de qualquer chamada a um modelo.
+- **Regra:** um modelo passa se, no gold set:
+  - há pelo menos **100 itens revistos por um humano** (sem isso, o bake-off é provisório e nada é adotado);
+  - nos **campos críticos** (`is_hackathon` e `eligibility`), a exatidão é ≥ 90% **e** o limite inferior do IC de Wilson a 95% é ≥ 80%;
+  - ≥ 95% das citações que dá existem mesmo no texto (verificado por código);
+  - ≤ 5% de respostas inválidas no esquema (depois de 1 reparação);
+  - p95 da latência ≤ 15 s;
+  - responde a ≥ 95% dos itens do gold sem esgotar a quota.
+- **Escolha:** adota-se o primeiro que passa por esta ordem: Gemini Flash-Lite, GitHub Models, Groq 70B, Ollama local. O segundo que passa é o failover. Se nenhum passar, não se adota nada e o ranking continua só com as regras da Fase 2.
+- **Choque com o plano:** o plano dá como campos críticos "datas, prémio, formato, elegibilidade". As datas, o prémio e o formato não são extraídos pela LLM: vêm dos campos estruturados do ingest ("a LLM extrai, o código calcula"). Os campos críticos ficam os dois que tiram um item do ranking: `is_hackathon` e `eligibility`.
+- **Como se conta "certo":** `eligibility` só está certo se `students_ok`, `open_to_portugal`, `partners_only` e `min_age` baterem todos. `hours` aceita ±50% (mínimo ±2 h). O resumo `how_it_works` não se compara à letra: só se ambos dizem, ou não dizem, algo.
+
+## D31. A extração: o que a LLM lê, o que devolve e como se prova (8 dez 2026)
+
+- **O que lê:** o texto livre do registo bruto (`details`, `description`, `desc`, `summary`, `text`), limpo de HTML de forma determinística (`py/radar/enrich/source_text.py`), até 12 000 caracteres.
+  - Medido a 8 dez: **173 dos 255 itens têm texto** (Unstop 145, Devfolio 21, Luma 3, hackathonmaxxing 3, Técnico 1).
+  - O MLH, o Hack Club, o Hackster e a Zindi não guardam descrição: a LLM não tem nada para ler neles.
+  - Ler as páginas de detalhe pede mudanças nos adaptadores Go (`go/internal/sources/`). Isso fica para decidir com o Miguel.
+- **O que devolve:** o esquema Pydantic `Extraction` (`py/radar/enrich/schema.py`), com 8 campos: `is_hackathon`, `eligibility`, `team`, `platform`, `trains_models`, `travel`, `how_it_works` e `hours`.
+  - Cada campo com valor exige uma `quote`.
+  - Datas, prémio e formato não são extraídos: vêm do ingest ("a LLM extrai, o código calcula").
+- **Como se prova:**
+  - o código verifica que cada citação existe à letra no texto (com espaços, maiúsculas e aspas normalizados);
+  - um campo com uma citação que não existe é apagado antes de gravar: sem prova, não há valor;
+  - a extração guarda quantas citações a LLM deu e quantas existiam.
+- **Versão do prompt:** `PROMPT_VERSION = "x1"`. Mudar o prompt ou o esquema obriga a mudar a versão, e isso faz a LLM correr outra vez para todos os itens.
+
+## D32. Gold set: pré-preenchido pelo Claude, revisto pelo Miguel (8 dez 2026)
+
+- **Amostra:** 150 itens estratificados por fonte, com semente fixa (`py/radar/evals/gold.py`).
+  - As fontes pequenas entram todas: Devfolio 21, hackathonmaxxing 3, Luma 3 e Técnico 1.
+  - Os outros 122 vêm do Unstop, sorteados.
+- **Pré-preenchimento:** como diz o plano, o Claude (Claude Code) pré-preencheu cada campo com uma citação.
+  - Foram 6 agentes em paralelo, com 25 itens cada e o mesmo guia de marcação. Cada um validou o seu lote com `radar.evals.prefill_check`.
+  - Medido: **150 de 150 itens válidos no esquema e com todas as citações encontradas no texto**.
+  - Ficaram 51 itens com dúvidas anotadas. As mais comuns: "across India" restringe a participação ou só a descreve? E horas estimadas sem uma duração clara.
+- **Revisão:** `radar-py review` abre uma página local (127.0.0.1) com o texto, os campos e as dúvidas.
+  - A página só grava se o esquema e as citações validarem.
+  - Só os itens com `reviewed=True` contam como gold humano.
+  - A 8 dez, **0 de 150 estão revistos**.
+- **Onde vive:** `dados/gold/` (privado). O gold tem citações das páginas das fontes, e algumas (Zindi, MLH, Técnico) não permitem reproduzir o texto.
+- **Distribuição do pré-preenchimento (8 dez):**
+  - 136 hackathons e 14 não (10 concursos, 2 meetups, 1 workshop e 1 outro);
+  - `open_to_portugal`: 42 falsos, 13 verdadeiros, 95 sem informação;
+  - `trains_models`: 4 verdadeiros, 33 falsos, 113 sem informação.
+
+## D33. Cliente LLM, cache por hash e failover (8 dez 2026)
+
+- **Cliente:** o SDK `openai`, usado só como cliente compatível (`py/radar/enrich/llm.py`).
+  - Cada um dos quatro fornecedores do plano é uma linha de configuração.
+  - O modelo muda com `RADAR_LLM_<NOME>_MODEL`.
+  - Pede-se JSON (`response_format`), com temperatura 0.
+- **Retries:** as regras do ingest em Go.
+  - Só para 429, 5xx e erros de rede, com no máximo 2 tentativas e o `Retry-After` respeitado.
+  - Um `Retry-After` acima de 60 s quer dizer que a quota do dia acabou. O fornecedor sai do run e o item passa ao seguinte da cadeia (failover).
+  - Uma resposta que não valida tem 1 reparação (devolve-se o erro ao modelo). Se falhar outra vez, fica `invalid`.
+- **Idempotência:**
+  - a LLM só é chamada se não houver uma extração `ok` ou `invalid` para o `content_hash` atual e a versão do prompt, feita por qualquer fornecedor da cadeia;
+  - as extrações com `error` voltam a ser tentadas;
+  - testado: o 2.º run seguido faz 0 chamadas, e um item com o bruto mudado faz 1.
+- **No ranking:** só entram as extrações do modelo **adotado** (`py/radar/enrich/adopted.json`, versionado). Nesse caso:
+  - `is_hackathon=false`, `open_to_portugal=false`, `partners_only=true` ou `students_ok=false` tiram o item do ranking (`reason_kind=llm`);
+  - as horas citadas substituem a regra;
+  - `trains_models` dá a nota "Bom para…";
+  - o resumo vai para a coluna Q da Sheet.
+- **Sem modelo adotado, o ranking fica igual ao da Fase 2.**
+
+## D34. O classificador "é um hackathon?" é um campo, não um modelo à parte (8 dez 2026)
+
+- **Escolha:** é o campo `is_hackathon` da mesma extração (uma chamada por item, não duas), com o tipo do evento (`hackathon`, `competition`, `meetup`, `workshop`…).
+- **Fontes:** o plano fala do Luma, do Meetup, do Eventbrite e do Unstop.
+  - O Meetup e o Eventbrite estão fora pelos termos (D20).
+  - Ficam o Luma e o Unstop, e também o hackathonmaxxing, que junta eventos do Meetup.
+- **Limite:** o classificador só vê o que passou o filtro por regras do Go.
+  - Os itens que o filtro deita fora não são gravados, por isso a **revocação do filtro não se pode medir**.
+  - Para a medir era preciso guardar os rejeitados. Isso é uma mudança em `go/internal/sources/` e fica por decidir com o Miguel.
+- **Baseline provisória** (contra o pré-preenchimento, ainda sem revisão):
+  - dos 150 itens que passaram o filtro, 136 são hackathons (91%), ou seja, 14 falsos positivos (9%);
+  - a regra de texto das rondas regionais (D25) tem precisão de 100% e revocação de **24%** nos itens restritos a um sítio que exclui Portugal.
+
+## D35. Labels, destilação e curva de aprendizagem (8 dez 2026)
+
+- **Contexto:** o Miguel falou em 500 labels com um modelo grande e 5 000 com um pequeno. O plano tem outra coisa:
+  - na Fase 3, o gold humano de 150;
+  - na Fase 4, a destilação: os labels do modelo adotado em ~3 000 itens, para treinar uma regressão logística ou um MLP sobre embeddings.
+- **Escolha:** segue-se o plano. A curva de aprendizagem mede-se na Fase 4, com este protocolo escrito agora, antes de haver dados:
+  - pontos da curva: 100, 250, 500, 1 000… labels, até ao total disponível;
+  - em cada ponto, F1 macro em `is_hackathon` e em `open_to_portugal`, num teste fixo com 5 sementes. O teste é o gold humano, que nunca entra no treino;
+  - para quando dobrar os labels der menos de 1 ponto percentual de F1 em dois pontos seguidos, ou quando acabarem os itens.
+- **Medido (8 dez):** há **173 itens com texto**. Sem o Devpost, os 3 000 do plano não existem. A curva vai parar cedo, e isso também é um resultado.
+
+## D36. Fornecedores: o que falta para o bake-off (8 dez 2026)
+
+- **Estado:** ainda não correu nenhum modelo. Faltam:
+  - a chave do Gemini (`GEMINI_API_KEY`) e a do Groq (`GROQ_API_KEY`), que o Miguel tem de criar;
+  - um token do GitHub com "Models: read" (`GITHUB_MODELS_TOKEN`). Usar o token do `gh` local foi recusado pelas permissões da sessão, e não se contorna;
+  - o Ollama, que não está instalado. Descarregar um modelo de 3–4B (~2 GB) pede autorização.
+- **Custo de um modelo pago** (estimativa, não medido; preços da API a 3 nov 2026):
+  - uma passagem completa pelos 173 itens tem 1,78 M caracteres de entrada (medido);
+  - a 4 caracteres por token, dá ~0,45 M tokens de entrada e ~0,04 M de saída;
+  - com o Claude Haiku 5.5 ($0,10/$0,50 por milhão), ~$0,07 por passagem;
+  - com o Claude Opus 5.5 ($4/$20 por milhão), ~$2,7 por passagem, mais os tokens de pensamento, que não se estimam;
+  - não se gasta nada sem o Miguel aprovar, e o plano manda tentar primeiro as quotas grátis.

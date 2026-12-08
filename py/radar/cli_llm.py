@@ -1,0 +1,279 @@
+"""Comandos da Fase 3 (extração com LLM, gold set e bake-off), chamados pelo radar-py.
+
+radar-py extract    [--db] [--providers gemini,github] [--limit N]
+radar-py gold-merge                         lotes do pré-preenchimento → dados/gold/gold.jsonl
+radar-py review     [--db] [--port 8765]    página local de revisão do gold
+radar-py bakeoff    [--db] [--providers ...] [--limit N] [--write]
+"""
+
+from __future__ import annotations
+
+import argparse
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+from radar import db
+
+REPO = Path(__file__).resolve().parents[1].parent
+GOLD_DIR = REPO / "dados" / "gold"
+GOLD_PATH = GOLD_DIR / "gold.jsonl"
+REPORT_PATH = REPO / "out" / "bakeoff.md"
+
+
+def _require_extractions(conn: sqlite3.Connection) -> None:
+    n = conn.execute(
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='extractions'"
+    ).fetchone()[0]
+    if not n:
+        raise db.SchemaError("falta a tabela extractions; corre `go run ./go/cmd/radar migrate`")
+
+
+def load_adopted_extractions(conn: sqlite3.Connection) -> dict:
+    """As extrações do modelo adotado (vazio se não há modelo ou tabela)."""
+    from radar.enrich import adoption, run
+
+    try:
+        _require_extractions(conn)
+    except db.SchemaError:
+        return {}
+    a = adoption.load()
+    models = a.models()
+    return run.load_current(conn, models, a.prompt_version) if models else {}
+
+
+def cmd_extract(args: argparse.Namespace) -> int:
+    from radar.enrich import adoption, llm, run, source_text
+
+    conn = db.connect(args.db)
+    _require_extractions(conn)
+    names = args.providers.split(",") if args.providers else []
+    chain = (
+        [llm.PROVIDERS[n].with_env_overrides() for n in names] if names else adoption.load().chain()
+    )
+    if not chain:
+        print("nenhum modelo adotado nem --providers: nada a fazer (DECISOES D30)")
+        return 0
+    texts = source_text.load(conn)
+    stats = run.run(conn, texts, [llm.LLM(p) for p in chain], limit=args.limit)
+    print(
+        f"extract: {stats.candidates} itens com texto · {stats.skipped} já extraídos · "
+        f"{stats.calls} chamadas · ok {stats.ok} · inválidas {stats.invalid} · "
+        f"erros {stats.error} · failovers {stats.failovers} · p95 {stats.p95_ms()} ms"
+    )
+    for u in stats.unavailable:
+        print(f"  indisponível: {u}")
+    return 0
+
+
+def cmd_gold_merge(_: argparse.Namespace) -> int:
+    from radar.evals import gold
+
+    items = gold.merge_prefill(GOLD_DIR / "prefill", gold.load(GOLD_PATH), "claude (Claude Code)")
+    gold.save(GOLD_PATH, items)
+    rev = sum(g.reviewed for g in items)
+    doubts = sum(bool(g.problems) for g in items)
+    print(f"gold: {len(items)} itens, {rev} revistos, {doubts} com dúvidas")
+    return 0
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    from radar.enrich import source_text
+    from radar.evals import review
+
+    conn = db.connect(args.db)
+    texts = {f"{st.source}:{st.source_id}": st for st in source_text.load(conn)}
+    review.serve(review.Store(GOLD_PATH, texts), port=args.port)
+    return 0
+
+
+def _call_stats(conn: sqlite3.Connection, rep, provider, model: str, keys: set) -> None:
+    from radar.enrich.schema import PROMPT_VERSION
+
+    for r in conn.execute(
+        """SELECT e.source, e.source_id, e.status, e.quotes_total, e.quotes_found,
+                  e.latency_ms, e.http_429 FROM extractions e
+           JOIN hackathons h ON h.source = e.source AND h.source_id = e.source_id
+                            AND h.content_hash = e.content_hash
+           WHERE e.provider = ? AND e.model = ? AND e.prompt_version = ?""",
+        (provider, model, PROMPT_VERSION),
+    ):
+        if (r["source"], r["source_id"]) not in keys:
+            continue
+        rep.http_429 += r["http_429"] or 0
+        if r["status"] == "invalid":
+            rep.invalid += 1
+        if r["status"] == "ok":
+            rep.quotes_total += r["quotes_total"] or 0
+            rep.quotes_found += r["quotes_found"] or 0
+            rep.latencies_ms.append(r["latency_ms"] or 0)
+
+
+def rules_baseline(texts: dict, items: dict, gold_keys) -> dict:
+    """O que as regras das Fases 1–2 já diziam, no formato da extração:
+    - tudo o que passou o filtro do Go é hackathon;
+    - a regra de texto das rondas regionais diz open_to_portugal=False;
+    - a equipa vem dos campos estruturados da fonte (team_min/team_max);
+    - as horas vêm da regra do ranking (duração do evento presencial, senão 25 h)."""
+    from radar.enrich.schema import Extraction
+    from radar.rank import (
+        HOURS_IN_PERSON_MAX,
+        HOURS_IN_PERSON_MIN,
+        HOURS_ML,
+        HOURS_REMOTE,
+        _restricted_by_text,
+    )
+    from radar.text import parse_when
+
+    out = {}
+    for key in gold_keys:
+        st, it = texts.get(key), items.get(key)
+        restricted = bool(st and _restricted_by_text(st.text))
+        team = {}
+        if it is not None and (it.team_min or it.team_max):
+            team = {"min": it.team_min, "max": it.team_max, "quote": "(fonte)"}
+        hours = HOURS_ML if it is not None and it.kind == "ml_competition" else HOURS_REMOTE
+        if it is not None and it.format in ("in_person", "hybrid"):
+            a, b = parse_when(it.starts_at), parse_when(it.ends_at, end=True)
+            if a and b:
+                h = (b - a).total_seconds() / 3600
+                hours = min(max(h, HOURS_IN_PERSON_MIN), HOURS_IN_PERSON_MAX)
+        out[key] = Extraction.model_validate(
+            {
+                "is_hackathon": {"value": True, "kind": "hackathon", "quote": "(filtro)"},
+                "eligibility": {"open_to_portugal": False, "quote": "(regra)"}
+                if restricted
+                else {},
+                "team": team,
+                "hours": {"value": round(hours), "quote": "(regra)"},
+            }
+        )
+    return out
+
+
+def _fmt_report(
+    reports, verdicts, detections, restricted, reviewed: int, total: int, adopted
+) -> str:
+    from radar.evals.bakeoff import CRITICAL_FIELDS, FIELDS
+
+    lines = [
+        f"# Bake-off ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
+        "",
+        f"Gold: {total} itens, **{reviewed} revistos por um humano**."
+        + ("" if reviewed else " Sem revisão, a referência é o pré-preenchimento: provisório."),
+        "",
+        "| Campo | " + " | ".join(r.name for r in reports) + " |",
+        "|---|" + "---|" * len(reports),
+    ]
+    for f in FIELDS:
+        cells = []
+        for r in reports:
+            fs = r.fields[f]
+            lo, hi = fs.ci
+            cells.append(f"{fs.accuracy:.0%} [{lo:.0%}–{hi:.0%}] (n={fs.n})")
+        star = " ⭐" if f in CRITICAL_FIELDS else ""
+        lines.append(f"| {f}{star} | " + " | ".join(cells) + " |")
+    lines += [
+        "| cobertura | " + " | ".join(f"{r.coverage:.0%}" for r in reports) + " |",
+        "| citações válidas | " + " | ".join(f"{r.quote_validity:.0%}" for r in reports) + " |",
+        "| inválidas | " + " | ".join(f"{r.invalid_rate:.0%}" for r in reports) + " |",
+        "| p95 (ms) | " + " | ".join(str(r.p95_ms()) for r in reports) + " |",
+        "| 429 | " + " | ".join(str(r.http_429) for r in reports) + " |",
+        "| 'não é hackathon' P / R | "
+        + " | ".join(f"{d.precision:.0%} / {d.recall:.0%}" for d in detections)
+        + " |",
+        "| 'restrito, exclui PT' P / R | "
+        + " | ".join(f"{d.precision:.0%} / {d.recall:.0%}" for d in restricted)
+        + " |",
+        "",
+        "## Regra de adoção (D30)",
+        "",
+    ]
+    for v in verdicts:
+        lines.append(f"- **{v.name}**: {'passa' if v.passed else 'não passa'}")
+        lines += [f"  - {x}" for x in v.reasons]
+    lines += ["", f"Adotado: {adopted[0]} · failover: {adopted[1]}", ""]
+    return "\n".join(lines)
+
+
+def cmd_bakeoff(args: argparse.Namespace) -> int:
+    from radar.enrich import adoption, llm, run, source_text
+    from radar.evals import bakeoff, gold
+
+    conn = db.connect(args.db)
+    _require_extractions(conn)
+    items = gold.load(GOLD_PATH)
+    if not items:
+        print(f"sem gold em {GOLD_PATH}; corre `radar-py gold-merge`")
+        return 2
+    texts = {st.key: st for st in source_text.load(conn)}
+    current = [g for g in items if g.key in texts and texts[g.key].content_hash == g.content_hash]
+    reviewed = [g for g in current if g.reviewed]
+    ref = {g.key: g.extraction() for g in (reviewed or current)}
+    sample = [texts[k] for k in sorted(ref)]
+
+    reports, verdicts, detections = [], [], []
+    items_by_key = {it.key: it for it in db.load_items(conn)}
+    base = rules_baseline(texts, items_by_key, ref)
+    rep = bakeoff.score("regras (Fases 1–2)", base, ref)
+    rep.answered = len(ref)
+    reports.append(rep)
+    detections.append(bakeoff.not_hackathon_detection(base, ref))
+    restricted_det = [bakeoff.restricted_detection(base, ref)]
+
+    names = [n for n in (args.providers or "").split(",") if n]
+    for name in names:
+        prov = llm.PROVIDERS[name].with_env_overrides()
+        stats = run.run(conn, sample, [llm.LLM(prov)], limit=args.limit)
+        print(f"{name} ({prov.model}): {stats.calls} chamadas, {stats.skipped} já feitas")
+        for u in stats.unavailable:
+            print(f"  indisponível: {u}")
+        preds = run.load_current(conn, [(prov.name, prov.model)])
+        preds = {k: v for k, v in preds.items() if k in ref}
+        rep = bakeoff.score(name, preds, ref)
+        _call_stats(conn, rep, prov.name, prov.model, set(ref))
+        reports.append(rep)
+        verdicts.append(bakeoff.judge(rep, len(reviewed)))
+        detections.append(bakeoff.not_hackathon_detection(preds, ref))
+        restricted_det.append(bakeoff.restricted_detection(preds, ref))
+
+    adopted = bakeoff.adopt(verdicts)
+    text = _fmt_report(
+        reports, verdicts, detections, restricted_det, len(reviewed), len(current), adopted
+    )
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_PATH.write_text(text, encoding="utf-8")
+    print(text)
+    if args.write and adopted[0]:
+        adoption.write(
+            adoption.ADOPTED_PATH,
+            adopted[0],
+            adopted[1],
+            datetime.now(UTC).strftime("%Y-%m-%d"),
+            f"bake-off com {len(reviewed)} itens revistos; relatório em out/bakeoff.md",
+        )
+        print(f"adotado escrito em {adoption.ADOPTED_PATH}")
+    return 0
+
+
+def register(sub, common) -> None:
+    p = sub.add_parser("extract", help="extração com LLM (só o que mudou)")
+    common(p, perfil=False)
+    p.add_argument("--providers", default="", help="por omissão, o adotado + failover")
+    p.add_argument("--limit", type=int, default=None)
+    p.set_defaults(func=cmd_extract)
+
+    p = sub.add_parser("gold-merge", help="junta o pré-preenchimento ao gold")
+    p.set_defaults(func=cmd_gold_merge)
+
+    p = sub.add_parser("review", help="página local de revisão do gold")
+    common(p, perfil=False)
+    p.add_argument("--port", type=int, default=8765)
+    p.set_defaults(func=cmd_review)
+
+    p = sub.add_parser("bakeoff", help="bake-off dos modelos contra o gold")
+    common(p, perfil=False)
+    p.add_argument("--providers", default="", help="ex.: gemini,github,groq,ollama")
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
+    p.set_defaults(func=cmd_bakeoff)

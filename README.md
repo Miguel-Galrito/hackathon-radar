@@ -2,7 +2,48 @@
 
 Junta hackathons e competições de ML de várias plataformas numa só base. Ordena-os por valor esperado por hora (prémios × probabilidade ÷ horas) e publica uma página com os factos.
 
-> **Estado:** Fases 1 e 2 feitas. O ingest em Go recolhe 11 fontes para SQLite; o Python ordena-as por regras, sincroniza uma Google Sheet e gera a página pública. A extração com LLM (Fase 3) e o ML (Fase 4) vêm a seguir.
+> **Estado:** Fases 1 e 2 feitas; Fase 3 com o código, o gold pré-preenchido e a regra de adoção, à espera das chaves dos fornecedores e da revisão humana do gold. O ML (Fase 4) vem a seguir.
+
+## Fase 3 em números
+
+Medido a 8 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com a migração 0004).
+
+> **Ainda não há modelo adotado.** O bake-off precisa de duas coisas que ainda faltam: as chaves grátis dos fornecedores (Gemini, Groq, GitHub Models) e a revisão humana do gold set. Até lá, o ranking é igual ao da Fase 2 e não se gastou nada em APIs.
+
+**Texto para a LLM ler:** 173 de 255 itens (Unstop 145, Devfolio 21, Luma 3, hackathonmaxxing 3, Técnico 1). O MLH, o Hack Club, o Hackster e a Zindi não guardam descrição.
+
+**Gold set:**
+- 150 itens, estratificados por fonte (semente fixa).
+- Pré-preenchidos pelo Claude, cada campo com citação: 150 de 150 válidos no esquema e com todas as citações encontradas no texto.
+- 51 itens têm dúvidas anotadas para a revisão.
+- **Revistos por um humano: 0 de 150.** A regra de adoção exige pelo menos 100.
+
+**Baseline das regras das Fases 1–2, contra o pré-preenchimento** (provisório, porque a referência ainda não foi revista):
+
+| Medida | Valor |
+|---|---|
+| Itens que passam o filtro do Go e são mesmo hackathons | 136 de 150 (91%; IC 95% 85–94%) |
+| Regra das rondas regionais: precisão / revocação | 100% / 24% |
+| Tamanho da equipa certo (campos da fonte) | 57% |
+| Horas dentro de ±50% (regra da Fase 2) | 41% |
+
+**Extração e cache:**
+- `radar-py extract` sem chaves: 0 chamadas e 0 erros, com os fornecedores marcados como indisponíveis.
+- 0 chamadas no 2.º run, 1 chamada por item com o bruto mudado, failover quando a quota acaba: provado em testes, com um servidor falso. Ao vivo ainda não correu.
+
+**Testes:** 107 em `pytest`, `ruff` limpo; Go `build`/`vet`/`test` e `golangci-lint` com 0 problemas.
+
+### Como funciona a extração
+
+```
+texto do bruto (limpo de HTML) ──► LLM (JSON + citação por campo) ──► Pydantic valida
+        ▲                                                                   │
+        │ só se o content_hash mudou                    o código procura cada citação no texto
+        │                                               (campo sem prova = campo apagado)
+   extractions ◄────────────────────────────────────────────────────────────┘
+        │
+        └──► ranking (só o modelo adotado, escolhido pela regra D30 contra o gold humano)
+```
 
 ## Fase 2 em números
 
@@ -129,7 +170,13 @@ uv run radar-py sheet --db ../out/radar.db           # sync real (precisa dos se
 uv run radar-py site --db ../out/radar.db            # página em out/site/
 uv run radar-py parity --db ../out/radar.db --manual <linhas.json>
 uv run radar-py fx-update                            # taxas do BCE
+uv run radar-py gold-merge                           # junta o pré-preenchimento ao gold (privado)
+uv run radar-py review --db ../out/radar.db          # revisão do gold em http://127.0.0.1:8765
+uv run radar-py bakeoff --db ../out/radar.db --providers gemini,github,groq
+uv run radar-py extract --db ../out/radar.db         # só o que mudou, com o modelo adotado
 ```
+
+As chaves dos fornecedores de LLM vão para o `.env` local (ver `.env.example`) e para os GitHub Secrets; no Actions, o GitHub Models usa o `GITHUB_TOKEN`.
 
 O perfil vem de `perfil.yaml` (privado) se existir, senão de `perfil.example.yaml`. A página pública usa sempre o exemplo.
 

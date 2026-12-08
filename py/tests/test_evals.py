@@ -1,0 +1,193 @@
+"""Fase 3: gold set, métricas do bake-off, regra de adoção, revisão e ranking com LLM."""
+
+import json
+
+import pytest
+
+from radar import rank
+from radar.enrich.schema import Extraction
+from radar.enrich.source_text import SourceText
+from radar.evals import bakeoff, gold, review
+from tests.conftest import NOW, make_item
+
+
+def ex(**kw) -> Extraction:
+    return Extraction.model_validate(kw)
+
+
+HACK = {"value": True, "kind": "hackathon", "quote": "x"}
+NOT_HACK = {"value": False, "kind": "meetup", "quote": "x"}
+
+
+# ── Métricas ────────────────────────────────────────────────────────────────
+
+
+def test_wilson_known_values() -> None:
+    lo, hi = bakeoff.wilson(90, 100)
+    assert lo == pytest.approx(0.8256, abs=1e-3) and hi == pytest.approx(0.9448, abs=1e-3)
+    assert bakeoff.wilson(0, 0) == (0.0, 0.0)
+
+
+def test_field_rules() -> None:
+    g = ex(hours={"value": 24, "quote": "x"}, team={"min": 2, "max": 4, "quote": "x"},
+           platform={"required": "Atlassian Forge", "quote": "x"})  # fmt: skip
+    assert bakeoff.field_correct("hours", ex(hours={"value": 30, "quote": "x"}), g)
+    assert not bakeoff.field_correct("hours", ex(hours={"value": 40, "quote": "x"}), g)
+    assert not bakeoff.field_correct("team", ex(team={"max": 4, "quote": "x"}), g)
+    assert bakeoff.field_correct("platform", ex(platform={"required": "forge", "quote": "x"}), g)
+    assert not bakeoff.field_correct("platform", ex(), g)
+
+
+def test_score_and_detection() -> None:
+    gold_ = {("s", "1"): ex(is_hackathon=HACK), ("s", "2"): ex(is_hackathon=NOT_HACK)}
+    preds = {("s", "1"): ex(is_hackathon=HACK), ("s", "2"): ex(is_hackathon=HACK)}
+    rep = bakeoff.score("m", preds, gold_)
+    assert rep.fields["is_hackathon"].accuracy == 0.5 and rep.coverage == 1.0
+    det = bakeoff.not_hackathon_detection(preds, gold_)
+    assert (det.tp, det.fn, det.recall) == (0, 1, 0.0)
+
+
+def test_paired_bootstrap_sign() -> None:
+    gold_ = {("s", str(i)): ex(is_hackathon=HACK) for i in range(40)}
+    good = bakeoff.score("a", dict(gold_), gold_)
+    bad = bakeoff.score("b", {k: ex(is_hackathon=NOT_HACK) for k in gold_}, gold_)
+    diff, lo, hi = bakeoff.paired_bootstrap(good, bad, "is_hackathon")
+    assert diff == 1.0 and lo == 1.0 and hi == 1.0
+
+
+def _report(acc: float, n: int = 150, **kw) -> bakeoff.ModelReport:
+    rep = bakeoff.ModelReport(name=kw.pop("name", "gemini"), gold_items=n, answered=n)
+    k = round(acc * n)
+    rep.fields = {f: bakeoff.FieldScore(correct=k, n=n) for f in bakeoff.FIELDS}
+    rep.quotes_total, rep.quotes_found = 100, kw.pop("quotes_found", 99)
+    rep.latencies_ms = [1000] * n
+    return rep
+
+
+def test_judge_and_adopt() -> None:
+    v_ok = bakeoff.judge(_report(0.95), reviewed=150)
+    assert v_ok.passed, v_ok.reasons
+    assert not bakeoff.judge(_report(0.95), reviewed=20).passed  # gold sem revisão
+    assert not bakeoff.judge(_report(0.85), reviewed=150).passed  # exatidão
+    assert not bakeoff.judge(_report(0.95, quotes_found=80), reviewed=150).passed
+    verdicts = [
+        bakeoff.Verdict("groq", True, []),
+        bakeoff.Verdict("gemini", False, ["x"]),
+        bakeoff.Verdict("github", True, []),
+    ]
+    assert bakeoff.adopt(verdicts) == ("github", "groq")
+    assert bakeoff.adopt([]) == (None, None)
+
+
+def test_adoption_rule_is_what_was_preregistered() -> None:
+    """Mudar a regra depois de ver resultados é uma decisão nova (D30): o teste obriga a vê-la."""
+    r = bakeoff.ADOPTION
+    assert (r.min_reviewed_gold, r.min_accuracy, r.min_wilson_low) == (100, 0.90, 0.80)
+    assert (r.min_quote_validity, r.max_invalid_rate, r.max_p95_ms) == (0.95, 0.05, 15_000)
+    assert r.preference == ("gemini", "github", "groq", "ollama")
+    assert bakeoff.CRITICAL_FIELDS == ("is_hackathon", "eligibility")
+
+
+# ── Gold set ────────────────────────────────────────────────────────────────
+
+
+def _st(source: str, i: int) -> SourceText:
+    return SourceText(source, str(i), f"h{i}", f"n{i}", "texto")
+
+
+def test_sample_is_stratified_and_reproducible() -> None:
+    items = [_st("big", i) for i in range(200)] + [_st("small", i) for i in range(10)]
+    a = gold.sample(items, n=60)
+    assert len(a) == 60 and sum(x.source == "small" for x in a) == 10
+    assert a == gold.sample(items, n=60)
+
+
+def test_merge_prefill_never_overwrites_reviewed(tmp_path) -> None:
+    pre = tmp_path / "prefill"
+    pre.mkdir()
+    labels = {"is_hackathon": HACK}
+    (pre / "batch_1.jsonl").write_text(
+        "\n".join(
+            json.dumps({"id": f"unstop:{i}", "content_hash": "h", "labels": labels})
+            for i in (1820501, 1820502)
+        ),
+        encoding="utf-8",
+    )
+    (pre / "duvidas.md").write_text(
+        "- unstop:1820502 (X), dúvida sobre a equipa\n", encoding="utf-8"
+    )
+    done = gold.GoldItem(
+        "unstop", "1820501", "h", {"team": {"max": 9, "quote": "q"}}, reviewed=True
+    )
+    items = gold.merge_prefill(pre, [done], "claude")
+    by = {g.source_id: g for g in items}
+    assert by["1820501"].reviewed and by["1820501"].labels["team"]["max"] == 9
+    assert by["1820502"].problems == ["unstop:1820502 (X), dúvida sobre a equipa"]
+    path = tmp_path / "gold.jsonl"
+    gold.save(path, items)
+    assert [g.key for g in gold.load(path)] == [("unstop", "1820501"), ("unstop", "1820502")]
+
+
+def test_review_store_validates_before_saving(tmp_path) -> None:
+    path = tmp_path / "gold.jsonl"
+    gold.save(path, [gold.GoldItem("s", "1", "h", {})])
+    texts = {"s:1": SourceText("s", "1", "h", "Nome", "Teams of 2-4 members.")}
+    store = review.Store(path, texts)
+    bad = store.save("s:1", {"team": {"max": 4, "quote": "Teams of five"}}, "")
+    assert bad and "citação" in bad[0]
+    assert store.save("s:1", {"team": {"min": 2, "max": 4, "quote": "teams of 2-4"}}, "ok") == []
+    [g] = gold.load(path)
+    assert g.reviewed and g.labels["team"]["max"] == 4 and g.notes == "ok"
+    assert store.listing()[0]["reviewed"] is True
+
+
+# ── Ranking com a extração do modelo adotado ────────────────────────────────
+
+
+def ctx(personal, rates, exs) -> rank.Context:
+    return rank.Context(profile=personal, rates=rates, now=NOW, extractions=exs)
+
+
+def test_extraction_removes_non_hackathons_and_restricted(personal, rates) -> None:
+    items = [make_item("meet"), make_item("delhi"), make_item("ok")]
+    exs = {
+        ("devfolio", "meet"): ex(is_hackathon=NOT_HACK),
+        ("devfolio", "delhi"): ex(
+            eligibility={"open_to_portugal": False, "restricted_to": "Delhi", "quote": "x"}
+        ),
+        ("devfolio", "ok"): ex(
+            hours={"value": 12, "quote": "x"},
+            trains_models={"value": True, "quote": "x"},
+            how_it_works={"summary": "Entrega um modelo.", "quote": "x"},
+        ),
+    }
+    rs = {r.item.source_id: r for r in rank.rank_items(items, ctx(personal, rates, exs))}
+    assert (rs["meet"].status, rs["meet"].reason_kind) == ("ineligible", "llm")
+    assert "meetup" in rs["meet"].reason
+    assert rs["delhi"].reason == "restrito: Delhi"
+    assert rs["ok"].status == "open" and rs["ok"].hours == 12.0
+    assert rs["ok"].hours_basis == "LLM, com citação"
+    assert any("treina" in n for n in rs["ok"].notes)
+    assert rs["ok"].llm_summary == "Entrega um modelo."
+
+
+def test_without_extractions_ranking_is_unchanged(personal, rates) -> None:
+    [r] = rank.rank_items([make_item("a")], ctx(personal, rates, {}))
+    assert r.status == "open" and r.hours_basis == "regra para remotos"
+
+
+def test_review_http_decodes_ids(tmp_path) -> None:
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    path = tmp_path / "gold.jsonl"
+    gold.save(path, [gold.GoldItem("unstop", "123:abc", "h", {})])
+    texts = {"unstop:123:abc": SourceText("unstop", "123:abc", "h", "Nome", "texto")}
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), review.make_handler(review.Store(path, texts)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/api/items/unstop%3A123%3Aabc"
+        assert json.loads(urllib.request.urlopen(url).read())["id"] == "unstop:123:abc"
+    finally:
+        srv.shutdown()

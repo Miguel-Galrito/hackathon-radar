@@ -94,3 +94,29 @@ Porque chegava para os casos que existiam (4 pares, os 4 certos) e porque a vers
 
 **⭐ Porque é que o pipeline e a tarefa manual correm em paralelo 2 semanas?**
 É uma migração com paridade, como TED×BOSA: só se desliga o processo antigo quando o novo apanha o que ele apanhava. Hoje o radar encontra 3 de 28 linhas da pesquisa manual, porque 18 vêm do Devpost, que está fora pelos termos. Desligar a tarefa agora seria perder esses 18.
+
+## Fase 3
+
+**⭐ Porque é que cada campo extraído leva uma citação?**
+Porque assim a resposta da LLM pode ser verificada por código, e não por confiança. O código procura a citação no texto da fonte. Se não a encontrar, apaga o campo antes de o gravar. É a métrica "0 alucinações": um valor sem prova não entra na base.
+
+**⭐ Porque é que a regra de adoção foi escrita antes do bake-off?**
+Se a escrevesse depois de ver os números, podia ajustá-la sem dar por isso até o modelo preferido passar (é o p-hacking). Está num commit próprio, anterior a qualquer chamada, e um teste falha se os limiares mudarem sem uma decisão nova.
+
+**⭐ Porque é que o pré-preenchimento do Claude não é o gold?**
+Um modelo a marcar o que outro modelo vai ser avaliado tem os mesmos pontos cegos. A revocação de 24% da regra regional, por exemplo, é medida contra o pré-preenchimento: se o pré-preenchimento errar, o número erra também. Só os itens revistos por um humano contam como verdade, e a regra de adoção exige pelo menos 100.
+
+**Porque é que o IC de Wilson e não "exatidão ± 2 desvios"?**
+Com proporções perto de 0% ou de 100% e n pequeno, o intervalo normal sai de [0, 1] e é estreito demais. O de Wilson fica sempre dentro de [0, 1] e é honesto com 150 itens. Exemplo: 90 certos em 100 dá [83%, 94%], e não ±6 pontos simétricos.
+
+**⭐ Como é que garantes "0 chamadas no 2.º run"?**
+A chave da cache é (item, `content_hash` do bruto, versão do prompt). Se já existe uma extração `ok` ou `invalid` para essa chave, a LLM não é chamada. Mudar o bruto, o prompt ou o esquema muda a chave, e só aí volta a haver chamadas. As `error` (rede, quota) voltam a ser tentadas. Há um teste que conta as chamadas com um servidor falso.
+
+**Porque é que um 429 com `Retry-After` de uma hora não espera?**
+Num free tier, um `Retry-After` longo quer dizer que a quota do dia acabou. Esperar bloquearia o run inteiro. O fornecedor sai do run e o item passa ao failover, que é o segundo modelo que passou a regra de adoção.
+
+**⭐ Porque é que o "é um hackathon?" é um campo e não um classificador à parte?**
+Porque a mesma chamada já lê o texto todo, e uma segunda chamada duplicaria o custo e as quotas. Há um limite: só vê o que passou o filtro por regras do Go. Por isso mede a precisão do filtro (91% no pré-preenchimento), mas não a revocação: os rejeitados não ficam guardados.
+
+**Porque é que a curva de aprendizagem não foi medida já?**
+Porque é da destilação (Fase 4), e o plano manda segui-lo. Ficou escrito o protocolo (pontos de 100, 250, 500…; F1 macro num teste fixo; parar quando dobrar os labels der menos de 1 ponto). Com 173 itens com texto, a curva vai parar cedo, e isso também é um resultado a reportar.

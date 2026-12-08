@@ -182,3 +182,40 @@ A–T são escritas pelo código a partir de `hackathons` e `predictions`; U e V
 | S Link | `url`: é a chave da linha |
 | T Estado | `predictions.status` em texto ("Fecha em 3 dias", "Não vais (exame 15 jan)"…) |
 | U, V | do Miguel; lidas para `decisions` |
+
+## `extractions` (Fase 3)
+
+Criada pela migração `0004_extractions.sql`; só o Python escreve nela. Tem uma linha por item, versão do bruto, fornecedor, modelo e versão do prompt. É também o registo de cada chamada.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `id` | INTEGER | ordem de gravação |
+| `source`, `source_id` | TEXT | o item (chave estrangeira para `hackathons`) |
+| `content_hash` | TEXT | o bruto que a LLM leu; se o item mudar, a linha deixa de ser a atual |
+| `provider` | TEXT | `gemini`, `github`, `groq` ou `ollama` |
+| `model` | TEXT | o id do modelo no fornecedor |
+| `prompt_version` | TEXT | a versão do prompt e do esquema (`x1`) |
+| `status` | TEXT | `ok` (validou), `invalid` (não validou depois de 1 reparação) ou `error` (rede, 5xx, 4xx). Só `error` volta a ser tentada |
+| `output` | JSON | a `Extraction` validada, já sem os campos cujas citações não existem no texto |
+| `quotes_total`, `quotes_found` | INTEGER | citações dadas pela LLM e quantas existem mesmo no texto |
+| `latency_ms` | INTEGER | soma das tentativas |
+| `attempts` | INTEGER | tentativas (os retries e a reparação contam) |
+| `http_429` | INTEGER | respostas 429 recebidas |
+| `input_tokens`, `output_tokens` | INTEGER | do `usage` da resposta |
+| `error` | TEXT | o erro, quando há |
+| `created_at` | TEXT | RFC 3339, UTC |
+
+O JSON de `output` segue `py/radar/enrich/schema.py`. Cada campo tem os valores e uma `quote`:
+
+| Campo | Valores |
+|---|---|
+| `is_hackathon` | `value` (bool) e `kind` (`hackathon`, `competition`, `meetup`, `workshop`, `course`, `conference`, `other`) |
+| `eligibility` | `students_ok`, `open_to_portugal` e `partners_only` (bool), `min_age` (int), `restricted_to` (texto curto) |
+| `team` | `min`, `max` (1–50) |
+| `platform` | `required`: a plataforma, API ou SDK obrigatório |
+| `trains_models` | `value`: treina, afina ou avalia modelos (uma app ou um agente que chama uma API não conta) |
+| `travel` | `value`: há apoio de viagem |
+| `how_it_works` | `summary`: até 240 caracteres, em português, por palavras próprias |
+| `hours` | `value`: horas de trabalho para um projeto competitivo (1–300) |
+
+O `predictions.details` ganhou `llm_summary`, `llm_team` e `llm_platform` (vazios sem modelo adotado), e o `reason_kind` pode ser `llm`.

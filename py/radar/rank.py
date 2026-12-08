@@ -43,6 +43,7 @@ from datetime import UTC, date, datetime, timedelta
 from radar import fx
 from radar.db import Item
 from radar.dedup import find_duplicates
+from radar.enrich.schema import Extraction
 from radar.profile import Profile
 from radar.text import LISBON, fmt_day, fold, local_day, parse_when
 
@@ -75,7 +76,7 @@ class Ranked:
     score: float | None = None
     rank: int | None = None
     reason: str | None = None  # motivo do estado (para "Não elegível (…)", "Não vais (…)")
-    # Tipo do motivo de "ineligible": exclusion (perfil), level, format, distance, text.
+    # Tipo do motivo de "ineligible": exclusion (perfil), level, format, distance, text, llm.
     reason_kind: str | None = None
     notes: list[str] = field(default_factory=list)
     prize_eur: float | None = None
@@ -91,6 +92,10 @@ class Ranked:
     p_any: float | None = None
     duplicate_of: str | None = None
     decision: str | None = None
+    # Da extração com LLM do modelo adotado (Fase 3); vazios sem modelo adotado.
+    llm_summary: str | None = None
+    llm_team: tuple[int | None, int | None] | None = None
+    llm_platform: str | None = None
 
     def details(self) -> dict:
         d = asdict(self)
@@ -108,6 +113,7 @@ class Context:
     now: datetime
     decisions: dict[tuple[str, str], str] = field(default_factory=dict)
     texts: dict[tuple[str, str], str] = field(default_factory=dict)
+    extractions: dict[tuple[str, str], Extraction] = field(default_factory=dict)
     source_runs: dict[str, str] = field(default_factory=dict)  # db.latest_ok_runs
 
     @property
@@ -154,6 +160,9 @@ def _evaluate(
     r.decision = ctx.decisions.get(it.key)
     if p.ml_partner and it.kind == "ml_competition":
         r.notes.append(f"Bom para {p.ml_partner} (competição de ML: treinar modelos).")
+    ex = ctx.extractions.get(it.key)
+    if ex is not None:
+        _apply_extraction_notes(r, ex, p)
 
     start = parse_when(it.starts_at)
     end = parse_when(it.ends_at, end=True) or parse_when(it.submission_deadline, end=True)
@@ -193,7 +202,11 @@ def _evaluate(
         return r
 
     # 4. elegibilidade
-    found = _ineligible(it, p) or _restricted_by_text(ctx.texts.get(it.key, ""))
+    found = (
+        _ineligible(it, p)
+        or _restricted_by_text(ctx.texts.get(it.key, ""))
+        or (_ineligible_by_extraction(ex) if ex is not None else None)
+    )
     if found:
         r.status, (r.reason_kind, r.reason) = "ineligible", found
         return r
@@ -216,8 +229,33 @@ def _evaluate(
         return r
 
     r.status = "closing" if r.days_left is not None and r.days_left <= CLOSING_DAYS else "open"
-    _score(r, ctx, medians, start, end, physical)
+    _score(r, ctx, medians, start, end, physical, ex)
     return r
+
+
+def _apply_extraction_notes(r: Ranked, ex: Extraction, p: Profile) -> None:
+    if ex.trains_models.value and p.ml_partner and r.item.kind != "ml_competition":
+        r.notes.append(f"Bom para {p.ml_partner} (treina ou afina modelos).")
+    if ex.travel.value:
+        r.notes.append("Apoio de viagem.")
+    r.llm_summary = ex.how_it_works.summary
+    if ex.team.min is not None or ex.team.max is not None:
+        r.llm_team = (ex.team.min, ex.team.max)
+    r.llm_platform = ex.platform.required
+
+
+def _ineligible_by_extraction(ex: Extraction) -> tuple[str, str] | None:
+    """As regras da LLM só tiram um item com um valor explícito e citado."""
+    if ex.is_hackathon.value is False:
+        return ("llm", f"não é hackathon ({ex.is_hackathon.kind or 'outro'})")
+    e = ex.eligibility
+    if e.open_to_portugal is False:
+        return ("llm", f"restrito: {e.restricted_to or 'fora de Portugal'}")
+    if e.partners_only:
+        return ("llm", "só para parceiros")
+    if e.students_ok is False:
+        return ("llm", "não aceita estudantes")
+    return None
 
 
 def _score(
@@ -227,6 +265,7 @@ def _score(
     start: datetime | None,
     end: datetime | None,
     physical: bool,
+    ex: Extraction | None = None,
 ) -> None:
     it = r.item
     if it.prize_total and it.prize_total > 0:
@@ -251,6 +290,8 @@ def _score(
         r.hours, r.hours_basis = HOURS_ML, "regra para competições de ML"
     else:
         r.hours, r.hours_basis = HOURS_REMOTE, "regra para remotos"
+    if ex is not None and ex.hours.value is not None:
+        r.hours, r.hours_basis = float(ex.hours.value), "LLM, com citação"
     r.hours = round(r.hours, 1)
 
     if it.prize_cash_count:

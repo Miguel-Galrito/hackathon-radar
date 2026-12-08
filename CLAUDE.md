@@ -52,7 +52,7 @@ go run ./go/cmd/radar migrate --db out/radar.db
 uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
-uv run radar-py rank|sheet|site|parity|fx-update --db ../out/radar.db
+uv run radar-py rank|sheet|site|parity|fx-update|extract|bakeoff|review|gold-merge --db ../out/radar.db
 ```
 
 ## Regras das fontes (obrigatórias)

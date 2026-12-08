@@ -30,7 +30,7 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		t.Fatalf("2.º migrate aplicou %d migrações; esperado 0", second)
 	}
 
-	for _, table := range []string{"runs", "raw_snapshots", "hackathons", "predictions", "decisions"} {
+	for _, table := range []string{"runs", "raw_snapshots", "hackathons", "predictions", "decisions", "extractions"} {
 		var n int
 		if err := db.QueryRowContext(ctx,
 			`SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&n); err != nil {

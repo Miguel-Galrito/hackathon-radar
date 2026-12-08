@@ -57,9 +57,13 @@ def _same_text(a: str | None, b: str | None) -> bool:
 
 def field_correct(name: str, pred: Extraction, gold: Extraction) -> bool:
     """Regra de "certo" por campo. A citação não entra: verifica-se à parte."""
-    p, g = getattr(pred, name), getattr(gold, name)
+    p, g = getattr(pred, name.split(".")[0]), getattr(gold, name.split(".")[0])
     if name == "is_hackathon":
         return p.value == g.value
+    if name == "eligibility.open_to_portugal":
+        return pred.eligibility.open_to_portugal == gold.eligibility.open_to_portugal
+    if name == "eligibility.students_ok":
+        return pred.eligibility.students_ok == gold.eligibility.students_ok
     if name == "eligibility":
         return (p.students_ok, p.open_to_portugal, p.partners_only, p.min_age) == (
             g.students_ok,
@@ -86,6 +90,8 @@ def field_correct(name: str, pred: Extraction, gold: Extraction) -> bool:
 FIELDS = (
     "is_hackathon",
     "eligibility",
+    "eligibility.open_to_portugal",
+    "eligibility.students_ok",
     "team",
     "platform",
     "trains_models",
@@ -159,6 +165,71 @@ def score(
             rep.fields[f].n += 1
             rep.fields[f].correct += ok
     return rep
+
+
+@dataclass
+class Detection:
+    """Classificador "não é hackathon": a classe positiva é is_hackathon=False
+    (é o que tira um falso positivo do filtro por regras)."""
+
+    tp: int = 0
+    fp: int = 0
+    fn: int = 0
+    tn: int = 0
+
+    @property
+    def precision(self) -> float:
+        return self.tp / (self.tp + self.fp) if self.tp + self.fp else 0.0
+
+    @property
+    def recall(self) -> float:
+        return self.tp / (self.tp + self.fn) if self.tp + self.fn else 0.0
+
+
+def _detect(preds, gold, positive) -> Detection:
+    d = Detection()
+    for key, g in gold.items():
+        p = preds.get(key)
+        if p is None:
+            continue
+        pos_p, pos_g = positive(p), positive(g)
+        if pos_p and pos_g:
+            d.tp += 1
+        elif pos_p:
+            d.fp += 1
+        elif pos_g:
+            d.fn += 1
+        else:
+            d.tn += 1
+    return d
+
+
+def restricted_detection(
+    preds: dict[tuple[str, str], Extraction], gold: dict[tuple[str, str], Extraction]
+) -> Detection:
+    """Positivo = open_to_portugal=False (restrito a um sítio que exclui Portugal)."""
+    return _detect(preds, gold, lambda e: e.eligibility.open_to_portugal is False)
+
+
+def not_hackathon_detection(
+    preds: dict[tuple[str, str], Extraction], gold: dict[tuple[str, str], Extraction]
+) -> Detection:
+    d = Detection()
+    for key, g in gold.items():
+        p = preds.get(key)
+        if p is None:
+            continue
+        pos_p = p.is_hackathon.value is False
+        pos_g = g.is_hackathon.value is False
+        if pos_p and pos_g:
+            d.tp += 1
+        elif pos_p:
+            d.fp += 1
+        elif pos_g:
+            d.fn += 1
+        else:
+            d.tn += 1
+    return d
 
 
 def paired_bootstrap(

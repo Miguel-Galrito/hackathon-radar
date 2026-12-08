@@ -1,0 +1,245 @@
+"""Fase 3: esquema, citações, cliente LLM (com um servidor falso), runner e cache."""
+
+import json
+
+import httpx
+import pytest
+from pydantic import ValidationError
+
+from radar import db
+from radar.enrich import llm, run, source_text
+from radar.enrich.schema import Extraction, drop_unverified, verify_quotes
+from tests.conftest import NOW, make_item
+
+TEXT = (
+    "Build an AI agent in 24 hours. Teams of 2-4 members. "
+    "Open to students worldwide. Travel reimbursement available."
+)
+GOOD = {
+    "is_hackathon": {"value": True, "kind": "hackathon", "quote": "Build an AI agent in 24 hours"},
+    "eligibility": {
+        "students_ok": True,
+        "open_to_portugal": True,
+        "quote": "Open to students worldwide",
+    },
+    "team": {"min": 2, "max": 4, "quote": "Teams of 2-4 members"},
+    "trains_models": {"value": False, "quote": "Build an AI agent"},
+    "travel": {"value": True, "quote": "Travel reimbursement available"},
+    "hours": {"value": 24, "quote": "in 24 hours"},
+}
+
+
+def st(source_id: str = "a", text: str = TEXT, h: str = "h-a") -> source_text.SourceText:
+    return source_text.SourceText("devfolio", source_id, h, "Evento", text)
+
+
+# ── Texto e citações ────────────────────────────────────────────────────────
+
+
+def test_clean_html_is_deterministic() -> None:
+    raw = "<h2>Rules</h2><p>Teams&nbsp;of <b>2-4</b>.</p><ul><li>Open</li></ul>"
+    assert source_text.clean(raw) == "Rules\n\nTeams of 2-4 .\n\nOpen"
+    assert source_text.clean(raw) == source_text.clean(raw)
+
+
+def test_quote_found_normalises_whitespace_case_and_quotes() -> None:
+    text = "It’s  open to\nEVERYONE — worldwide."
+    assert source_text.quote_found("it's open to everyone - worldwide", text)
+    assert not source_text.quote_found("open to students", text)
+    assert not source_text.quote_found("ab", text)
+
+
+def test_schema_requires_quote_for_values() -> None:
+    with pytest.raises(ValidationError, match="citação"):
+        Extraction.model_validate({"team": {"max": 4}})
+    with pytest.raises(ValidationError):
+        Extraction.model_validate({"team": {"min": 5, "max": 2, "quote": "x"}})
+    with pytest.raises(ValidationError):
+        Extraction.model_validate({"unknown_field": {}})
+    assert Extraction.model_validate({}).team.max is None
+
+
+def test_drop_unverified_removes_fields_with_fake_quotes() -> None:
+    data = dict(GOOD) | {"platform": {"required": "Forge", "quote": "Built on Atlassian Forge"}}
+    ex = Extraction.model_validate(data)
+    total, found, bad = verify_quotes(ex, TEXT)
+    assert (total, found, bad) == (7, 6, ["platform"])
+    clean = drop_unverified(ex, TEXT)
+    assert clean.platform.required is None and clean.team.max == 4
+
+
+def test_load_texts_from_raw(seeded) -> None:
+    import sqlite3
+
+    path = seeded([make_item("a")])
+    raw = sqlite3.connect(path)
+    raw.execute(
+        "INSERT INTO raw_snapshots VALUES ('devfolio', 'a', 'h-a', 'u', ?, 't', 'r')",
+        (json.dumps({"desc": "<p>" + "x " * 150 + "</p>", "name": "ignorado"}),),
+    )
+    raw.commit()
+    raw.close()
+    [t] = source_text.load(db.connect(path))
+    assert t.key == ("devfolio", "a") and t.text.startswith("x x")
+
+
+# ── Cliente LLM com um servidor falso ───────────────────────────────────────
+
+
+def completion(content: str) -> dict:
+    return {
+        "id": "c",
+        "object": "chat.completion",
+        "created": 0,
+        "model": "m",
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": content},
+                "finish_reason": "stop",
+            }
+        ],
+        "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120},
+    }
+
+
+def fake_llm(responses: list, monkeypatch, name: str = "fake") -> tuple[llm.LLM, list]:
+    """LLM ligado a um servidor falso que devolve `responses` por ordem."""
+    monkeypatch.setenv("FAKE_KEY", "x")
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(json.loads(request.content))
+        r = responses[min(len(calls), len(responses)) - 1]
+        if isinstance(r, httpx.Response):
+            return r
+        return httpx.Response(200, json=completion(r))
+
+    prov = llm.Provider(name, "http://fake.test/v1", "m-1", "FAKE_KEY")
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return llm.LLM(prov, http_client=client, sleep=lambda s: None), calls
+
+
+def test_extract_ok(monkeypatch) -> None:
+    model, calls = fake_llm([json.dumps(GOOD)], monkeypatch)
+    res = model.extract(st())
+    assert res.status == "ok" and res.output.team.max == 4
+    assert (res.quotes_total, res.quotes_found, res.attempts) == (6, 6, 1)
+    assert res.input_tokens == 100
+    assert calls[0]["response_format"] == {"type": "json_object"}
+    assert calls[0]["temperature"] == 0
+
+
+def test_extract_repairs_invalid_json_once(monkeypatch) -> None:
+    model, calls = fake_llm(["isto não é JSON", "```json\n" + json.dumps(GOOD) + "\n```"],
+                            monkeypatch)  # fmt: skip
+    res = model.extract(st())
+    assert res.status == "ok" and len(calls) == 2
+    assert "não valida" in calls[1]["messages"][-1]["content"]
+
+
+def test_extract_invalid_after_repair(monkeypatch) -> None:
+    model, _ = fake_llm(['{"team": {"max": 4}}'], monkeypatch)
+    res = model.extract(st())
+    assert res.status == "invalid" and "citação" in res.error
+
+
+def test_retry_on_429_with_retry_after(monkeypatch) -> None:
+    slept = []
+    model, calls = fake_llm(
+        [httpx.Response(429, headers={"retry-after": "3"}, json={}), json.dumps(GOOD)],
+        monkeypatch,
+    )
+    model.sleep = slept.append
+    res = model.extract(st())
+    assert res.status == "ok" and res.http_429 == 1 and res.attempts == 2
+    assert slept == [3.0]
+
+
+def test_long_retry_after_means_quota_exhausted(monkeypatch) -> None:
+    model, _ = fake_llm([httpx.Response(429, headers={"retry-after": "3600"}, json={})],
+                        monkeypatch)  # fmt: skip
+    with pytest.raises(llm.QuotaExhausted):
+        model.extract(st())
+
+
+def test_server_errors_give_up_after_two_attempts(monkeypatch) -> None:
+    model, calls = fake_llm([httpx.Response(503, json={})], monkeypatch)
+    res = model.extract(st())
+    assert res.status == "error" and len(calls) == 2
+
+
+def test_client_error_is_not_retried(monkeypatch) -> None:
+    model, calls = fake_llm([httpx.Response(400, json={"error": "bad"})], monkeypatch)
+    assert model.extract(st()).status == "error" and len(calls) == 1
+
+
+def test_missing_key(monkeypatch) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    with pytest.raises(llm.MissingKey):
+        llm.LLM(llm.PROVIDERS["groq"]).extract(st())
+
+
+def test_model_override_from_env(monkeypatch) -> None:
+    monkeypatch.setenv("RADAR_LLM_GEMINI_MODEL", "gemini-x")
+    assert llm.PROVIDERS["gemini"].with_env_overrides().model == "gemini-x"
+
+
+# ── Runner: cache por content_hash e failover ───────────────────────────────
+
+
+def test_second_run_makes_zero_calls(seeded, monkeypatch) -> None:
+    conn = db.connect(seeded([make_item("a"), make_item("b")]))
+    model, calls = fake_llm([json.dumps(GOOD)], monkeypatch)
+    texts = [st("a", h="h-a"), st("b", h="h-b")]
+    first = run.run(conn, texts, [model], now=NOW)
+    second = run.run(conn, texts, [model], now=NOW)
+    assert (first.calls, first.ok) == (2, 2)
+    assert (second.calls, second.skipped) == (0, 2)
+    assert len(calls) == 2
+    # o bruto mudou → uma chamada nova, só para esse item
+    third = run.run(conn, [st("a", h="h-a2"), st("b", h="h-b")], [model], now=NOW)
+    assert (third.calls, third.skipped) == (1, 1)
+
+
+def test_errors_are_retried_next_run(seeded, monkeypatch) -> None:
+    conn = db.connect(seeded([make_item("a")]))
+    bad, _ = fake_llm([httpx.Response(503, json={})], monkeypatch, name="p1")
+    stats = run.run(conn, [st("a", h="h-a")], [bad], now=NOW)
+    assert (stats.calls, stats.error) == (1, 1)
+    good, _ = fake_llm([json.dumps(GOOD)], monkeypatch, name="p1")
+    assert run.run(conn, [st("a", h="h-a")], [good], now=NOW).ok == 1
+
+
+def test_failover_to_next_provider(seeded, monkeypatch) -> None:
+    conn = db.connect(seeded([make_item("a"), make_item("b")]))
+    dead, _ = fake_llm([httpx.Response(429, headers={"retry-after": "999"}, json={})],
+                       monkeypatch, name="p1")  # fmt: skip
+    alive, calls = fake_llm([json.dumps(GOOD)], monkeypatch, name="p2")
+    stats = run.run(conn, [st("a", h="h-a"), st("b", h="h-b")], [dead, alive], now=NOW)
+    assert stats.ok == 2 and stats.by_provider["p2"] == 2 and stats.unavailable
+    rows = conn.execute("SELECT DISTINCT provider FROM extractions").fetchall()
+    assert [r[0] for r in rows] == ["p2"]
+
+
+def test_load_current_prefers_adopted_and_current_hash(seeded, monkeypatch) -> None:
+    conn = db.connect(seeded([make_item("a")]))  # content_hash atual = "h-a"
+    m1, _ = fake_llm([json.dumps(GOOD)], monkeypatch, name="p1")
+    run.run(conn, [st("a", h="h-a")], [m1], now=NOW)
+    run.run(conn, [st("a", h="h-velho")], [m1], now=NOW)
+    got = run.load_current(conn, [("p1", "m-1")])
+    assert list(got) == [("devfolio", "a")]
+    assert run.load_current(conn, [("outro", "m")]) == {}
+
+
+def test_percentile_nearest_rank() -> None:
+    assert run.percentile(list(range(1, 11)), 0.95) == 10
+    assert run.percentile([5], 0.95) == 5
+    assert run.percentile([], 0.95) is None
+
+
+def test_no_keys_means_no_calls_and_no_errors(seeded, monkeypatch) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    conn = db.connect(seeded([make_item("a")]))
+    stats = run.run(conn, [st("a", h="h-a")], [llm.LLM(llm.PROVIDERS["groq"])], now=NOW)
+    assert (stats.calls, stats.error) == (0, 0) and stats.unavailable

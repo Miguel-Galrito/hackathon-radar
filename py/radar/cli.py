@@ -6,6 +6,7 @@
     radar-py site    [--db] [--out out/site]         página pública (perfil genérico)
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
+    radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
 
 O caminho da base vem de --db ou de RADAR_DB (por omissão, out/radar.db na raiz).
 O perfil vem de --perfil ou de RADAR_PERFIL (por omissão, perfil.yaml se existir,
@@ -23,7 +24,8 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from radar import db, fx, profile, rank
+from radar import cli_llm, db, fx, profile, rank
+from radar.cli_llm import load_adopted_extractions
 from radar.text import url_key
 
 REPO = Path(__file__).resolve().parents[2]
@@ -59,6 +61,7 @@ def _rank(conn, prof: profile.Profile, now: datetime):
         decisions=rank.latest_decisions(conn),
         texts=db.load_texts(conn),
         source_runs=db.latest_ok_runs(conn),
+        extractions=load_adopted_extractions(conn),
     )
     items = db.load_items(conn)
     t0 = time.perf_counter()
@@ -241,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("fx-update", help="taxas de câmbio do BCE")
     p.set_defaults(func=cmd_fx)
+
+    cli_llm.register(sub, common)
 
     args = ap.parse_args(argv)
     return args.func(args)

@@ -1,0 +1,254 @@
+"""Cliente LLM: um só formato (o da API da OpenAI), vários fornecedores grátis.
+
+O Gemini, o GitHub Models, o Groq e o Ollama aceitam todos o formato
+`chat/completions` da OpenAI, por isso trocar de fornecedor é mudar uma linha
+de configuração (docs/PLANO.md). O SDK `openai` é usado só como cliente.
+
+Regras (as mesmas do ingest em Go, CLAUDE.md regra 4):
+- retry só para 429, 5xx e erros de rede, no máximo 2 tentativas, com
+  `Retry-After`. Um `Retry-After` acima de 60 s quer dizer quota esgotada:
+  desiste logo (`QuotaExhausted`) e o runner passa ao fornecedor seguinte;
+- a resposta tem de ser JSON que valide no esquema. Se não validar, há uma
+  tentativa de reparação com o erro; se falhar outra vez, fica `invalid`;
+- as citações são verificadas por código; um campo cuja citação não existe no
+  texto é apagado (sem prova, não há valor).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import httpx
+from pydantic import ValidationError
+
+from radar.enrich.schema import PROMPT_VERSION, Extraction, drop_unverified, verify_quotes
+from radar.enrich.source_text import SourceText
+
+MAX_ATTEMPTS = 2
+MAX_RETRY_AFTER_S = 60.0
+BACKOFF_S = (2.0, 4.0)
+TIMEOUT_S = 60.0
+
+
+@dataclass(frozen=True)
+class Provider:
+    name: str
+    base_url: str
+    model: str
+    key_env: str | None  # variável de ambiente com a chave (None = sem chave)
+
+    def with_env_overrides(self) -> Provider:
+        """RADAR_LLM_<NOME>_MODEL muda o modelo sem mexer no código."""
+        m = os.environ.get(f"RADAR_LLM_{self.name.upper()}_MODEL")
+        return Provider(self.name, self.base_url, m or self.model, self.key_env)
+
+    def api_key(self) -> str | None:
+        if self.key_env is None:
+            return "ollama"  # o Ollama aceita qualquer valor
+        return os.environ.get(self.key_env) or None
+
+
+# Ordem de preferência da regra de adoção (docs/DECISOES.md D31). Os ids dos
+# modelos confirmam-se no bake-off; mudam-se com RADAR_LLM_<NOME>_MODEL.
+PROVIDERS: dict[str, Provider] = {
+    "gemini": Provider(
+        "gemini",
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "gemini-2.5-flash-lite",
+        "GEMINI_API_KEY",
+    ),
+    "github": Provider(
+        "github", "https://models.github.ai/inference", "openai/gpt-4.1-mini", "GITHUB_MODELS_TOKEN"
+    ),
+    "groq": Provider(
+        "groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "GROQ_API_KEY"
+    ),
+    "ollama": Provider("ollama", "http://localhost:11434/v1", "qwen2.5:3b", None),
+}
+
+
+class QuotaExhausted(RuntimeError):
+    """O fornecedor pediu para esperar mais do que MAX_RETRY_AFTER_S (quota do dia)."""
+
+
+class MissingKey(RuntimeError):
+    pass
+
+
+SYSTEM_PROMPT = """És um extrator de factos sobre hackathons e eventos. Lês o texto de \
+uma página de evento e devolves APENAS um objeto JSON com o esquema dado.
+
+Regras:
+1. Cada campo com valor leva "quote": um trecho COPIADO À LETRA do texto (não do nome), \
+curto (até 200 caracteres). Nunca parafraseies a citação.
+2. Se o texto não diz, o valor é null e a quote é null. Não adivinhes.
+3. is_hackathon: kind "hackathon" e value true se os participantes constroem ou \
+prototipam uma solução e a submetem para avaliação (hackathon, buildathon, datathon, \
+makeathon, game jam). Ideathons só com pitch, case studies, quizzes, CTFs e concursos de \
+programação algorítmica são kind "competition" com value false. Meetups, workshops, \
+cursos e conferências têm value false.
+4. eligibility.open_to_portugal: false se é restrito a um país, estado, cidade ou \
+instituição que exclui Portugal; true se diz aberto a todo o mundo; null se não diz. \
+Uma morada ou um prémio noutra moeda não chega para false.
+5. trains_models: true só se treinar, afinar ou avaliar modelos de ML (ou usar modelos \
+open-weight) é central. Construir uma app, um site ou um agente que chama uma API de IA \
+é false.
+6. platform.required: só uma plataforma, produto, API ou SDK obrigatório. Temas gerais \
+(IA, Web3) não contam.
+7. how_it_works.summary: em português de Portugal, por palavras tuas, até 240 caracteres.
+8. hours.value: horas de trabalho para um projeto competitivo, só com base no texto \
+(duração do evento ou entregáveis).
+"""
+
+
+def user_prompt(st: SourceText) -> str:
+    schema = json.dumps(Extraction.model_json_schema(), ensure_ascii=False)
+    return f"Esquema JSON:\n{schema}\n\nNome do evento: {st.name}\n\nTexto:\n<<<\n{st.text}\n>>>"
+
+
+@dataclass
+class CallResult:
+    status: str  # ok, invalid, error
+    output: Extraction | None = None
+    quotes_total: int = 0
+    quotes_found: int = 0
+    latency_ms: int = 0
+    attempts: int = 0
+    http_429: int = 0
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    error: str | None = None
+
+
+@dataclass
+class LLM:
+    provider: Provider
+    http_client: httpx.Client | None = None
+    sleep: Callable[[float], None] = time.sleep
+    _client: object = field(default=None, init=False, repr=False)
+
+    @property
+    def prompt_version(self) -> str:
+        return PROMPT_VERSION
+
+    def client(self):
+        if self._client is None:
+            from openai import OpenAI
+
+            key = self.provider.api_key()
+            if key is None:
+                raise MissingKey(f"falta {self.provider.key_env} para {self.provider.name}")
+            self._client = OpenAI(
+                base_url=self.provider.base_url,
+                api_key=key,
+                max_retries=0,  # os retries são nossos, para contar os 429
+                timeout=TIMEOUT_S,
+                http_client=self.http_client,
+            )
+        return self._client
+
+    def _create(self, messages: list[dict], res: CallResult) -> str:
+        """Uma chamada com retry só em 429/5xx/rede. Devolve o texto da resposta."""
+        import openai
+
+        last: Exception | None = None
+        for attempt in range(MAX_ATTEMPTS):
+            res.attempts += 1
+            t0 = time.perf_counter()
+            try:
+                resp = self.client().chat.completions.create(
+                    model=self.provider.model,
+                    messages=messages,
+                    temperature=0,
+                    response_format={"type": "json_object"},
+                )
+                res.latency_ms += int((time.perf_counter() - t0) * 1000)
+                if resp.usage is not None:
+                    res.input_tokens = (res.input_tokens or 0) + (resp.usage.prompt_tokens or 0)
+                    res.output_tokens = (res.output_tokens or 0) + (
+                        resp.usage.completion_tokens or 0
+                    )
+                return resp.choices[0].message.content or ""
+            except openai.APIStatusError as e:
+                res.latency_ms += int((time.perf_counter() - t0) * 1000)
+                last = e
+                retry_after = None
+                if e.status_code == 429:
+                    res.http_429 += 1
+                    retry_after = _retry_after(e.response)
+                    if retry_after is not None and retry_after > MAX_RETRY_AFTER_S:
+                        raise QuotaExhausted(
+                            f"{self.provider.name}: Retry-After {retry_after:.0f}s"
+                        ) from e
+                elif e.status_code < 500:
+                    raise
+                wait = retry_after if retry_after is not None else BACKOFF_S[attempt]
+            except (openai.APIConnectionError, openai.APITimeoutError) as e:
+                res.latency_ms += int((time.perf_counter() - t0) * 1000)
+                last = e
+                wait = BACKOFF_S[attempt]
+            if attempt + 1 < MAX_ATTEMPTS:
+                self.sleep(wait)
+        assert last is not None
+        raise last
+
+    def extract(self, st: SourceText) -> CallResult:
+        res = CallResult(status="error")
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt(st)},
+        ]
+        try:
+            raw = self._create(messages, res)
+            try:
+                ex = _parse(raw)
+            except (ValueError, ValidationError) as e:
+                # Uma reparação: devolve o erro ao modelo.
+                messages += [
+                    {"role": "assistant", "content": raw},
+                    {"role": "user", "content": f"O JSON não valida: {str(e)[:800]}. Corrige."},
+                ]
+                raw = self._create(messages, res)
+                try:
+                    ex = _parse(raw)
+                except (ValueError, ValidationError) as e2:
+                    res.status, res.error = "invalid", str(e2)[:500]
+                    return res
+        except QuotaExhausted:
+            raise
+        except MissingKey:
+            raise
+        except Exception as e:  # noqa: BLE001 — qualquer outra falha fica registada no run
+            res.status, res.error = "error", f"{type(e).__name__}: {str(e)[:400]}"
+            return res
+        res.quotes_total, res.quotes_found, _ = verify_quotes(ex, st.text)
+        res.output = drop_unverified(ex, st.text)
+        res.status = "ok"
+        return res
+
+
+def _parse(raw: str) -> Extraction:
+    s = raw.strip()
+    if s.startswith("```"):
+        s = s.strip("`")
+        s = s[s.find("{") :]
+    start, end = s.find("{"), s.rfind("}")
+    if start < 0 or end < 0:
+        raise ValueError("a resposta não tem um objeto JSON")
+    return Extraction.model_validate(json.loads(s[start : end + 1]))
+
+
+def _retry_after(response: httpx.Response | None) -> float | None:
+    if response is None:
+        return None
+    v = response.headers.get("retry-after")
+    if v is None:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None

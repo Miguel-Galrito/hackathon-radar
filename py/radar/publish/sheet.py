@@ -159,10 +159,13 @@ def build_row(r: Ranked, today: date) -> list[object]:
         when = "—"
 
     hours = f"~{r.hours:g} h ({r.hours_basis})" if r.hours else ""
-    if it.team_min and it.team_max:
-        team = f"{it.team_min}–{it.team_max}" if it.team_min != it.team_max else str(it.team_max)
-    elif it.team_max:
-        team = f"até {it.team_max}"
+    tmin, tmax = it.team_min, it.team_max
+    if tmin is None and tmax is None and r.llm_team:
+        tmin, tmax = r.llm_team
+    if tmin and tmax:
+        team = f"{tmin}–{tmax}" if tmin != tmax else str(tmax)
+    elif tmax:
+        team = f"até {tmax}"
     else:
         team = "Não verificado"
 
@@ -173,7 +176,9 @@ def build_row(r: Ranked, today: date) -> list[object]:
         notes.append(f"≈ {r.prize_eur:,.0f} €.".replace(",", " "))
     notes.append(f"Fonte: {_SOURCE_PT.get(it.source, it.source)}.")
 
-    how = _HOW.get(it.kind) or _HOW.get(it.source) or ""
+    how = safe_text(r.llm_summary) or _HOW.get(it.kind) or _HOW.get(it.source) or ""
+    if r.llm_platform:
+        notes.insert(0, f"Plataforma obrigatória: {r.llm_platform}.")
     return [
         r.rank if r.rank is not None else "—",
         safe_text(it.name),

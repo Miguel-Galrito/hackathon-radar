@@ -1,0 +1,8 @@
+# Modelo local do bake-off (Fase 3): o qwen2.5:3b com contexto de 8 192 tokens.
+# O contexto por omissão do Ollama corta em silêncio os prompts da extração
+# (~5 mil tokens: instruções, esquema JSON e até 12 000 caracteres de texto).
+#   ollama pull qwen2.5:3b
+#   ollama create radar-qwen2.5-3b -f py/ollama/Modelfile.radar
+FROM qwen2.5:3b
+PARAMETER num_ctx 8192
+PARAMETER temperature 0

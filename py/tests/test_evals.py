@@ -191,3 +191,32 @@ def test_review_http_decodes_ids(tmp_path) -> None:
         assert json.loads(urllib.request.urlopen(url).read())["id"] == "unstop:123:abc"
     finally:
         srv.shutdown()
+
+
+def test_disagreements_lists_only_differing_fields() -> None:
+    gold_ = ex(is_hackathon=HACK, team={"max": 4, "quote": "x"})
+    pred = ex(is_hackathon=NOT_HACK, team={"max": 4, "quote": "y"})
+    diffs = bakeoff.disagreements(pred, gold_)
+    assert [d[0] for d in diffs] == ["is_hackathon"]
+    assert diffs[0][1] == {"value": False, "kind": "meetup"}
+
+
+def test_review_lists_flagged_items_first(tmp_path) -> None:
+    path = tmp_path / "gold.jsonl"
+    gold.save(
+        path,
+        [
+            gold.GoldItem("s", "a", "h", {}),
+            gold.GoldItem("s", "b", "h", {}, problems=["x", "y"]),
+            gold.GoldItem("s", "c", "h", {}, reviewed=True, problems=["z"]),
+        ],
+    )
+    store = review.Store(path, {})
+    assert [i["id"] for i in store.listing()] == ["s:b", "s:a", "s:c"]
+
+
+def test_split_is_fixed_and_disjoint() -> None:
+    items = [_st("big", i) for i in range(120)] + [_st("small", i) for i in range(5)]
+    dev, test = gold.split(items, dev_size=30)
+    assert len(dev) == 30 and len(test) == 95 and not dev & test
+    assert gold.split(items, dev_size=30) == (dev, test)

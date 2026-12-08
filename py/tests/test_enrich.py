@@ -243,3 +243,38 @@ def test_no_keys_means_no_calls_and_no_errors(seeded, monkeypatch) -> None:
     conn = db.connect(seeded([make_item("a")]))
     stats = run.run(conn, [st("a", h="h-a")], [llm.LLM(llm.PROVIDERS["groq"])], now=NOW)
     assert (stats.calls, stats.error) == (0, 0) and stats.unavailable
+
+
+def test_pacing_respects_rpm(monkeypatch) -> None:
+    model, calls = fake_llm([json.dumps(GOOD)], monkeypatch)
+    model.provider = llm.Provider("fake", "http://fake.test/v1", "m-1", "FAKE_KEY", rpm=30)
+    now = [100.0]
+    slept = []
+    model.clock = lambda: now[0]
+
+    def sleep(s: float) -> None:
+        slept.append(s)
+        now[0] += s
+
+    model.sleep = sleep
+    model.extract(st())
+    now[0] += 0.5  # o 2.º pedido chega meio segundo depois
+    model.extract(st())
+    assert len(calls) == 2 and slept == [pytest.approx(1.5)]  # 60/30 = 2 s entre pedidos
+
+
+def test_gemini_retry_delay_in_body(monkeypatch) -> None:
+    body = {"error": {"details": [{"@type": "x.RetryInfo", "retryDelay": "7s"}]}}
+    slept = []
+    model, _ = fake_llm([httpx.Response(429, json=body), json.dumps(GOOD)], monkeypatch)
+    model.sleep = slept.append
+    assert model.extract(st()).status == "ok" and slept == [7.0]
+    big = {"error": {"details": [{"retryDelay": "3600s"}]}}
+    model, _ = fake_llm([httpx.Response(429, json=big)], monkeypatch)
+    with pytest.raises(llm.QuotaExhausted):
+        model.extract(st())
+
+
+def test_rpm_override_from_env(monkeypatch) -> None:
+    monkeypatch.setenv("RADAR_LLM_GEMINI_RPM", "4")
+    assert llm.PROVIDERS["gemini"].with_env_overrides().rpm == 4

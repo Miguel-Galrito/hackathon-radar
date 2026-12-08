@@ -39,9 +39,11 @@ class Store:
                     "source": g.source,
                     "reviewed": g.reviewed,
                     "stale": st is None or st.content_hash != g.content_hash,
+                    "flags": len(g.problems),
                 }
             )
-        return out
+        # Por rever primeiro; dentro destes, os que têm mais dúvidas ou desacordos.
+        return sorted(out, key=lambda i: (i["reviewed"], -i["flags"], i["id"]))
 
     def get(self, gid: str) -> dict | None:
         g = self.items.get(gid)
@@ -185,7 +187,7 @@ function renderList(){const d=items.filter(i=>i.reviewed).length;
  document.getElementById("count").textContent=`Gold: ${d} de ${items.length} revistos`;
  document.getElementById("list").innerHTML=items.map(i=>`<a href="#" data-id="${i.id}"
  class="${i.reviewed?"done":""} ${cur&&cur.id==i.id?"on":""}" onclick="open('${i.id}');return false">
- ${esc(i.name)}<br><span class="s">${i.source}${i.stale?" · bruto mudou":""}</span></a>`).join("")}
+ ${esc(i.name)}<br><span class="s">${i.source}${i.flags?` · ${i.flags} a ver`:""}${i.stale?" · bruto mudou":""}</span></a>`).join("")}
 async function open(id){cur=await (await fetch("/api/items/"+encodeURIComponent(id))).json();
  text=cur.text;renderList();renderForm();highlight()}
 function input(f,k,t,v){const val=v==null?"":v;

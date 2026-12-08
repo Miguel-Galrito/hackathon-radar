@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -40,11 +41,22 @@ class Provider:
     base_url: str
     model: str
     key_env: str | None  # variável de ambiente com a chave (None = sem chave)
+    rpm: int | None = None  # pedidos por minuto, abaixo da quota grátis (None = sem limite)
+    timeout_s: float = TIMEOUT_S  # um modelo local em CPU precisa de mais tempo
 
     def with_env_overrides(self) -> Provider:
-        """RADAR_LLM_<NOME>_MODEL muda o modelo sem mexer no código."""
-        m = os.environ.get(f"RADAR_LLM_{self.name.upper()}_MODEL")
-        return Provider(self.name, self.base_url, m or self.model, self.key_env)
+        """RADAR_LLM_<NOME>_MODEL e RADAR_LLM_<NOME>_RPM mudam o modelo e o ritmo."""
+        prefix = f"RADAR_LLM_{self.name.upper()}"
+        m = os.environ.get(f"{prefix}_MODEL")
+        rpm = os.environ.get(f"{prefix}_RPM")
+        return Provider(
+            self.name,
+            self.base_url,
+            m or self.model,
+            self.key_env,
+            int(rpm) if rpm else self.rpm,
+            self.timeout_s,
+        )
 
     def api_key(self) -> str | None:
         if self.key_env is None:
@@ -52,22 +64,32 @@ class Provider:
         return os.environ.get(self.key_env) or None
 
 
-# Ordem de preferência da regra de adoção (docs/DECISOES.md D31). Os ids dos
-# modelos confirmam-se no bake-off; mudam-se com RADAR_LLM_<NOME>_MODEL.
+# Ordem de preferência da regra de adoção (docs/DECISOES.md D30). Os ids são
+# fixos (nada de "-latest", que muda de modelo sem aviso) e confirmados ao vivo
+# (D37); mudam-se com RADAR_LLM_<NOME>_MODEL. O rpm fica abaixo do free tier.
 PROVIDERS: dict[str, Provider] = {
     "gemini": Provider(
         "gemini",
         "https://generativelanguage.googleapis.com/v1beta/openai/",
-        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash-lite",
         "GEMINI_API_KEY",
+        rpm=10,
     ),
     "github": Provider(
-        "github", "https://models.github.ai/inference", "openai/gpt-4.1-mini", "GITHUB_MODELS_TOKEN"
+        "github",
+        "https://models.github.ai/inference",
+        "openai/gpt-4.1-mini",
+        "GITHUB_MODELS_TOKEN",
+        rpm=10,
     ),
     "groq": Provider(
-        "groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "GROQ_API_KEY"
+        "groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "GROQ_API_KEY", rpm=20
     ),
-    "ollama": Provider("ollama", "http://localhost:11434/v1", "qwen2.5:3b", None),
+    # Modelo derivado do qwen2.5:3b com num_ctx 8192 (ollama/Modelfile.radar): o
+    # contexto por omissão do Ollama cortava os prompts (~5 mil tokens) em silêncio.
+    "ollama": Provider(
+        "ollama", "http://localhost:11434/v1", "radar-qwen2.5-3b", None, timeout_s=600.0
+    ),
 }
 
 
@@ -84,23 +106,29 @@ uma página de evento e devolves APENAS um objeto JSON com o esquema dado.
 
 Regras:
 1. Cada campo com valor leva "quote": um trecho COPIADO À LETRA do texto (não do nome), \
-curto (até 200 caracteres). Nunca parafraseies a citação.
+curto (até 200 caracteres), de uma só frase ou linha. Nunca parafraseies, não juntes \
+pedaços de sítios diferentes e não corrijas erros do texto.
 2. Se o texto não diz, o valor é null e a quote é null. Não adivinhes.
-3. is_hackathon: kind "hackathon" e value true se os participantes constroem ou \
-prototipam uma solução e a submetem para avaliação (hackathon, buildathon, datathon, \
-makeathon, game jam). Ideathons só com pitch, case studies, quizzes, CTFs e concursos de \
-programação algorítmica são kind "competition" com value false. Meetups, workshops, \
-cursos e conferências têm value false.
+3. is_hackathon é obrigatório: escolhe sempre value (true/false) e kind, e cita a frase \
+do texto que mais diz o que os participantes fazem. kind "hackathon" e value true se os \
+participantes constroem ou prototipam uma solução e a submetem para avaliação \
+(hackathon, buildathon, datathon, makeathon, game jam). Ideathons só com pitch ou PPT, \
+case studies, quizzes, CTFs e concursos de programação algorítmica são kind \
+"competition" com value false. Meetups, workshops, cursos e conferências têm value false.
 4. eligibility.open_to_portugal: false se é restrito a um país, estado, cidade ou \
 instituição que exclui Portugal; true se diz aberto a todo o mundo; null se não diz. \
 Uma morada ou um prémio noutra moeda não chega para false.
-5. trains_models: true só se treinar, afinar ou avaliar modelos de ML (ou usar modelos \
+5. eligibility.partners_only: true só se for só para empregados ou clientes de empresas \
+parceiras; em todos os outros casos, null (nunca false).
+6. trains_models: true só se treinar, afinar ou avaliar modelos de ML (ou usar modelos \
 open-weight) é central. Construir uma app, um site ou um agente que chama uma API de IA \
 é false.
-6. platform.required: só uma plataforma, produto, API ou SDK obrigatório. Temas gerais \
-(IA, Web3) não contam.
-7. how_it_works.summary: em português de Portugal, por palavras tuas, até 240 caracteres.
-8. hours.value: horas de trabalho para um projeto competitivo, só com base no texto \
+7. platform.required: só uma tecnologia obrigatória para construir (plataforma, produto, \
+API ou SDK, ex.: "Atlassian Forge"). A plataforma onde te inscreves ou submetes (Devfolio, \
+Unstop, Hack2Skill, GitHub, um portal ou um modelo de PPT) NÃO conta. Temas gerais (IA, \
+Web3) não contam.
+8. how_it_works.summary: em português de Portugal, por palavras tuas, até 240 caracteres.
+9. hours.value: horas de trabalho para um projeto competitivo, só com base no texto \
 (duração do evento ou entregáveis).
 """
 
@@ -129,7 +157,20 @@ class LLM:
     provider: Provider
     http_client: httpx.Client | None = None
     sleep: Callable[[float], None] = time.sleep
+    clock: Callable[[], float] = time.monotonic
     _client: object = field(default=None, init=False, repr=False)
+    _last_call: float | None = field(default=None, init=False, repr=False)
+
+    def _pace(self) -> None:
+        """Espaça os pedidos para não passar de `provider.rpm` por minuto."""
+        if not self.provider.rpm:
+            return
+        gap = 60.0 / self.provider.rpm
+        if self._last_call is not None:
+            wait = gap - (self.clock() - self._last_call)
+            if wait > 0:
+                self.sleep(wait)
+        self._last_call = self.clock()
 
     @property
     def prompt_version(self) -> str:
@@ -146,7 +187,7 @@ class LLM:
                 base_url=self.provider.base_url,
                 api_key=key,
                 max_retries=0,  # os retries são nossos, para contar os 429
-                timeout=TIMEOUT_S,
+                timeout=self.provider.timeout_s,
                 http_client=self.http_client,
             )
         return self._client
@@ -158,6 +199,7 @@ class LLM:
         last: Exception | None = None
         for attempt in range(MAX_ATTEMPTS):
             res.attempts += 1
+            self._pace()
             t0 = time.perf_counter()
             try:
                 resp = self.client().chat.completions.create(
@@ -225,7 +267,10 @@ class LLM:
         except Exception as e:  # noqa: BLE001 — qualquer outra falha fica registada no run
             res.status, res.error = "error", f"{type(e).__name__}: {str(e)[:400]}"
             return res
-        res.quotes_total, res.quotes_found, _ = verify_quotes(ex, st.text)
+        res.quotes_total, res.quotes_found, bad = verify_quotes(ex, st.text)
+        if bad:
+            # O estado continua ok; os campos sem prova foram apagados (drop_unverified).
+            res.error = "citações não encontradas: " + ", ".join(bad)
         res.output = drop_unverified(ex, st.text)
         res.status = "ok"
         return res
@@ -242,13 +287,21 @@ def _parse(raw: str) -> Extraction:
     return Extraction.model_validate(json.loads(s[start : end + 1]))
 
 
+_RETRY_DELAY = re.compile(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"')
+
+
 def _retry_after(response: httpx.Response | None) -> float | None:
+    """O cabeçalho Retry-After, ou o `retryDelay` que o Gemini põe no corpo do 429."""
     if response is None:
         return None
     v = response.headers.get("retry-after")
-    if v is None:
-        return None
+    if v is not None:
+        try:
+            return float(v)
+        except ValueError:
+            pass
     try:
-        return float(v)
-    except ValueError:
+        m = _RETRY_DELAY.search(response.text)
+    except Exception:  # noqa: BLE001 — corpo ilegível: sem pista de espera
         return None
+    return float(m.group(1)) if m else None

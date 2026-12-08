@@ -232,6 +232,22 @@ def not_hackathon_detection(
     return d
 
 
+TOP_FIELDS = tuple(f for f in FIELDS if "." not in f)
+
+
+def _values(ex: Extraction, name: str) -> dict:
+    return {k: v for k, v in getattr(ex, name).model_dump().items() if k != "quote"}
+
+
+def disagreements(pred: Extraction, gold: Extraction) -> list[tuple[str, dict, dict]]:
+    """Os campos em que `pred` e `gold` discordam, com os valores de cada um."""
+    return [
+        (f, _values(pred, f), _values(gold, f))
+        for f in TOP_FIELDS
+        if not field_correct(f, pred, gold)
+    ]
+
+
 def paired_bootstrap(
     a: ModelReport, b: ModelReport, fld: str, iters: int = 2000, seed: int = 7
 ) -> tuple[float, float, float]:

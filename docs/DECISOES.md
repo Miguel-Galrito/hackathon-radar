@@ -348,3 +348,41 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - com o Claude Haiku 5.5 ($0,10/$0,50 por milhão), ~$0,07 por passagem;
   - com o Claude Opus 5.5 ($4/$20 por milhão), ~$2,7 por passagem, mais os tokens de pensamento, que não se estimam;
   - não se gasta nada sem o Miguel aprovar, e o plano manda tentar primeiro as quotas grátis.
+
+## D37. Primeiro run ao vivo: Gemini 3.5 Flash-Lite e o Ollama (8 dez 2026)
+
+- **Ids dos modelos:** o `gemini-2.5-flash-lite` do plano já dá 404 (retirado). O Flash-Lite atual desta chave é o `gemini-3.5-flash-lite`, e fica fixo no código. Não se usa o alias `gemini-flash-lite-latest`, que muda de modelo sem aviso e estraga a reprodutibilidade.
+- **Ritmo:** cada fornecedor tem um limite de pedidos por minuto abaixo do free tier (Gemini 10, GitHub 10, Groq 20; `RADAR_LLM_<NOME>_RPM` muda-o). O 429 do Gemini traz a espera no corpo (`retryDelay`) e não no cabeçalho; o cliente lê os dois.
+- **Ollama:** corre o `qwen2.5:3b` com `num_ctx 8192` (`py/ollama/Modelfile.radar`), porque o contexto por omissão cortava os prompts (~3–5 mil tokens) em silêncio. Tem timeout de 600 s, porque um modelo de 3B em CPU passa dos 60 s por item.
+- **Medido com o prompt x1, nos 150 itens, contra o pré-preenchimento (provisório):**
+
+| Medida | Regras (Fases 1–2) | Gemini 3.5 Flash-Lite |
+|---|---|---|
+| `is_hackathon` | 91% | 82% |
+| `eligibility` (os 4 subcampos certos) | 27% | 31% |
+| `eligibility.open_to_portugal` | 70% | 83% |
+| `eligibility.students_ok` | 29% | 97% |
+| `team` | 57% | 98% |
+| `hours` (±50%) | 41% | 76% |
+| `how_it_works` (diz ou não diz) | 1% | 81% |
+| Citações que existem no texto | — | 91% (616 de 678) |
+| Restrito, exclui PT: precisão / revocação | 100% / 24% | 74% / 100% |
+| p95 / 429 / inválidas | — | 13,4 s / 0 / 0% |
+
+- **2.º run seguido:** 0 chamadas, os 150 já feitos (ao vivo).
+- **Ollama, 1 item:** 87 s, 6 de 8 citações válidas. Com p95 muito acima de 15 s, falha a regra D30 seja qual for a exatidão. Os 150 itens dariam ~3h45 com o CPU a 100%, por isso mede-se a exatidão só no dev (os 50 da D38).
+
+## D38. Divisão dev/teste do gold e prompt x2 (8 dez 2026)
+
+- **Contexto:** a análise do x1 mostrou erros de convenção, não de compreensão:
+  - `partners_only`: o Gemini dá `false` em 89 itens em que o pré-preenchimento tem `null`. Só isto deita abaixo a `eligibility` exata, com `students_ok` a 97% e `open_to_portugal` a 83%;
+  - `is_hackathon`: em 20 itens o Gemini não decide (`null`); os erros a sério são 7;
+  - `platform`: o Gemini põe a plataforma onde te inscreves (Devfolio, Unstop, Hack2Skill) em vez da tecnologia obrigatória.
+- **O risco:** mudar o prompt depois de ver os 150 e voltar a medir nos mesmos 150 é afinar no teste. O número sairia otimista.
+- **Escolha (escrita e posta no git antes do run do x2):**
+  - **dev** = os 50 da amostra estratificada (`gold.split`, semente fixa). Só aqui se afina o prompt;
+  - **teste** = os outros 100. Só o teste decide a adoção (D30). Cumpre o mínimo de 100 itens revistos quando o Miguel os rever;
+  - **prompt x2** (`PROMPT_VERSION = "x2"`): `is_hackathon` passa a obrigatório; `partners_only` é `true` ou `null`, nunca `false`; a plataforma de inscrição não conta como `platform`; as citações têm de ser uma só frase, sem corrigir o texto;
+  - a convenção nova de `partners_only` segue o guia de marcação do gold, escrito antes de haver resultados;
+  - as extrações guardam em `error` os campos cuja citação não existia, para se ver onde falham.
+- **O que fica:** os números do x1 nos 150 (D37) não se apagam. Ficam como o primeiro resultado, tal como saiu.

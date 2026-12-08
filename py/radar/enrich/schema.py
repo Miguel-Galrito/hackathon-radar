@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from radar.enrich.source_text import quote_found
 
-PROMPT_VERSION = "x1"
+PROMPT_VERSION = "x2"
 
 EventKind = Literal[
     "hackathon", "competition", "meetup", "workshop", "course", "conference", "other"
@@ -57,7 +57,8 @@ class Eligibility(_Cited):
     )
     min_age: int | None = Field(default=None, ge=0, le=99)
     partners_only: bool | None = Field(
-        default=None, description="Só para empregados de empresas parceiras ou clientes?"
+        default=None,
+        description="True só se for só para empregados ou clientes de parceiros; senão null.",
     )
     restricted_to: str | None = Field(
         default=None, max_length=120, description="A quem está restrito, em poucas palavras."

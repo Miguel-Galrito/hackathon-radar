@@ -43,6 +43,17 @@ def sample(items: list[SourceText], n: int = GOLD_SIZE, seed: int = SEED) -> lis
     return sorted(out, key=lambda x: x.key)
 
 
+DEV_SIZE = 50
+
+
+def split(items: list[SourceText], dev_size: int = DEV_SIZE) -> tuple[set, set]:
+    """(dev, teste): o dev é a amostra estratificada de `dev_size` (semente fixa) e
+    serve para afinar o prompt; o teste é o resto e é o único que decide a adoção
+    (DECISOES D38). As chaves são (source, source_id)."""
+    dev = {st.key for st in sample(items, n=dev_size)}
+    return dev, {st.key for st in items} - dev
+
+
 def _proportional_with_floor(sizes: dict[str, int], n: int) -> dict[str, int]:
     """Cada fonte com ≤ n/len(fontes) itens entra toda; o que sobra divide-se pelas outras."""
     quota: dict[str, int] = {}

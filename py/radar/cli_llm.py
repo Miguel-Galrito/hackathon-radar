@@ -198,6 +198,7 @@ def _fmt_report(
 
 def cmd_bakeoff(args: argparse.Namespace) -> int:
     from radar.enrich import adoption, llm, run, source_text
+    from radar.enrich.schema import PROMPT_VERSION
     from radar.evals import bakeoff, gold
 
     conn = db.connect(args.db)
@@ -210,6 +211,16 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     current = [g for g in items if g.key in texts and texts[g.key].content_hash == g.content_hash]
     reviewed = [g for g in current if g.reviewed]
     ref = {g.key: g.extraction() for g in (reviewed or current)}
+    if args.split != "all":
+        dev, test = gold.split([texts[k] for k in ref])
+        chosen = dev if args.split == "dev" else test
+        ref = {k: v for k, v in ref.items() if k in chosen}
+        print(f"divisão {args.split}: {len(ref)} itens do gold")
+    if args.sample:
+        # Amostra estratificada do gold (mesma semente), para modelos lentos.
+        keep = {st.key for st in gold.sample([texts[k] for k in ref], n=args.sample)}
+        ref = {k: v for k, v in ref.items() if k in keep}
+        print(f"amostra estratificada: {len(ref)} itens do gold")
     sample = [texts[k] for k in sorted(ref)]
 
     reports, verdicts, detections = [], [], []
@@ -241,6 +252,11 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     text = _fmt_report(
         reports, verdicts, detections, restricted_det, len(reviewed), len(current), adopted
     )
+    text = text.replace(
+        "\n\nGold:",
+        f"\n\nPrompt {PROMPT_VERSION} · divisão {args.split} ({len(ref)} itens).\n\nGold:",
+        1,
+    )
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(text, encoding="utf-8")
     print(text)
@@ -253,6 +269,48 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             f"bake-off com {len(reviewed)} itens revistos; relatório em out/bakeoff.md",
         )
         print(f"adotado escrito em {adoption.ADOPTED_PATH}")
+    return 0
+
+
+FLAG_PREFIX = "Desacordo com "
+
+
+def cmd_gold_flag(args: argparse.Namespace) -> int:
+    """Marca no gold os campos em que um modelo discorda do pré-preenchimento.
+
+    Não muda nenhum label: só acrescenta notas a `problems`, para a revisão humana
+    começar pelos itens onde há mais dúvida. Correr outra vez substitui as notas.
+    """
+    from radar.enrich import llm, run
+    from radar.evals import bakeoff, gold
+
+    conn = db.connect(args.db)
+    _require_extractions(conn)
+    items = gold.load(GOLD_PATH)
+    names = [n for n in args.providers.split(",") if n]
+    preds = {}
+    for name in names:
+        prov = llm.PROVIDERS[name].with_env_overrides()
+        preds[name] = run.load_current(conn, [(prov.name, prov.model)])
+    flagged = fields = 0
+    for g in items:
+        if g.reviewed:
+            continue
+        g.problems = [p for p in g.problems if not p.startswith(FLAG_PREFIX)]
+        ref = g.extraction()
+        notes = []
+        for name, by_key in preds.items():
+            p = by_key.get(g.key)
+            if p is None:
+                continue
+            for f, pv, gv in bakeoff.disagreements(p, ref):
+                notes.append(f"{FLAG_PREFIX}{name} em {f}: modelo {pv} · pré {gv}")
+        if notes:
+            flagged += 1
+            fields += len(notes)
+            g.problems += notes
+    gold.save(GOLD_PATH, items)
+    print(f"gold-flag: {flagged} itens com desacordos ({fields} campos) marcados para revisão")
     return 0
 
 
@@ -271,9 +329,17 @@ def register(sub, common) -> None:
     p.add_argument("--port", type=int, default=8765)
     p.set_defaults(func=cmd_review)
 
+    p = sub.add_parser("gold-flag", help="marca no gold os desacordos modelo × pré-preenchimento")
+    common(p, perfil=False)
+    p.add_argument("--providers", default="gemini")
+    p.set_defaults(func=cmd_gold_flag)
+
     p = sub.add_parser("bakeoff", help="bake-off dos modelos contra o gold")
     common(p, perfil=False)
     p.add_argument("--providers", default="", help="ex.: gemini,github,groq,ollama")
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--sample", type=int, default=None, help="amostra estratificada do gold")
+    p.add_argument("--split", choices=("all", "dev", "test"), default="all",
+                   help="dev afina o prompt; test decide a adoção (D38)")  # fmt: skip
     p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
     p.set_defaults(func=cmd_bakeoff)

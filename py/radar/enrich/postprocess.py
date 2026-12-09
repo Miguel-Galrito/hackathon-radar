@@ -101,6 +101,21 @@ def _false_has_evidence(quote: str, text: str | None = None) -> bool:
     return has_cue and has_place
 
 
+# pp4: uma exclusão ("All people other than from NIT Trichy can participate") nomeia um
+# lugar para o deixar de fora, e isso abre o evento em vez de o restringir.
+_EXCLUSION = re.compile(
+    r"\b(?:other than|except(?: for)?|excluding|not from|outside of|apart from|barring)\b"
+    r"[^,.;:!?\n]*",
+    re.I,
+)
+
+
+def _place_outside_exclusion(quote: str) -> bool:
+    """Há um lugar na citação depois de tirar as orações de exclusão?"""
+    rest = _EXCLUSION.sub(" ", re.sub(r"[*_`#]+", "", quote))
+    return bool(_PLACE_WORD.search(_fold(rest)) or _PLACE_NAME.search(rest))
+
+
 def _true_has_evidence(quote: str) -> bool:
     """true exige abertura geográfica explícita, ou uma frase de elegibilidade que
     nomeia Portugal. Uma morada ou uma cidade não é elegibilidade."""
@@ -125,6 +140,13 @@ _TIMEBOXED_HACK = re.compile(
 _COMPETITION_WORDS = re.compile(
     r"\b(ideathon|ppt|pitch(?:ing)?|quiz|mcq|case stud\w*|ctf|capture the flag|"
     r"coding contest|competitive programming)\b"
+)
+
+
+# pp4: "competition" cuja citação descreve construção ("The top 10 teams build their
+# projects or prototypes") não prova que não seja um hackathon: abstém-se (null).
+_BUILD_VERB = re.compile(
+    r"\b(build|builds|building|built|develop\w*|prototyp\w*|coding|construir|desenvolv\w+)\b"
 )
 
 
@@ -247,6 +269,11 @@ RULESETS["pp2"] = RULESETS["pp1"] + (
 # pp3 (D47): medida só no dev (+2 itens, abaixo do limiar de 3 para gastar o teste).
 # Não é a versão por omissão: escolhe-se com --pp-version pp3.
 RULESETS["pp3"] = RULESETS["pp2"] + ("trains_false_needs_deliverable",)
+# pp4 (D49): candidatas de uma auditoria do ranking; medidas só no dev. Não é a omissão.
+RULESETS["pp4"] = RULESETS["pp3"] + (
+    "open_pt_false_not_exclusion",
+    "competition_that_builds_abstains",
+)
 RULES = RULESETS[PP_VERSION]
 
 
@@ -288,12 +315,29 @@ def apply(
             set_("timeboxed_hackathon", "is_hackathon.value", True)
             set_("timeboxed_hackathon", "is_hackathon.kind", "hackathon")
 
+    if (
+        "competition_that_builds_abstains" in on
+        and ih.get("value") is False
+        and ih.get("kind") == "competition"
+        and ih.get("quote")
+    ):
+        q = _fold(ih["quote"])
+        if _BUILD_VERB.search(q) and not _COMPETITION_WORDS.search(q):
+            set_("competition_that_builds_abstains", "is_hackathon.value", None)
+
     opt = el.get("open_to_portugal")
     quote = el.get("quote") or ""
     if "open_pt_false_needs_place" in on and opt is False and not _false_has_evidence(quote, text):
         set_("open_pt_false_needs_place", "eligibility.open_to_portugal", None)
     if "open_pt_true_needs_world" in on and opt is True and not _true_has_evidence(quote):
         set_("open_pt_true_needs_world", "eligibility.open_to_portugal", None)
+    if (
+        "open_pt_false_not_exclusion" in on
+        and el.get("open_to_portugal") is False
+        and _EXCLUSION.search(quote)
+        and not _place_outside_exclusion(quote)
+    ):
+        set_("open_pt_false_not_exclusion", "eligibility.open_to_portugal", None)
 
     if "team_up_to_has_no_min" in on and team.get("min") == 1 and team.get("quote"):
         q = _fold(team["quote"])

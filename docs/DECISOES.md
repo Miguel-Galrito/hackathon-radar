@@ -629,7 +629,67 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Decisão:** o ganho da pp3 no dev é de **2 itens**, abaixo do limiar de 3. **Não se mede no teste**: os 100 itens ficam com 2 utilizações (D44 e D45), não 3. A pp3 fica no código (`RULESETS["pp3"]`, `--pp-version pp3`) mas **não é a versão por omissão**: `PP_VERSION` continua `pp2`, a última medida no teste. A regra nova é pequena e pode servir de ponto de partida, mas o seu efeito fora do dev não está medido.
 - **Nota sobre a base:** a `out/fase3.db` desta máquina tem o x3 em 84 dos 100 itens do teste (144 de 173 no total). O x3 completo da D45 ("173 de 173") não está nesta máquina. Para esta ronda não importa, porque o teste não se mede.
 
-## D50. Fecho da Fase 3 num só comando, referência = gold todo, e uma auditoria fora do gold (9 dez 2026)
+## D49. Ensemble x2 × x3 e abstenção seletiva: só no dev, quase nada a ganhar (9 dez 2026)
+
+- **Pergunta:** as duas versões do prompt (x2 e x3) existem para os mesmos 50 itens do dev. A concordância entre elas serve de sinal de confiança? Um ensemble que se abstém (null) onde discordam melhora a pp2? Há uma curva cobertura × exatidão útil? **Só o dev.** O teste não se usa nesta ronda: mede-se depois de o Miguel rever o gold, contra os rótulos corrigidos. 0 chamadas a modelos. (A D48 pode existir noutro PC; por isso esta é a D49.)
+- **Como:** `radar-py ensemble-check --db ../out/fase3.db --split dev --pp-version pp2` (e `pp3`), com o código em `py/radar/evals/ensemble.py`. A mesma camada é aplicada às duas versões antes de as comparar. "Concordar" num campo é a regra de "certo" do bake-off aplicada entre o x2 e o x3.
+- **1. Concordância como sinal (x2 + pp2 × x3 + pp2, 50 itens):**
+
+| Campo | concordam | x3 certo quando concordam | x3 certo quando discordam |
+|---|---|---|---|
+| `is_hackathon` | 50/50 | 49/50 | — |
+| `eligibility` | 46/50 | 45/46 | 1/4 |
+| `eligibility.open_to_portugal` | 50/50 | 50/50 | — |
+| `eligibility.students_ok` | 46/50 | 45/46 | 1/4 |
+| `hours` | 49/50 | 44/49 | 0/1 |
+| `trains_models` | 45/50 | 37/45 | 0/5 |
+
+  - O sinal funciona: onde discordam, o x3 acerta 1 em 10 (somando `eligibility`, `hours` e `trains_models`).
+  - **Nos campos críticos já não há nada para decidir.** Depois da pp2, as duas versões concordam em 50 de 50 em `open_to_portugal` e em `is_hackathon`. Sem a camada, discordavam em 8 e em 1. A pp1 já tirou o desacordo que um ensemble aproveitaria.
+- **2. Ensemble com abstenção** (acertos em 50: `is_hackathon` · `eligibility` · `open_to_portugal` · `trains_models`):
+
+| Variante | pp2 | pp3 |
+|---|---|---|
+| x3 sozinho | 49 · 46 · 50 · 37 | 49 · 46 · 50 · 39 |
+| x2 sozinho | 49 · 48 · 50 · 42 | 49 · 48 · 50 · 42 |
+| x3 + null onde discordam em `open_to_portugal` ou `is_hackathon` | +0 · +0 · +0 · +0 | +0 · +0 · +0 · +0 |
+| x3 + null onde discordam em `students_ok` | +0 · **+2** · +0 · +0 | +0 · **+2** · +0 · +0 |
+| x3 + null onde discordam em `trains_models` | +0 · +0 · +0 · **+2** | +0 · +0 · +0 · +0 |
+| x3 + null nos 4 | +0 · +2 · +0 · +2 | +0 · +2 · +0 · +0 |
+
+  - Todos os desacordos que restam são uma versão com valor e a outra com null; nunca `true` contra `false`.
+  - Os +2 de `trains_models` sobre a pp2 são os mesmos 2 itens que a regra `trains_false_needs_deliverable` da pp3 já corrige ("AI tools are allowed", "focuses on … AI, ML"). Sobre a pp3 valem 0.
+  - **O ganho único do ensemble é +2 em `students_ok`** (2 `true` do x3 sobre "student-led hackathon" e "welcomes participants across different skill levels", onde o x2 e o gold dizem null), com 0 acertos perdidos.
+- **3. Seleção (risco × cobertura).** Confiança de 0 a 2: concordância x2 × x3 (0/1) + citação forte (0/1). A citação é forte se tiver uma palavra de elegibilidade, ou, em `trains_models`, se disser o que se constrói.
+
+| Campo (x3 + pp2) | confiança 2 | confiança ≥ 1 | todos |
+|---|---|---|---|
+| `eligibility` | 66% dos itens, **100%** [90–100] | 98%, 94% [83–98] | 100%, 92% [81–97] |
+| `trains_models` | 90%, 82% [69–91] | 94%, 79% [65–88] | 100%, 74% [60–84] |
+
+  - Em `eligibility` o sinal separa bem: os 33 itens com confiança 2 estão todos certos. Serve para marcar "confirmar" na Sheet nos itens com confiança < 2 (17 em 50), sem mudar nenhum valor.
+  - Em `trains_models` o ganho de exatidão é pequeno (74% → 82% ao deixar 10% de fora), e o IC sobrepõe-se. Não vale como sinal.
+- **Decisão: não entra nada no código de produção.**
+  - O ensemble ganha +2 itens sobre a melhor camada que já existe (pp3), abaixo do limiar de 3 combinado. Sobre a pp2 ganha +4, mas 2 deles são da pp3.
+  - O ensemble também obriga a **duas chamadas por item** (x2 e x3), ou seja, o dobro da quota, para +2 num subcampo.
+  - A pp2 continua a ser a versão por omissão. O `ensemble-check` fica no repo para os números se reproduzirem.
+- **Descoberta, para quem decide o prompt:** o **x2 sozinho é melhor do que o x3** nos campos antigos, no dev: `eligibility` 48 contra 46 e `trains_models` 42 contra 37 (39 com a pp3), com a mesma camada. Os ICs sobrepõem-se (n = 50), mas o sentido bate com o que já se mediu no teste, sem o usar outra vez: `eligibility` 96% com x2 + pp1 (D44) contra 92% com x3 + pp2 (D45), nos mesmos 100 itens. Uma hipótese, por testar: o x3 pede mais campos (prémios, patrocinadores, formato) e o modelo descuida os antigos. Mudar o prompt está fora do âmbito desta camada.
+- **Por fazer:** medir isto no teste depois de o Miguel rever o gold (a ronda combinada). O comando é `radar-py ensemble-check --split test --pp-version pp2`, que só lê respostas guardadas. Precisa da base com o x3 completo do outro PC (D47).
+- **Adenda: pp4, duas regras saídas de uma auditoria do ranking (sessão principal).** Ao pré-visualizar o ranking com x3 + pp2, 20 eventos passavam a não elegíveis, e em 2 a citação não sustenta o valor:
+  1. `open_pt_false_not_exclusion`: "All people other than from NIT Trichy can participate." dá `open_to_portugal=false`, porque o `_PLACE_NAME` apanha "from NIT". Uma exclusão ("other than", "except", "excluding", "not from", "outside of", "apart from") nomeia um lugar para o deixar de fora, e isso abre o evento. A regra tira as orações de exclusão; se não sobrar nenhum lugar, fica `null`. "Open to all students across India except those from the host college" continua `false`;
+  2. `competition_that_builds_abstains`: `is_hackathon=false` com `kind=competition` e uma citação que descreve construção ("The top 10 teams build their projects or prototypes…"), sem palavras de PPT, quiz, CTF ou ideathon → `null` (abster, não passar a `true`).
+  - **Atenção, fuga:** os 2 itens da auditoria (`unstop:1847928` e `unstop:1821495`) **são do teste**, não de fora do gold. As regras nasceram do teste. Se a pp4 for um dia medida no teste, reporta-se com e sem estes 2 itens.
+  - **Medido no dev (x3 + pp2 como base):** cada regra muda **0 itens** no dev, logo **+0**. Fica abaixo do limiar de 3: a pp4 fica em `RULESETS["pp4"]` (= pp3 + as 2), mas não é a versão por omissão.
+  - **Itens de produção que cada regra muda** (sem comparar com o gold fora do dev): com o x3 (144 itens nesta base), cada regra muda 1 item, e é o item da auditoria. Com o x2 (173 itens), a regra 1 muda o mesmo 1847928 e a regra 2 não muda nenhum. Nesta base faltam ~29 extrações x3 (D47), por isso a contagem do x3 pode subir com a base completa.
+  - **Verificação pedida:** a regra 2 não muda nenhuma das outras "competition" com x3: CTF CICADA, AI Hacking Lisbon, CTF Arena, IDEATHON FutureX, India AI Open, NullOrigin CTF e Skillinf App Design ficam `false`. No x2 também ficam (e ainda o VERSEHACK).
+  - **Leitura:** as duas regras estão certas nos casos vistos, mas não generalizam para nada no dev nem no resto da produção. São, na prática, correções de 2 itens. Se a sessão principal as quiser para o ranking, é uma decisão de produto ("corrigir 2 erros vistos à mão"), não um ganho medido, e custa 2 itens contaminados no teste.
+- **Adenda: `sponsors_drop_platform` (pedido da sessão principal: "Patrocínio: Unstop" no Snow Code e no OpenVerse '26).** Rejeitada, sem código.
+  - **O gold mantém a plataforma como patrocinadora quando o texto a apresenta assim:** "Unstop" no dev (Rack It Up) e em 3 itens do teste; "Devfolio" no dev (Techacks: "Hackathon partners: MLH and Devfolio").
+  - **Variante "tira sempre o nome da fonte do item"** (mesma normalização de `_name_tokens`): com x3 + pp2 muda 7 itens (dev 2, teste 3, fora do gold 2) e dá **−1 no dev** (o Techacks fica errado).
+  - **Variante "tira só se não houver sponsor/partner/powered by ao lado do nome, na mesma frase":** muda **0 itens**. O Snow Code diz "Powered by: Unstop", e o OpenVerse '26 também tem a plataforma apresentada com uma dessas palavras noutra frase.
+  - **Leitura:** a extração está certa segundo a convenção da D42 (regra 12 do prompt: "sponsor, partner, powered by"). Se o Miguel não quer a plataforma de publicação na coluna de patrocínio, isso é uma **decisão de apresentação** (um filtro na Sheet que esconde a fonte do próprio item), não um erro da extração. Mudar a convenção obriga a corrigir os 6 itens do gold acima.
+
+## D50. Fecho da Fase 3 num só comando, referência = gold todo, e uma auditoria do ranking (9 dez 2026)
 
 - **Defeito corrigido no bake-off:** a referência era "só os itens revistos por um humano, se houver algum". Com as 20 ★ da T3 revistas, o bake-off passaria a medir em 20 itens, e a própria divisão dev/teste (calculada sobre a referência) mudaria. Agora a referência é **sempre o gold todo** (os itens revistos entram com as correções humanas) e a divisão calcula-se sobre ele **[C]**. Os números da D44 reproduzem-se iguais (x2+pp1 no teste: `eligibility` 96%) **[M]**.
 - **`--count-adjudicated`** (bake-off e `finalize`): os itens adjudicados pelo LLM-juiz contam para o mínimo de 100 revistos da D30. É uma decisão do Miguel (D41), por isso fica numa opção explícita e aparece no relatório e no `adopted.json`.
@@ -637,9 +697,10 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Auto-preferência do juiz (Panickssery et al., 2024):** o juiz via as respostas anonimizadas (A/B por ordem aleatória), mas escolheu o pré-preenchimento (também Claude) em 88 de 109 decisões (81%) **[M]**. As 20 ★ foram sorteadas ao acaso e repetem essa proporção (16 "pre", 3 "gemini", 1 "nenhum"). Se o Miguel desfizer as escolhas "pre" mais vezes do que as "gemini", há viés, e o gold adjudicado não deve contar para a D30.
 - **`radar-py finalize`:** concordância → bake-off final no teste (x3 + pp2, offline, 0 chamadas) → adoção com `--write` se a D30 passar → ranking, página e Sheet (dry-run). É o passo único depois da revisão.
 - **`RADAR_ADOPTED`:** aponta para outro `adopted.json`, para pré-visualizar um modelo ainda não adotado sem mexer no ficheiro versionado.
-- **Auditoria fora do gold (pré-visualização com x3 + pp2 adotado, `out/preview.db`):** 20 eventos passam de abertos a não elegíveis (50 → 37 abertos no perfil pessoal) **[M]**. Revi as 20 citações à mão:
+- **Auditoria do ranking (pré-visualização com x3 + pp2 adotado, `out/preview.db`):** 20 eventos passam de abertos a não elegíveis (50 → 37 abertos no perfil pessoal) **[M]**. Revi as 20 citações à mão:
   - 12 "restrito à Índia" certos;
   - 6 "competition" certos (2 CTF, 1 ideathon, 1 concurso individual, 1 desafio de design, 1 desafio de meetup com vales de 15 $);
   - 2 meetups certos;
   - **2 erros:** um hackathon chamado "competition" (a citação descreve equipas a construir protótipos) e um `open_to_portugal=false` vindo de "All people other than from NIT Trichy can participate" (uma exclusão, que abre o evento).
   - Precisão estimada da exclusão nesta amostra: 18 de 20 **[M]**. Os 2 erros e um terceiro ("Patrocínio: Unstop", a plataforma como patrocinador) passaram ao melhorador como candidatos a pp4 (D49), com as mesmas regras do dev.
+  - **Correção (D49):** os 2 itens errados (`unstop:1847928`, `unstop:1821495`) **são do teste**, não de fora do gold, como se escreveu primeiro. Olhar para eles foi uma fuga do teste: se a pp4 for medida no teste, reporta-se com e sem esses 2 itens. A pp4 deu +0 no dev e ficou fora da versão por omissão. O "Patrocínio: Unstop" está certo pela D42 ("Powered by: Unstop"); esconder a plataforma seria uma escolha de apresentação.

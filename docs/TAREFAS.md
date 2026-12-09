@@ -54,6 +54,7 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
   2. Uma triagem online antes de um evento presencial ("Round 1: PPT submission (online)") é `hybrid` ou `in_person`? Proposta: `in_person`, porque o que interessa é ter de ir ao local.
   3. `hours` de um evento de uma noite (2,5 h nas datas): o valor das datas, ou `null`? E uma janela de calendário longa ("Duration: 4 Dec to 13 Dec"): `null`? Proposta: as datas, e `null` acima de 72 h.
   4. CTFs, ideathons e desafios de design com prémio em dinheiro devem entrar no ranking? Hoje saem como "não é hackathon". Proposta: continuam fora.
+  5. Que prompt se adota? A D49 viu que o x2 acerta mais nos campos antigos (no dev: `eligibility` 48 contra 46, `trains_models` 42 contra 37; no teste: 96% contra 92%). Mas só o x3 dá prémios por lugar, patrocinadores e formato. Proposta: o x3 + pp2, porque passa a D30 e foste tu que pediste esses campos. Afinar o x3 nos campos antigos fica para um x4.
 
 ## T4. Failover sem criar conta nova: GitHub Models
 

@@ -204,9 +204,9 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
 
 
 def test_rules_list_matches_the_version() -> None:
-    """Mudar as regras obriga a mudar PP_VERSION (D44)."""
-    assert postprocess.PP_VERSION == "pp1"
-    assert postprocess.RULES == (
+    """Mudar as regras obriga a uma versão nova; as antigas não mudam (D44, D45)."""
+    assert postprocess.PP_VERSION == "pp2"
+    assert postprocess.RULESETS["pp1"] == (
         "partners_false_to_null",
         "timeboxed_hackathon",
         "open_pt_false_needs_place",
@@ -215,6 +215,89 @@ def test_rules_list_matches_the_version() -> None:
         "hours_within_event_span",
         "hours_calendar_cap",
     )
+    assert postprocess.RULESETS["pp2"] == postprocess.RULESETS["pp1"] + (
+        "sponsors_drop_ingest_organizer",
+        "sponsors_drop_text_organizer",
+        "sponsors_name_variant",
+    )
+    assert postprocess.RULESETS["pp2"] == postprocess.RULES
+
+
+# ── Patrocinadores (pp2) ─────────────────────────────────────────────────────
+
+
+def spons(*names: str) -> Extraction:
+    return ex(sponsors={"names": list(names), "quote": "x"})
+
+
+@pytest.mark.parametrize(
+    ("name", "organizers", "dropped"),
+    [
+        ("Kairos Creative", ("Kairos Creative",), True),
+        (
+            "IIIT Bhubaneswar",
+            ("International Institute of Information Technology (IIIT), Bhubaneswar",),
+            True,
+        ),
+        (
+            "Dr. Vishwanath Karad MIT World Peace University",
+            ("MIT World Peace University, Pune, Maharashtra",),
+            True,
+        ),
+        ("Google", ("Google Developer Groups",), False),  # 1 palavra em comum não chega
+        ("ElevenLabs", ("Vellore Institute of Technology (VIT), Chennai",), False),
+    ],
+)
+def test_sponsor_that_is_an_ingest_organizer_is_dropped(name, organizers, dropped) -> None:
+    it = make_item("a", organizers=organizers)
+    out, _ = run(spons(name, "ISAAC"), it, rule="sponsors_drop_ingest_organizer")
+    assert out.sponsors.names == (["ISAAC"] if dropped else [name, "ISAAC"])
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("Diversion 2k27, the annual hackathon organized by the IEM-ACM Student Chapter.", []),
+        # "jointly organised by A and B": os dois organizam
+        (
+            "A 24-hour hackathon jointly organised by IEEE SSCS VIT Chennai and the "
+            "IEM-ACM Student Chapter. Sponsored by ElevenLabs.",
+            ["ElevenLabs"],
+        ),  # fmt: skip
+        # organiza mas também é apresentado como parceiro: fica
+        (
+            "Organized by IEM-ACM Student Chapter. Community partner: IEM-ACM Student Chapter.",
+            ["IEM-ACM Student Chapter"],
+        ),  # fmt: skip
+        # "organized by" noutra frase não conta
+        (
+            "The event is organized by the college. IEM-ACM Student Chapter runs the help desk.",
+            ["IEM-ACM Student Chapter"],
+        ),  # fmt: skip
+    ],
+)
+def test_sponsor_presented_as_organizer_in_text_is_dropped(text: str, kept: list[str]) -> None:
+    names = [n for n in ("IEEE SSCS VIT Chennai", "IEM-ACM Student Chapter", "ElevenLabs")
+             if n in text]  # fmt: skip
+    out, _ = run(spons(*names), text=text, rule="sponsors_drop_text_organizer")
+    assert [n for n in out.sponsors.names if n in kept] == kept
+    assert set(out.sponsors.names) == set(kept) | (set(names) - {
+        "IEEE SSCS VIT Chennai", "IEM-ACM Student Chapter"})  # fmt: skip
+
+
+def test_sponsor_name_variants_are_normalized() -> None:
+    out, _ = run(
+        spons("Major League Hacking (MLH)", "DeepSkyWest, USA", "IEEE (STB 61121)", "ISAAC"),
+        rule="sponsors_name_variant",
+    )
+    assert out.sponsors.names == ["Major League Hacking", "DeepSkyWest", "IEEE", "ISAAC"]
+    out, _ = run(spons("MLH", "MLH (MLH)"), rule="sponsors_name_variant")
+    assert out.sponsors.names == ["MLH"]  # sem duplicados
+
+
+def test_sponsor_rules_need_their_inputs() -> None:
+    e = spons("Kairos Creative")
+    assert run(e, None, None)[0] == e  # sem item nem texto, nada muda
 
 
 # ── Bake-off e adoção ────────────────────────────────────────────────────────

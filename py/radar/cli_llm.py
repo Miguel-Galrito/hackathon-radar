@@ -46,11 +46,11 @@ def load_adopted_extractions(conn: sqlite3.Connection) -> dict:
     if a.postprocess:
         from radar.enrich import postprocess, source_text
 
-        if a.postprocess != postprocess.PP_VERSION:
-            raise ValueError(f"adotado com {a.postprocess}, o código tem {postprocess.PP_VERSION}")
+        if a.postprocess not in postprocess.RULESETS:
+            raise ValueError(f"adotado com {a.postprocess}, que o código não conhece")
         items = {it.key: it for it in db.load_items(conn)}
         texts = {st.key: st.text for st in source_text.load(conn)}
-        preds, _ = postprocess.apply_all(preds, items, texts)
+        preds, _ = postprocess.apply_all(preds, items, texts, postprocess.RULESETS[a.postprocess])
     return preds
 
 
@@ -278,11 +278,13 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
         variants = [(name, preds)]
         if args.postprocess:
             plain = {k: st.text for k, st in texts.items()}
-            pp, log = postprocess.apply_all(preds, items_by_key, plain)
-            variants.append((f"{name}+{postprocess.PP_VERSION}", pp))
-            print(f"{name}+{postprocess.PP_VERSION}: {len(log)} mudanças em {len(preds)} itens")
+            ppv = args.pp_version or postprocess.PP_VERSION
+            rules = postprocess.RULESETS[ppv]
+            pp, log = postprocess.apply_all(preds, items_by_key, plain, rules)
+            variants.append((f"{name}+{ppv}", pp))
+            print(f"{name}+{ppv}: {len(log)} mudanças em {len(preds)} itens")
             if args.ablation:
-                ablation += _ablation(name, preds, ref, items_by_key, plain)
+                ablation += _ablation(name, preds, ref, items_by_key, plain, ppv)
         for label, p in variants:
             rep = bakeoff.score(label, p, ref)
             _call_stats(conn, rep, prov.name, prov.model, set(ref), version)
@@ -328,20 +330,27 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     return 0
 
 
-def _ablation(name: str, preds: dict, ref: dict, items: dict, texts: dict) -> list[str]:
+def _ablation(name: str, preds: dict, ref: dict, items: dict, texts: dict, ppv: str) -> list[str]:
     """Cada regra da camada sozinha: quantos itens muda e quantos acertos ganha por campo."""
     from radar.enrich import postprocess
     from radar.evals import bakeoff
 
-    fields = ("is_hackathon", "eligibility", "eligibility.open_to_portugal", "team", "hours")
+    fields = (
+        "is_hackathon",
+        "eligibility",
+        "eligibility.open_to_portugal",
+        "team",
+        "hours",
+        "sponsors",
+    )
     base = bakeoff.score(name, preds, ref)
     lines = [
-        f"## Ablação de {postprocess.PP_VERSION} ({name}): cada regra sozinha",
+        f"## Ablação de {ppv} ({name}): cada regra sozinha",
         "",
         "| Regra | itens mudados | " + " | ".join(fields) + " |",
         "|---|---|" + "---|" * len(fields),
     ]
-    for rule in postprocess.RULES:
+    for rule in postprocess.RULESETS[ppv]:
         only, log = postprocess.apply_all(preds, items, texts, (rule,))
         rep = bakeoff.score(name, only, ref)
         touched = len({k for k, _ in log})
@@ -570,4 +579,5 @@ def register(sub, common) -> None:
         help="mede também com a camada determinística (pp1, D44)",
     )
     p.add_argument("--ablation", action="store_true", help="com --postprocess: regra a regra")
+    p.add_argument("--pp-version", default=None, help="versão da camada (pp1, pp2…)")
     p.set_defaults(func=cmd_bakeoff)

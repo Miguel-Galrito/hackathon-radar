@@ -1,4 +1,4 @@
-"""Camada determinística sobre a extração verificada (pp1): regras, convenções e abstenção.
+"""Camada determinística sobre a extração verificada (pp1, pp2): regras e abstenção.
 
 A LLM extrai e cita; esta camada não chama nenhum modelo. Corre depois de
 `drop_unverified`, sobre a `Extraction` cujas citações já existem no texto, e só
@@ -9,11 +9,14 @@ faz três coisas:
    `open_to_portugal` só fica se a sua própria citação tiver o tipo de frase que a
    convenção pede; senão, abstém-se (null em vez de um valor sem prova);
 3. **limita valores impossíveis** com os dados estruturados do ingest (horas de
-   trabalho acima da duração de um evento presencial ou de uma janela de dias).
+   trabalho acima da duração de um evento presencial ou de uma janela de dias);
+4. (pp2) **tira dos patrocinadores quem organiza** (pelo ingest ou por "organized by"
+   no texto) e normaliza variantes do nome ("MLH (MLH)", "DeepSkyWest, USA").
 
 Cada regra tem um nome, para o bake-off a poder ligar e desligar e medir uma a uma
-(`radar-py bakeoff --postprocess`). Escolhidas pelo que se mediu no dev (D44).
-Mudar uma regra obriga a mudar `PP_VERSION`.
+(`radar-py bakeoff --postprocess`). Escolhidas pelo que se mediu no dev (pp1: D44,
+pp2: D45). As versões antigas ficam em `RULESETS`, para os números se reproduzirem.
+Mudar uma regra obriga a uma versão nova.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from radar.enrich.source_text import norm
 if TYPE_CHECKING:
     from radar.db import Item
 
-PP_VERSION = "pp1"
+PP_VERSION = "pp2"
 
 
 @dataclass(frozen=True)
@@ -144,17 +147,94 @@ def _span_hours(item: Item | None) -> float | None:
     return h if h > 0 else None
 
 
+# ── Patrocinadores (pp2) ──────────────────────────────────────────────────────
+
+# Quem organiza não é patrocinador (D42), a não ser que o texto também o diga.
+_ORGANIZER_CUE = re.compile(
+    r"\b(organi[sz]ed by|organi[sz]ing team|hosted by|presented by|brought to you by|"
+    r"initiative (?:of|by)|conducted by|run by|hackathon by|organi[sz]ers?|"
+    r"organizad\w* por|promovid\w* por)\b"
+)
+_SPONSOR_CUE = re.compile(
+    r"(sponsor\w*|partner\w*|powered by|supported by|in collaboration with|"
+    r"in association with|collaborat\w+|backed by|co-?host\w*|patrocin\w+|parceir\w+|"
+    r"apoio)"
+)
+_NAME_STOP = {"of", "the", "and", "for", "at", "in", "dr", "department"}
+_COUNTRY_SUFFIX = re.compile(
+    r",\s*(usa|us|uk|india|canada|germany|france|portugal|spain|singapore|uae)\s*$", re.I
+)
+_ACRONYM_SUFFIX = re.compile(r"\s*\([A-Z0-9][^()]{0,20}\)\s*$")
+ORGANIZER_WINDOW = 70  # caracteres antes do nome onde se procura "organized by"
+
+
+def _name_tokens(s: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]+", norm(s)) if len(t) > 1 and t not in _NAME_STOP}
+
+
+def _is_ingest_organizer(name: str, organizers: tuple[str, ...]) -> bool:
+    """O nome é um dos organizadores do ingest? Igual, ou ≥ 2 palavras em comum que
+    cobrem ≥ 60% do mais curto (o nome todo ou a parte antes da 1.ª vírgula).
+    "IIIT Bhubaneswar" bate com "International Institute of Information Technology
+    (IIIT), Bhubaneswar"; "Google" sozinho não bate com "Google Developer Groups"."""
+    n = _name_tokens(name)
+    for org in organizers:
+        if norm(org) == norm(name):
+            return True
+        for part in (org, org.split(",")[0]):
+            h = _name_tokens(part)
+            common = n & h
+            if len(common) >= 2 and len(common) / min(len(n), len(h)) >= 0.6:
+                return True
+    return False
+
+
+def _organizer_in_text(name: str, text: str) -> bool:
+    """O texto apresenta o nome como quem organiza ("organized by X", "hosted by X and
+    Y"), na mesma frase, e nunca como patrocinador ou parceiro ao lado do nome."""
+    t, n = norm(text), norm(name)
+    if not n:
+        return False
+    organizer = sponsor = False
+    i = t.find(n)
+    while i >= 0:
+        before = re.split(r"[.!?;>\n]", t[max(0, i - ORGANIZER_WINDOW) : i])[-1]
+        cues = list(_ORGANIZER_CUE.finditer(before))
+        if cues and not _SPONSOR_CUE.search(before[cues[-1].end() :]):
+            organizer = True
+        # O "patrocinador" tem de estar na mesma frase que o nome, logo antes ou depois.
+        near_before = re.split(r"[.!?;>\n]", t[max(0, i - 40) : i])[-1]
+        after = re.split(r"[.!?;\n]", t[i + len(n) : i + len(n) + 25])[0]
+        if _SPONSOR_CUE.search(near_before) or _SPONSOR_CUE.search(after):
+            sponsor = True
+        i = t.find(n, i + 1)
+    return organizer and not sponsor
+
+
+def _name_variant(name: str) -> str:
+    """Tira um acrónimo entre parênteses no fim e um país depois de uma vírgula."""
+    return _COUNTRY_SUFFIX.sub("", _ACRONYM_SUFFIX.sub("", name)).strip() or name
+
+
 # ── As regras ─────────────────────────────────────────────────────────────────
 
-RULES = (
-    "partners_false_to_null",
-    "timeboxed_hackathon",
-    "open_pt_false_needs_place",
-    "open_pt_true_needs_world",
-    "team_up_to_has_no_min",
-    "hours_within_event_span",
-    "hours_calendar_cap",
+RULESETS: dict[str, tuple[str, ...]] = {
+    "pp1": (
+        "partners_false_to_null",
+        "timeboxed_hackathon",
+        "open_pt_false_needs_place",
+        "open_pt_true_needs_world",
+        "team_up_to_has_no_min",
+        "hours_within_event_span",
+        "hours_calendar_cap",
+    ),
+}
+RULESETS["pp2"] = RULESETS["pp1"] + (
+    "sponsors_drop_ingest_organizer",
+    "sponsors_drop_text_organizer",
+    "sponsors_name_variant",
 )
+RULES = RULESETS[PP_VERSION]
 
 
 def apply(
@@ -165,9 +245,9 @@ def apply(
 ) -> tuple[Extraction, list[Change]]:
     """Devolve a extração corrigida e a lista do que mudou (regra, campo, antes, depois).
 
-    `item` é a linha de `hackathons` (datas e formato do ingest); `text` é o texto que a
-    LLM leu (para ver o cabeçalho antes de uma citação). Ambos são opcionais: sem eles,
-    as regras que precisam deles não mudam nada."""
+    `item` é a linha de `hackathons` (datas, formato e organizadores do ingest); `text` é
+    o texto que a LLM leu (o cabeçalho antes de uma citação, "organized by"). Ambos são
+    opcionais: sem eles, as regras que precisam deles não mudam nada."""
     data = ex.model_dump()
     changes: list[Change] = []
 
@@ -217,6 +297,19 @@ def apply(
             set_("hours_within_event_span", "hours.value", v)
     if "hours_calendar_cap" in on and v is not None and v > HOURS_CALENDAR_LIMIT:
         set_("hours_calendar_cap", "hours.value", HOURS_EFFORT_CAP)
+
+    names = list(data["sponsors"].get("names") or [])
+    if names:
+        if "sponsors_drop_ingest_organizer" in on and item is not None:
+            orgs = tuple(item.organizers or ())
+            names = [n for n in names if not _is_ingest_organizer(n, orgs)]
+            set_("sponsors_drop_ingest_organizer", "sponsors.names", names)
+        if "sponsors_drop_text_organizer" in on and text:
+            names = [n for n in names if not _organizer_in_text(n, text)]
+            set_("sponsors_drop_text_organizer", "sponsors.names", names)
+        if "sponsors_name_variant" in on:
+            names = list(dict.fromkeys(_name_variant(n) for n in names))
+            set_("sponsors_name_variant", "sponsors.names", names)
 
     return Extraction.model_validate(data), changes
 

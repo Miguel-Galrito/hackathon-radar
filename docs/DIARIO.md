@@ -101,3 +101,10 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **Pré-registo antes do teste:** D44 com as regras e o plano no commit `1171ca4`, e só depois o teste, uma vez **[C]**.
 - **Teste (100 itens, x2):** `eligibility` 84% → **96% [90–98]**, `open_to_portugal` 86% → 97%, `hours` 82% → 85%, `is_hackathon` igual (95%). 20 mudanças: 15 corrigem, 1 estraga, 4 trocam um erro por outro **[M]**. Com a camada, o Gemini x2 passa os critérios técnicos da D30; falha só a revisão humana.
 - **Lição:** no dev o ganho foi +24 pp e no teste +12 pp. Afinar e medir no mesmo conjunto teria vendido o dobro.
+
+## 9 dez 2026: pp2 (patrocinadores) e a pp1 no x3 (D45)
+
+- A pp1 transfere-se para o x3 sem mudar nada: no dev, `eligibility` 66% → 92% **[M]**.
+- **Patrocinadores:** o Gemini põe quem organiza (o núcleo de estudantes, a universidade) como patrocinador. O gold mantém os núcleos que são apresentados como parceiros. Por isso a regra olha para o **papel no texto** ("organized by X" sem "partner" ao lado) e para o organizador do ingest, não para o tipo de nome. No dev: 60% → 98% **[M]**.
+- Um teste apanhou um "Sponsored by" da frase seguinte a contar; as janelas de contexto param agora no fim da frase **[C]**.
+- O teste do x3 ainda estava a correr: o comando está pré-registado na D45 **[C]**.

@@ -526,3 +526,38 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - `hours_calendar_cap`: em 4 janelas de vários dias o gold tem `null` (não estima), e a regra dá 48 h em vez das 240–300 h do modelo. Continua errado contra o gold. Abster-se (null) acima de 72 h acertaria nesses 4, mas falharia o único caso do dev (gold 40 h). Não se muda com base no teste;
   - `is_hackathon` não mexeu: os 5 erros que ficam são 4 competições de PPT ou rondas que o modelo deu como hackathon (só o texto todo decide) e 1 `null` do modelo;
   - `eligibility` ainda tem 4 erros: 2 de `students_ok` (o modelo não decide), 1 `false` com prova e lugar que o gold dá `null`, e o `1801235` acima.
+
+## D45. pp2: os organizadores saem dos patrocinadores; a pp1 aplicada ao x3 (9 dez 2026)
+
+- **Contexto:** a sessão principal mediu o x3 no dev e passou os achados: `sponsors` a 60%, porque em 15 itens o Gemini põe como patrocinador quem **organiza** (núcleos de estudantes, a própria universidade), e o gold exclui-os pela regra da D42; e `eligibility` a 66%, por `open_to_portugal` inferido. Copiei a base de novo (só leitura, pela API de backup do SQLite) para ter o x3 do dev. O x3 do teste ainda está a correr; **não o vi**.
+- **A pp1 (D44), sem mudar nada, no x3 do dev:** `eligibility` 66% → 92%, `open_to_portugal` 74% → 100%, `team` 98% → 100%, `hours` 84% → 88%. As duas regras do `open_to_portugal` mudam 13 itens, todos para certo.
+- **O que vi nos erros de `sponsors` no dev (x3 + pp1, 20 itens errados):**
+  - 9 nomes coincidem com o organizador que o ingest já tem (`hackathons.organizers`): "Kairos Creative", "Revat Crypto Fund", "IIIT Bhubaneswar" (o ingest diz "International Institute of Information Technology (IIIT), Bhubaneswar"), "Dr. Vishwanath Karad MIT World Peace University";
+  - 15 aparecem no texto logo depois de "organized by", "hosted by" ou "hackathon by", na mesma frase ("jointly organised by IEEE SSCS VIT Chennai and the AI Club");
+  - 5 diferem do gold só na variante: um acrónimo entre parênteses no fim ("Major League Hacking (MLH)") ou o país depois de uma vírgula ("DeepSkyWest, USA").
+  - **Um padrão pelo nome não serve:** o gold mantém "ACM Student Chapter", "IEEE FCRIT Student Branch", "Deakin University" e "Metaverse Association" quando são apresentados como parceiros. O que decide é o papel no texto, não o tipo de entidade.
+- **Escolha: `pp2` = a `pp1` + 3 regras** (`PP_VERSION = "pp2"`; a `pp1` fica em `RULESETS` e reproduz-se com `--pp-version pp1`):
+  1. `sponsors_drop_ingest_organizer`: sai o nome igual a um organizador do ingest, ou com ≥ 2 palavras em comum que cobrem ≥ 60% do mais curto (o nome todo ou a parte antes da 1.ª vírgula). "Google" sozinho não bate com "Google Developer Groups";
+  2. `sponsors_drop_text_organizer`: sai o nome que o texto apresenta como quem organiza ("organized/hosted/presented/conducted/run by", "hackathon by", "organizer"), até 70 caracteres antes e na mesma frase, **se** em nenhuma ocorrência houver "sponsor", "partner", "powered by", "supported by" ou "in collaboration/association with" ao lado (na mesma frase). Quem organiza e também é apresentado como parceiro fica (D42);
+  3. `sponsors_name_variant`: tira um acrónimo entre parênteses no fim e um país depois de uma vírgula, e tira os duplicados. O nome continua a existir no texto (a citação não deixa de ser verificável).
+  - A métrica não muda: continua a ser o Jaccard ≥ 0,8 dos nomes normalizados (D42). A camada muda a previsão, não a regra de "certo".
+- **Medido no dev (50 itens; `radar-py bakeoff --prompt-version x3 --offline --split dev --postprocess --ablation`):**
+
+| Campo | x3 | x3 + pp1 | x3 + pp2 |
+|---|---|---|---|
+| `is_hackathon` ⭐ | 98% [90–100] | 98% | 98% |
+| `eligibility` ⭐ | 66% [52–78] | 92% [81–97] | 92% [81–97] |
+| `eligibility.open_to_portugal` | 74% | 100% | 100% |
+| `team` | 98% | 100% | 100% |
+| `hours` (±50%) | 84% | 88% | 88% |
+| `format` | 84% | 84% | 84% |
+| `prizes` / `prizes.total` | 90% / 90% | 90% / 90% | 90% / 90% |
+| `sponsors` | 60% [46–72] | 60% | **98% [90–100]** |
+
+  Cada regra sozinha, em `sponsors`: a do texto +14 (15 itens mudados), a do ingest +6 (9), as variantes +2 (5). Juntas, 30 → 49 de 50, e nenhum acerto perdido. Falta 1: "Microsoft Learn Student Chapter" ("the flagship hackathon of the…", sem "organized by"). No x2 a pp2 dá o mesmo que a pp1 (o x2 não extrai patrocinadores).
+- **O que não entrou:**
+  - `students_ok=true` só com uma palavra de estudante na citação: no x3 corrigia 3 e estragava 3; no x2, −4. A citação de `eligibility` é partilhada pelos subcampos, e o gold dá `students_ok=true` a "Open worldwide". Fica de fora;
+  - tirar núcleos de estudantes pelo nome ("Student Chapter", "IEEE", "GDG", "E-Cell"): estragava os 2 que o gold mantém como parceiros.
+- **Afinado no dev:** os testes apanharam um "Sponsored by" da frase seguinte a contar como contexto de patrocinador. As duas janelas passaram a parar no fim da frase. O dev não mudou.
+- **Cuidados:** como na D44, as regras nasceram dos erros do dev, e o número do dev é otimista. Ainda não há x3 fora do gold, por isso a verificação à mão fora do gold que se fez na D44 aqui não foi possível.
+- **Plano para o teste (escrito antes de o ver, uma única vez, quando o x3 do teste estiver completo):** `radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x3 --offline --split test --postprocess --ablation` (pp2 por omissão; para a pp1 sozinha, `--pp-version pp1`). Os números entram aqui tal como saírem.

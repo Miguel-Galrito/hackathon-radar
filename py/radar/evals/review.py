@@ -65,6 +65,9 @@ class Store:
         st = self.texts.get(gid)
         if gid not in self.items or st is None:
             return ["item desconhecido ou sem texto na base"]
+        # O formulário só mostra parte dos campos (não tem prizes, sponsors nem format):
+        # junta-se ao que o gold já tem, para gravar não apagar o resto (D50).
+        labels = {**self.items[gid].labels, **labels}
         problems = gold.check(labels, st.text)
         if problems:
             return problems

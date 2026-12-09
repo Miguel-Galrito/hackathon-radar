@@ -141,6 +141,20 @@ def test_review_store_validates_before_saving(tmp_path) -> None:
     assert store.listing()[0]["reviewed"] is True
 
 
+def test_review_save_keeps_fields_the_form_does_not_show(tmp_path) -> None:
+    path = tmp_path / "gold.jsonl"
+    prizes = {"items": [{"place": "1st", "amount": 500, "currency": "EUR", "cash": True,
+                         "quote": "1st place: 500 EUR"}]}  # fmt: skip
+    sponsors = {"names": ["Acme"], "quote": "Sponsored by Acme"}
+    gold.save(path, [gold.GoldItem("s", "1", "h", {"prizes": prizes, "sponsors": sponsors})])
+    text = "Teams of 2-4 members. 1st place: 500 EUR. Sponsored by Acme."
+    store = review.Store(path, {"s:1": SourceText("s", "1", "h", "Nome", text)})
+    assert store.save("s:1", {"team": {"min": 2, "max": 4, "quote": "teams of 2-4"}}, "") == []
+    [g] = gold.load(path)
+    assert g.labels["prizes"]["items"][0]["amount"] == 500
+    assert g.labels["sponsors"]["names"] == ["Acme"]
+
+
 # ── Ranking com a extração do modelo adotado ────────────────────────────────
 
 

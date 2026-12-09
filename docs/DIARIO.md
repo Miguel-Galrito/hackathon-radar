@@ -126,3 +126,10 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **Teste da pp2, uma única vez (D45):** `eligibility` 80% → 92% [85–96], `sponsors` 49% → 87% [79–92] **[M]**. No dev, `sponsors` tinha dado 98%: a mesma queda de ~11 pp entre dev e teste que se viu na D44. **Descoberta:** no teste, o x3 sem camada era pior que as regras das Fases 1–2 em `sponsors` (49% contra 84%), e com a pp2 fica só 3 pp acima delas.
 - **Custo do x3:** 1 032 460 tokens de entrada e 130 517 de saída, ~5 970 e ~750 por item, 0 € **[M]**.
 - **Em paralelo:** duas sessões em worktrees, cada uma no seu ramo e sem tocar no teste nem no Gemini: `pp3-camadas` (D47, camadas pós-LLM validadas com CV no dev) e `evals-colunas` (D48, bootstrap, McNemar, orçamento do teste e colunas candidatas para um x4). Não se testou o Ollama nesta máquina: a RX 580 tem 4 GB e o 3B já tinha falhado no PC anterior (D37, D43).
+
+## 9 dez 2026 (fim da tarde): um dia de produção e o estado privado dividido
+
+- **T9 feita noutro PC** (D45): o x3 + pp2 no teste dá `eligibility` 92% e `sponsors` 87%, e passa todos os critérios técnicos da D30. Falha só a revisão humana **[M]**.
+- **Ingest de 9 dez numa cópia da base** (`out/dia2.db`, para não mexer nos hashes do gold): 0 erros fora da NASA. Novos ou mudados desde 8 dez: Unstop 7 novos e 15 mudados, Devfolio 1 e 1, Zindi 2 mudados, MLH 1 mudado **[M]**.
+- **O incremental de um dia:** 24 dos 181 itens com texto precisam da LLM (8 novos e 16 com o bruto mudado) **[M]**. Os outros 157 saltam por terem o mesmo `content_hash`. Bate com a estimativa do plano (~100 por semana).
+- **Descoberta:** o estado privado (`out/*.db`, `dados/`) diverge entre máquinas. As ~29 extrações x3 da T9 ficaram na base do outro PC, e este portátil ainda as conta como "por fazer" (mais 25 candidatos falsos). O git só leva o código; até a Fase 5 guardar o estado, a base tem de viajar à mão (T10).

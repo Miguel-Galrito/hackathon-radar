@@ -94,3 +94,9 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
   uv run radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x3 --offline --split test --postprocess --ablation
   ```
 - **Feito quando:** os números do teste estão no fim da D45, tal como saírem, com ou sem ganho.
+
+## T10. Juntar o estado privado das duas máquinas (precisa do Miguel)
+
+- **Problema:** a T9 correu noutro PC. As extrações x3 que lá se fizeram estão na `out/fase3.db` de lá; neste portátil o x3 cobre só 84 dos 100 itens do teste.
+- **Como:** no PC onde correu a T9, copiar `out/fase3.db` para a pen; aqui, guardar a atual como `out/fase3.antes-t9.db` e pôr a da pen no lugar. Depois, `radar-py bakeoff --providers gemini --prompt-version x3 --offline --split test` tem de dar a cobertura de 100% e os números da D45.
+- **De vez:** a Fase 5 prevê guardar o estado no git (snapshots) ou num armazenamento privado; até lá, há uma só base "dona" e as outras copiam-na.

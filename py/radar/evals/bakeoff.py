@@ -144,6 +144,29 @@ class FieldScore:
         return wilson(self.correct, self.n)
 
 
+# Campos em que um null é uma abstenção: mede-se quantas vezes o modelo decide e,
+# quando decide, quantas vezes acerta (o trade-off cobertura × exatidão, D44).
+ABSTAIN_FIELDS = {
+    "eligibility.open_to_portugal": lambda e: e.eligibility.open_to_portugal,
+    "hours": lambda e: e.hours.value,
+}
+
+
+@dataclass
+class Abstention:
+    decided: int = 0  # o modelo deu um valor (não null)
+    correct_when_decided: int = 0
+    n: int = 0
+
+    @property
+    def coverage(self) -> float:
+        return self.decided / self.n if self.n else 0.0
+
+    @property
+    def precision(self) -> float:
+        return self.correct_when_decided / self.decided if self.decided else 0.0
+
+
 @dataclass
 class ModelReport:
     name: str
@@ -155,6 +178,7 @@ class ModelReport:
     http_429: int = 0
     latencies_ms: list[int] = field(default_factory=list)
     fields: dict[str, FieldScore] = field(default_factory=dict)
+    abstention: dict[str, Abstention] = field(default_factory=dict)
     per_item: dict[tuple[str, str], dict[str, bool]] = field(default_factory=dict)
 
     @property
@@ -183,6 +207,7 @@ def score(
 ) -> ModelReport:
     rep = ModelReport(name=name, gold_items=len(gold))
     rep.fields = {f: FieldScore() for f in FIELDS}
+    rep.abstention = {f: Abstention() for f in ABSTAIN_FIELDS}
     for key, g in gold.items():
         p = preds.get(key)
         if p is None:
@@ -193,6 +218,12 @@ def score(
         for f, ok in marks.items():
             rep.fields[f].n += 1
             rep.fields[f].correct += ok
+        for f, get in ABSTAIN_FIELDS.items():
+            a = rep.abstention[f]
+            a.n += 1
+            if get(p) is not None:
+                a.decided += 1
+                a.correct_when_decided += marks[f]
     return rep
 
 
@@ -322,7 +353,13 @@ def judge(rep: ModelReport, reviewed: int, rule: Adoption = ADOPTION) -> Verdict
 
 
 def adopt(verdicts: list[Verdict], rule: Adoption = ADOPTION) -> tuple[str | None, str | None]:
-    """(adotado, failover): os dois primeiros que passam, pela ordem de preferência."""
-    passed = {v.name for v in verdicts if v.passed}
-    order = [p for p in rule.preference if p in passed]
+    """(adotado, failover): os dois primeiros fornecedores que passam, pela ordem de
+    preferência. Uma variante com camada ("gemini+pp1") conta como o seu fornecedor;
+    se as duas passam, fica a sem camada (menos peças)."""
+    passed = [v.name for v in verdicts if v.passed]
+    order: list[str] = []
+    for prov in rule.preference:
+        names = [n for n in passed if n.partition("+")[0] == prov]
+        if names:
+            order.append(min(names, key=lambda n: ("+" in n, n)))
     return (order[0] if order else None, order[1] if len(order) > 1 else None)

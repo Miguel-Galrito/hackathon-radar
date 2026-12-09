@@ -1,0 +1,248 @@
+"""Camada determinística pp1 (D44): um teste por regra, nos dois sentidos."""
+
+import json
+
+import pytest
+
+from radar.enrich import adoption, postprocess
+from radar.enrich.schema import Extraction
+from radar.evals import bakeoff
+from tests.conftest import make_item
+
+
+def ex(**kw) -> Extraction:
+    return Extraction.model_validate(kw)
+
+
+def run(e: Extraction, item=None, text=None, rule: str | None = None):
+    rules = (rule,) if rule else postprocess.RULES
+    return postprocess.apply(e, item, text, rules)
+
+
+def elig(value: bool, quote: str) -> Extraction:
+    return ex(eligibility={"open_to_portugal": value, "quote": quote})
+
+
+# ── partners_false_to_null ───────────────────────────────────────────────────
+
+
+def test_partners_false_becomes_null() -> None:
+    out, ch = run(ex(eligibility={"partners_only": False, "quote": "x"}))
+    assert out.eligibility.partners_only is None
+    assert [c.rule for c in ch] == ["partners_false_to_null"]
+    out, ch = run(ex(eligibility={"partners_only": True, "quote": "x"}))
+    assert out.eligibility.partners_only is True and not ch
+
+
+# ── open_to_portugal = false precisa de elegibilidade + lugar ────────────────
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Open to all developers and students across India.",
+        "This State Round is exclusively for students studying in colleges across Bihar.",
+        "GENISYS welcomes students and innovators from across India.",
+        "Participants from colleges and institutions across India are welcome.",
+    ],
+)
+def test_false_with_eligibility_and_place_is_kept(quote: str) -> None:
+    out, ch = run(elig(False, quote), rule="open_pt_false_needs_place")
+    assert out.eligibility.open_to_portugal is False and not ch
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        # descreve quem costuma vir, não diz quem pode participar
+        "It brings together innovators from across India to build solutions.",
+        "India's Largest Student-Driven Hackathon",
+        "TAURAS is a national-level algorithmic trading hackathon.",
+        # diz quem pode participar, mas não nomeia nenhum lugar
+        "Students enrolled at recognised colleges and universities are welcome to participate.",
+    ],
+)
+def test_false_without_eligibility_or_place_abstains(quote: str) -> None:
+    out, ch = run(elig(False, quote), rule="open_pt_false_needs_place")
+    assert out.eligibility.open_to_portugal is None
+    assert ch[0].before is False and ch[0].after is None
+
+
+def test_false_accepts_an_eligibility_heading_right_before_the_quote() -> None:
+    quote = "2nd, 3rd & 4th year college students from recognised institutions across India."
+    text = f"Prizes worth ₹1,00,000.\nWho can participate?\n{quote}\nRegister now."
+    out, _ = run(elig(False, quote), text=text, rule="open_pt_false_needs_place")
+    assert out.eligibility.open_to_portugal is False
+    far = f"Who can participate?\n{'x' * 200}\n{quote}"
+    out, _ = run(elig(False, quote), text=far, rule="open_pt_false_needs_place")
+    assert out.eligibility.open_to_portugal is None  # o cabeçalho tem de estar perto
+
+
+# ── open_to_portugal = true precisa de abertura geográfica ───────────────────
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Open worldwide.",
+        "Participants from Outside India: Allowed",
+        "uniting developers and creatives from across the globe",
+        "Aberto a estudantes de universidades portuguesas.",
+    ],
+)
+def test_true_with_world_or_portugal_eligibility_is_kept(quote: str) -> None:
+    out, ch = run(elig(True, quote), rule="open_pt_true_needs_world")
+    assert out.eligibility.open_to_portugal is True and not ch
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "The event will be held at IDEA Spaces, Lisbon, pt.",
+        "O TecStorm é o maior evento universitário de tecnologia em Portugal",
+        "Students, freshers and everyone interested in design can participate.",
+    ],
+)
+def test_true_from_an_address_or_audience_abstains(quote: str) -> None:
+    out, _ = run(elig(True, quote), rule="open_pt_true_needs_world")
+    assert out.eligibility.open_to_portugal is None
+
+
+# ── timeboxed_hackathon ──────────────────────────────────────────────────────
+
+
+def test_n_hour_hackathon_is_a_hackathon() -> None:
+    q = "A 24-hour national-level online hackathon organized by PatronuX"
+    e = ex(is_hackathon={"value": False, "kind": "competition", "quote": q})
+    out, _ = run(e, rule="timeboxed_hackathon")
+    assert (out.is_hackathon.value, out.is_hackathon.kind) == (True, "hackathon")
+
+
+@pytest.mark.parametrize(
+    ("kind", "quote"),
+    [
+        ("competition", "A 24-hour hackathon where teams submit a PPT pitch"),  # é PPT
+        ("meetup", "A 3-hour hackathon meetup for the community"),  # o tipo manda
+        ("competition", "Participants navigate through 30 levels of clues"),  # sem duração
+    ],
+)
+def test_timeboxed_rule_leaves_competitions_alone(kind: str, quote: str) -> None:
+    e = ex(is_hackathon={"value": False, "kind": kind, "quote": quote})
+    out, ch = run(e, rule="timeboxed_hackathon")
+    assert out.is_hackathon.value is False and not ch
+
+
+# ── team_up_to_has_no_min ────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected_min"),
+    [
+        ("Team Size: Up to 4 members", None),
+        ("Join a team of up to 4 and take on a challenge from one of our partners", None),
+        ("Solo or teams of up to four.", 1),
+        ("Participants can join individually or in teams of up to 2 members.", 1),
+        ("Team size: 1-4 members", 1),
+    ],
+)
+def test_up_to_n_does_not_invent_a_minimum(quote: str, expected_min) -> None:
+    out, _ = run(ex(team={"min": 1, "max": 4, "quote": quote}), rule="team_up_to_has_no_min")
+    assert out.team.min == expected_min and out.team.max == 4
+
+
+# ── Horas ────────────────────────────────────────────────────────────────────
+
+
+def _hours(value: int, quote: str = "Over two days, teams will build") -> Extraction:
+    return ex(hours={"value": value, "quote": quote})
+
+
+def test_hours_above_twice_the_in_person_span_are_calendar() -> None:
+    it = make_item("a", format="in_person", starts_at="2026-12-26T01:00:00Z",
+                   ends_at="2026-12-27T01:00:00Z")  # fmt: skip
+    out, _ = run(_hours(48), it, rule="hours_within_event_span")
+    assert out.hours.value == 24
+    out, _ = run(_hours(36), it, rule="hours_within_event_span")
+    assert out.hours.value == 36  # abaixo de 2× a duração: fica
+
+
+def test_hours_span_rule_trusts_an_explicit_duration_and_needs_dates() -> None:
+    it = make_item("a", format="in_person", starts_at="2026-12-26T01:00:00Z",
+                   ends_at="2026-12-26T13:00:00Z")  # fmt: skip
+    out, _ = run(_hours(36, "a 36-hour hackathon"), it, rule="hours_within_event_span")
+    assert out.hours.value == 36  # o texto diz 36 horas: manda mais do que as datas
+    remote = make_item("b", format="remote", starts_at="2026-12-26", ends_at="2026-12-26")
+    out, _ = run(_hours(48), remote, rule="hours_within_event_span")
+    assert out.hours.value == 48
+    out, _ = run(_hours(48), None, rule="hours_within_event_span")
+    assert out.hours.value == 48
+
+
+def test_hours_above_72_are_a_calendar_window() -> None:
+    out, _ = run(_hours(240, "Build Phase, 10–20 March"), rule="hours_calendar_cap")
+    assert out.hours.value == postprocess.HOURS_EFFORT_CAP == 48
+    out, ch = run(_hours(72), rule="hours_calendar_cap")
+    assert out.hours.value == 72 and not ch
+
+
+# ── A camada inteira ─────────────────────────────────────────────────────────
+
+
+def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
+    e = ex(
+        eligibility={"open_to_portugal": False, "partners_only": False, "quote": "India's Largest"},
+        team={"min": 1, "max": 4, "quote": "Up to 4 members"},
+    )
+    out, log = postprocess.apply_all({("s", "1"): e}, {})
+    new = out[("s", "1")]
+    assert new.eligibility.quote == "India's Largest" and new.team.quote == "Up to 4 members"
+    assert sorted(c.rule for _, c in log) == [
+        "open_pt_false_needs_place", "partners_false_to_null", "team_up_to_has_no_min",
+    ]  # fmt: skip
+    again, log2 = postprocess.apply_all(out, {})
+    assert again == out and not log2  # idempotente: 2.ª passagem não muda nada
+
+
+def test_rules_list_matches_the_version() -> None:
+    """Mudar as regras obriga a mudar PP_VERSION (D44)."""
+    assert postprocess.PP_VERSION == "pp1"
+    assert postprocess.RULES == (
+        "partners_false_to_null",
+        "timeboxed_hackathon",
+        "open_pt_false_needs_place",
+        "open_pt_true_needs_world",
+        "team_up_to_has_no_min",
+        "hours_within_event_span",
+        "hours_calendar_cap",
+    )
+
+
+# ── Bake-off e adoção ────────────────────────────────────────────────────────
+
+
+def test_abstention_counts_coverage_and_precision() -> None:
+    g = {("s", "1"): elig(False, "x"), ("s", "2"): ex(), ("s", "3"): elig(True, "x")}
+    p = {("s", "1"): elig(False, "x"), ("s", "2"): elig(True, "x"), ("s", "3"): ex()}
+    a = bakeoff.score("m", p, g).abstention["eligibility.open_to_portugal"]
+    assert (a.n, a.decided, a.correct_when_decided) == (3, 2, 1)
+    assert a.coverage == pytest.approx(2 / 3) and a.precision == pytest.approx(0.5)
+
+
+def test_adopt_treats_a_layer_variant_as_its_provider() -> None:
+    v = bakeoff.Verdict
+    assert bakeoff.adopt([v("gemini", False, ["x"]), v("gemini+pp1", True, [])]) == (
+        "gemini+pp1",
+        None,
+    )
+    both = [v("gemini", True, []), v("gemini+pp1", True, []), v("github+pp1", True, [])]
+    assert bakeoff.adopt(both) == ("gemini", "github+pp1")
+
+
+def test_adopted_file_carries_the_layer(tmp_path) -> None:
+    path = tmp_path / "adopted.json"
+    adoption.write(path, "gemini", None, "2026-12-09", "x", prompt_version="x2",
+                   postprocess="pp1")  # fmt: skip
+    a = adoption.load(path)
+    assert (a.adopted, a.prompt_version, a.postprocess) == ("gemini", "x2", "pp1")
+    path.write_text(json.dumps({"adopted": None, "prompt_version": "x1"}), encoding="utf-8")
+    assert adoption.load(path).postprocess is None  # ficheiros antigos continuam a ler-se

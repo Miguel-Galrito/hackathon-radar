@@ -20,6 +20,7 @@ class Adopted:
     adopted: str | None
     failover: str | None
     prompt_version: str
+    postprocess: str | None = None  # ex.: "pp1" (radar/enrich/postprocess.py, D44)
 
     def chain(self) -> list[Provider]:
         names = [n for n in (self.adopted, self.failover) if n]
@@ -31,10 +32,20 @@ class Adopted:
 
 def load(path: Path = ADOPTED_PATH) -> Adopted:
     d = json.loads(path.read_text(encoding="utf-8"))
-    return Adopted(d.get("adopted"), d.get("failover"), d.get("prompt_version", "x1"))
+    return Adopted(
+        d.get("adopted"), d.get("failover"), d.get("prompt_version", "x1"), d.get("postprocess")
+    )
 
 
-def write(path: Path, adopted: str | None, failover: str | None, when: str, evidence: str) -> None:
+def write(
+    path: Path,
+    adopted: str | None,
+    failover: str | None,
+    when: str,
+    evidence: str,
+    prompt_version: str | None = None,
+    postprocess: str | None = None,
+) -> None:
     from radar.enrich.schema import PROMPT_VERSION
 
     path.write_text(
@@ -42,7 +53,8 @@ def write(path: Path, adopted: str | None, failover: str | None, when: str, evid
             {
                 "adopted": adopted,
                 "failover": failover,
-                "prompt_version": PROMPT_VERSION,
+                "prompt_version": prompt_version or PROMPT_VERSION,
+                "postprocess": postprocess,
                 "decided_at": when,
                 "evidence": evidence,
             },

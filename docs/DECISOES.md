@@ -460,3 +460,47 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
 - **Conclusão:** a gramática resolve o formato (0 inválidas), mas não a qualidade: os erros que ficam são de capacidade de um modelo de 3B. Também fica 50% mais lento, porque decodificar com a gramática no CPU custa e o esquema obriga a escrever todas as chaves. O `json_schema` fica ligado no Ollama (0 inválidas vale mais do que a velocidade numa referência offline), e o Qwen 3B continua fora da adoção.
 - **Para o futuro:** para melhorar localmente, o próximo passo é um modelo maior com GPU, ou o LoRA (T6). O formato já não é o problema.
+
+## D44. Camada determinística depois da LLM (pp1), escolhida no dev (9 dez 2026)
+
+- **Pergunta:** quanto da distância à regra D30 se fecha sem mexer no prompt nem chamar a LLM? Só com código sobre a `Extraction` já verificada (citações que existem no texto), as respostas guardadas do x2 e os campos estruturados do ingest. **0 chamadas a modelos.**
+- **O que vi no dev (50 itens, x2 contra o gold adjudicado):** dos 14 erros de `eligibility`, 13 eram `open_to_portugal`, e em todos o modelo deu um valor onde o gold tem `null`:
+  - 7 `false` apoiados em frases que **descrevem** o público ("brings together innovators from across India", "India's Largest Student-Driven Hackathon", "national-level") ou que dizem quem pode participar **sem nomear um lugar** ("students … at recognised colleges are welcome");
+  - 6 `true` apoiados numa **morada** ou numa cidade ("held at IDEA Spaces, Lisbon", "maior evento universitário … em Portugal") ou num público ("everyone interested in design can participate").
+  - Os `false` certos têm sempre uma frase de elegibilidade com um lugar ("Open to … across India", "exclusively for students … across Bihar", "welcomes … from across India"); os `true` certos dizem abertura geográfica ("worldwide", "across the globe", "Outside India: Allowed").
+- **Escolha: `py/radar/enrich/postprocess.py`, versão `pp1`.** Sete regras com nome, cada uma ligável à parte, aplicadas depois de `drop_unverified`. Nenhuma inventa um valor novo a partir do nada: ou normalizam uma convenção, ou abstêm-se (null), ou limitam um número com os dados do ingest.
+  1. `partners_false_to_null`: `partners_only=false` → null (a convenção da D38, que o x1 não seguia);
+  2. `timeboxed_hackathon`: `is_hackathon=false` com a citação "N-hour … hackathon" (sem PPT, pitch, quiz, CTF, ideathon, e com `kind` que não seja meetup/workshop/curso/conferência) → `true`;
+  3. `open_pt_false_needs_place`: `false` só fica se a citação (ou um cabeçalho "Who can participate?"/"Eligibility" até 60 caracteres antes dela) tiver uma frase de elegibilidade **e** um lugar (país, estado, "national", "across/in/from <Nome>"); senão, null;
+  4. `open_pt_true_needs_world`: `true` só fica com abertura geográfica explícita (global, worldwide, international, outside <país>…) ou uma frase de elegibilidade que nomeia Portugal; senão, null;
+  5. `team_up_to_has_no_min`: "up to N" sem "1", "solo" ou "individual" na citação → `team.min` null (o texto não diz o mínimo);
+  6. `hours_within_event_span`: num evento presencial com datas no ingest, horas ≥ 2 × a duração do evento (e sem "N-hour" explícito na citação) → a duração. "Over two days" = 48 h de calendário num evento de 24 h;
+  7. `hours_calendar_cap`: horas > 72 → 48 (uma janela de dias, como "Build Phase, 10–20 March" = 240 h, não é esforço; 48 é o teto da regra das Fases 1–2 para presenciais).
+- **Medido no dev (50 itens; `radar-py bakeoff --prompt-version x2 --offline --split dev --postprocess --ablation`):**
+
+| Campo | x2 | x2 + pp1 | x1 | x1 + pp1 |
+|---|---|---|---|---|
+| `is_hackathon` ⭐ | 96% [87–99] | 98% [90–100] | 74% | 74% |
+| `eligibility` ⭐ | 72% [58–83] | 96% [87–99] | 42% | 98% |
+| `eligibility.open_to_portugal` | 74% | 100% [93–100] | 78% | 100% |
+| `team` | 96% | 100% | 96% | 96% |
+| `hours` (±50%) | 86% | 90% | 74% | 78% |
+| `open_to_portugal`: decide · certo quando decide | 54% · 52% | 28% · 100% | 50% · 56% | 28% · 100% |
+| "restrito, exclui PT": precisão / revocação | 59% / 100% | 100% / 100% | — | — |
+
+  Cada regra sozinha, no x2 (acertos ganhos): `open_pt_false_needs_place` +6 em `eligibility` (7 itens mudados), `open_pt_true_needs_world` +6 (6), `team_up_to_has_no_min` +2 em `team`, `timeboxed_hackathon` +1 em `is_hackathon`, cada regra das horas +1. Nenhuma regra fez perder um acerto no dev. `partners_false_to_null` não muda nada no x2 (o prompt já o pede) e vale +17 em `eligibility` no x1.
+- **O que não entrou (medido no dev ou sem base):**
+  - `kind` decide o `value` quando este vem a null: 0 itens no dev, em x1 e em x2. Sem medição, fica de fora;
+  - `students_ok=true` apoiado em "student-run/-driven" → null: corrigia 1 (GOA) e estragava 1 (Innerve, que o gold dá `true` por outra frase). Saldo 0;
+  - `trains_models` null → `false` nos hackathons de construir: 7 dos 8 erros do dev são null contra `false`, mas o gold tem 37 null em 50. Estragava mais do que corrigia;
+  - horas a partir das datas do ingest quando a LLM dá null: o gold tem null em vários presenciais com datas (8, 24, 31, 48 e 72 h de duração). Estragava;
+  - equipa a partir do `team_min`/`team_max` do Unstop: o gold segue o texto ("Up to 4" → min null) e o ingest diz 2–4. Não ajuda contra o gold;
+  - uma 1.ª versão tinha a razão 1,5 nas horas e mexia num "36-hour hackathon" com 22 h nas datas; passou a 2 e a respeitar a duração explícita. Também foi corrigido no dev: "one of our partners" contava como "1", e "national-level" contava como frase de elegibilidade.
+- **Verificação fora do gold (23 itens com x2 que não estão no gold, sem gold, vistos um a um):** 7 mudanças, todas plausíveis; uma delas ("2nd, 3rd & 4th year college students … across India", debaixo de "Who can participate?") era uma abstenção errada, e daí veio o cabeçalho na regra 3. Não muda nada no dev.
+- **Cuidados:**
+  - as regras nasceram dos erros do próprio dev: o número do dev é **otimista por construção**. Só o teste conta;
+  - o gold segue as convenções do guia de marcação (D32/D38), e o juiz (D41) é da mesma família do pré-preenchimento. A camada aproxima a LLM dessas convenções: mede concordância com a convenção, não "verdade";
+  - a abstenção tem um custo: o `open_to_portugal` passa a decidir em 28% dos itens em vez de 54%. Um `null` não tira o item do ranking (D33), por isso o erro que se evita é tirar um evento elegível por uma descrição ("across India") ou deixar entrar um "aberto" sem prova;
+  - li as notas de dúvidas do pré-preenchimento (`dados/gold/prefill/duvidas.md`, lotes 1–3), que falam de alguns itens que podem estar no teste. As regras vêm dos erros do dev listados acima.
+- **Plano para o teste (escrito antes de o ver, e corrido uma única vez):** `radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x2 --offline --split test --postprocess --ablation`. Os números entram aqui tal como saírem, com ou sem ganho. Depois disso, a `pp1` não muda; uma regra nova é a `pp2`, afinada no dev.
+- **No ranking:** o `adopted.json` ganha a chave `postprocess`. Se um dia o bake-off adotar `gemini+pp1`, o ranking aplica a camada às extrações do adotado. Hoje nada é adotado (D40/D41), e a regra D30 e os limiares não mudam.

@@ -4,6 +4,7 @@ radar-py extract    [--db] [--providers gemini,github] [--limit N]
 radar-py gold-merge                         lotes do pré-preenchimento → dados/gold/gold.jsonl
 radar-py review     [--db] [--port 8765]    página local de revisão do gold
 radar-py bakeoff    [--db] [--providers ...] [--limit N] [--write]
+                    [--prompt-version x2] [--offline] [--postprocess] [--ablation]
 """
 
 from __future__ import annotations
@@ -39,7 +40,18 @@ def load_adopted_extractions(conn: sqlite3.Connection) -> dict:
         return {}
     a = adoption.load()
     models = a.models()
-    return run.load_current(conn, models, a.prompt_version) if models else {}
+    if not models:
+        return {}
+    preds = run.load_current(conn, models, a.prompt_version)
+    if a.postprocess:
+        from radar.enrich import postprocess, source_text
+
+        if a.postprocess != postprocess.PP_VERSION:
+            raise ValueError(f"adotado com {a.postprocess}, o código tem {postprocess.PP_VERSION}")
+        items = {it.key: it for it in db.load_items(conn)}
+        texts = {st.key: st.text for st in source_text.load(conn)}
+        preds, _ = postprocess.apply_all(preds, items, texts)
+    return preds
 
 
 def cmd_extract(args: argparse.Namespace) -> int:
@@ -87,16 +99,16 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
-def _call_stats(conn: sqlite3.Connection, rep, provider, model: str, keys: set) -> None:
-    from radar.enrich.schema import PROMPT_VERSION
-
+def _call_stats(
+    conn: sqlite3.Connection, rep, provider, model: str, keys: set, prompt_version: str
+) -> None:
     for r in conn.execute(
         """SELECT e.source, e.source_id, e.status, e.quotes_total, e.quotes_found,
                   e.latency_ms, e.http_429 FROM extractions e
            JOIN hackathons h ON h.source = e.source AND h.source_id = e.source_id
                             AND h.content_hash = e.content_hash
            WHERE e.provider = ? AND e.model = ? AND e.prompt_version = ?""",
-        (provider, model, PROMPT_VERSION),
+        (provider, model, prompt_version),
     ):
         if (r["source"], r["source_id"]) not in keys:
             continue
@@ -181,6 +193,12 @@ def _fmt_report(
             cells.append(f"{fs.accuracy:.0%} [{lo:.0%}–{hi:.0%}] (n={fs.n})")
         star = " ⭐" if f in CRITICAL_FIELDS else ""
         lines.append(f"| {f}{star} | " + " | ".join(cells) + " |")
+    for f in ("eligibility.open_to_portugal", "hours"):
+        cells = []
+        for r in reports:
+            a = r.abstention.get(f)
+            cells.append(f"{a.coverage:.0%} · {a.precision:.0%}" if a and a.n else "—")
+        lines.append(f"| {f}: decide · certo quando decide | " + " | ".join(cells) + " |")
     lines += [
         "| cobertura | " + " | ".join(f"{r.coverage:.0%}" for r in reports) + " |",
         "| citações válidas | " + " | ".join(f"{r.quote_validity:.0%}" for r in reports) + " |",
@@ -205,10 +223,14 @@ def _fmt_report(
 
 
 def cmd_bakeoff(args: argparse.Namespace) -> int:
-    from radar.enrich import adoption, llm, run, source_text
+    from radar.enrich import adoption, llm, postprocess, run, source_text
     from radar.enrich.schema import PROMPT_VERSION
     from radar.evals import bakeoff, gold
 
+    version = args.prompt_version or PROMPT_VERSION
+    # Só se chama o modelo para a versão atual do prompt, e nunca com --offline:
+    # as outras versões medem-se sobre as respostas guardadas.
+    offline = args.offline or version != PROMPT_VERSION
     conn = db.connect(args.db)
     _require_extractions(conn)
     items = gold.load(GOLD_PATH)
@@ -241,20 +263,33 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     restricted_det = [bakeoff.restricted_detection(base, ref)]
 
     names = [n for n in (args.providers or "").split(",") if n]
+    ablation: list[str] = []
     for name in names:
         prov = llm.PROVIDERS[name].with_env_overrides()
-        stats = run.run(conn, sample, [llm.LLM(prov)], limit=args.limit)
-        print(f"{name} ({prov.model}): {stats.calls} chamadas, {stats.skipped} já feitas")
-        for u in stats.unavailable:
-            print(f"  indisponível: {u}")
-        preds = run.load_current(conn, [(prov.name, prov.model)])
+        if offline:
+            print(f"{name} ({prov.model}): offline, prompt {version}, 0 chamadas")
+        else:
+            stats = run.run(conn, sample, [llm.LLM(prov)], limit=args.limit)
+            print(f"{name} ({prov.model}): {stats.calls} chamadas, {stats.skipped} já feitas")
+            for u in stats.unavailable:
+                print(f"  indisponível: {u}")
+        preds = run.load_current(conn, [(prov.name, prov.model)], version)
         preds = {k: v for k, v in preds.items() if k in ref}
-        rep = bakeoff.score(name, preds, ref)
-        _call_stats(conn, rep, prov.name, prov.model, set(ref))
-        reports.append(rep)
-        verdicts.append(bakeoff.judge(rep, len(reviewed)))
-        detections.append(bakeoff.not_hackathon_detection(preds, ref))
-        restricted_det.append(bakeoff.restricted_detection(preds, ref))
+        variants = [(name, preds)]
+        if args.postprocess:
+            plain = {k: st.text for k, st in texts.items()}
+            pp, log = postprocess.apply_all(preds, items_by_key, plain)
+            variants.append((f"{name}+{postprocess.PP_VERSION}", pp))
+            print(f"{name}+{postprocess.PP_VERSION}: {len(log)} mudanças em {len(preds)} itens")
+            if args.ablation:
+                ablation += _ablation(name, preds, ref, items_by_key, plain)
+        for label, p in variants:
+            rep = bakeoff.score(label, p, ref)
+            _call_stats(conn, rep, prov.name, prov.model, set(ref), version)
+            reports.append(rep)
+            verdicts.append(bakeoff.judge(rep, len(reviewed)))
+            detections.append(bakeoff.not_hackathon_detection(p, ref))
+            restricted_det.append(bakeoff.restricted_detection(p, ref))
 
     adopted = bakeoff.adopt(verdicts)
     text = _fmt_report(
@@ -269,22 +304,50 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     )
     text = text.replace(
         "\n\nGold:",
-        f"\n\nPrompt {PROMPT_VERSION} · divisão {args.split} ({len(ref)} itens).\n\nGold:",
+        f"\n\nPrompt {version} · divisão {args.split} ({len(ref)} itens).\n\nGold:",
         1,
     )
+    if ablation:
+        text += "\n" + "\n".join(ablation) + "\n"
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(text, encoding="utf-8")
     print(text)
     if args.write and adopted[0]:
+        # O nome do vencedor pode trazer a camada ("gemini+pp1"): grava-se à parte.
+        win, _, pp_used = adopted[0].partition("+")
         adoption.write(
             adoption.ADOPTED_PATH,
-            adopted[0],
-            adopted[1],
+            win,
+            adopted[1].partition("+")[0] if adopted[1] else None,
             datetime.now(UTC).strftime("%Y-%m-%d"),
             f"bake-off com {len(reviewed)} itens revistos; relatório em out/bakeoff.md",
+            prompt_version=version,
+            postprocess=pp_used or None,
         )
         print(f"adotado escrito em {adoption.ADOPTED_PATH}")
     return 0
+
+
+def _ablation(name: str, preds: dict, ref: dict, items: dict, texts: dict) -> list[str]:
+    """Cada regra da camada sozinha: quantos itens muda e quantos acertos ganha por campo."""
+    from radar.enrich import postprocess
+    from radar.evals import bakeoff
+
+    fields = ("is_hackathon", "eligibility", "eligibility.open_to_portugal", "team", "hours")
+    base = bakeoff.score(name, preds, ref)
+    lines = [
+        f"## Ablação de {postprocess.PP_VERSION} ({name}): cada regra sozinha",
+        "",
+        "| Regra | itens mudados | " + " | ".join(fields) + " |",
+        "|---|---|" + "---|" * len(fields),
+    ]
+    for rule in postprocess.RULES:
+        only, log = postprocess.apply_all(preds, items, texts, (rule,))
+        rep = bakeoff.score(name, only, ref)
+        touched = len({k for k, _ in log})
+        cells = [f"{rep.fields[f].correct - base.fields[f].correct:+d}" for f in fields]
+        lines.append(f"| {rule} | {touched} | " + " | ".join(cells) + " |")
+    return lines
 
 
 FLAG_PREFIX = "Desacordo com "
@@ -495,4 +558,16 @@ def register(sub, common) -> None:
     p.add_argument("--split", choices=("all", "dev", "test"), default="all",
                    help="dev afina o prompt; test decide a adoção (D38)")  # fmt: skip
     p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
+    p.add_argument(
+        "--prompt-version",
+        default=None,
+        help="mede as respostas guardadas de outra versão (ex.: x2), sem chamar",
+    )
+    p.add_argument("--offline", action="store_true", help="nunca chama o modelo")
+    p.add_argument(
+        "--postprocess",
+        action="store_true",
+        help="mede também com a camada determinística (pp1, D44)",
+    )
+    p.add_argument("--ablation", action="store_true", help="com --postprocess: regra a regra")
     p.set_defaults(func=cmd_bakeoff)

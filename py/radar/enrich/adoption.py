@@ -7,6 +7,7 @@ um commit com a evidência, e não uma variável perdida num ambiente.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,7 +31,10 @@ class Adopted:
         return [(p.name, p.model) for p in self.chain()]
 
 
-def load(path: Path = ADOPTED_PATH) -> Adopted:
+def load(path: Path | None = None) -> Adopted:
+    # RADAR_ADOPTED aponta para outro ficheiro: serve para pré-visualizar o ranking,
+    # a página e a Sheet com um modelo ainda não adotado, sem mexer no adopted.json.
+    path = path or Path(os.environ.get("RADAR_ADOPTED") or ADOPTED_PATH)
     d = json.loads(path.read_text(encoding="utf-8"))
     return Adopted(
         d.get("adopted"), d.get("failover"), d.get("prompt_version", "x1"), d.get("postprocess")

@@ -45,6 +45,15 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
   - o Miguel decide cada uma às cegas, na página `radar-py review` ou numa lista simples;
   - medir a concordância juiz × Miguel, com o IC de Wilson.
 - **Feito quando:** há um número de concordância em D41 e uma decisão: o gold adjudicado conta ou não para a regra D30.
+- **Depois da revisão (D50):**
+  1. `uv run radar-py judge-agreement` dá a concordância e quantas escolhas "pre" e "gemini" foram desfeitas;
+  2. responder às perguntas de convenção abaixo;
+  3. `uv run radar-py finalize --db ../out/fase3.db --write` (mais `--count-adjudicated` se o juiz contar). Só com a base completa da T10, porque aqui o x3 cobre 84 de 100 itens do teste.
+- **Perguntas de convenção para o gold (D47).** Os erros que sobram em `format` e `hours` são escolhas de marcação contraditórias, não erros da LLM. Uma resposta curta a cada uma chega:
+  1. Uma citação que é só um local ("Venue: KPRIET, Coimbatore"), sem a palavra "presencial", conta como `in_person`? Proposta: sim.
+  2. Uma triagem online antes de um evento presencial ("Round 1: PPT submission (online)") é `hybrid` ou `in_person`? Proposta: `in_person`, porque o que interessa é ter de ir ao local.
+  3. `hours` de um evento de uma noite (2,5 h nas datas): o valor das datas, ou `null`? E uma janela de calendário longa ("Duration: 4 Dec to 13 Dec"): `null`? Proposta: as datas, e `null` acima de 72 h.
+  4. CTFs, ideathons e desafios de design com prémio em dinheiro devem entrar no ranking? Hoje saem como "não é hackathon". Proposta: continuam fora.
 
 ## T4. Failover sem criar conta nova: GitHub Models
 

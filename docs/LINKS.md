@@ -30,3 +30,18 @@
 - [GitHub Models: inferência](https://docs.github.com/en/github-models)
 - [Ollama: API compatível com a OpenAI](https://github.com/ollama/ollama/blob/main/docs/openai.md)
 - [Pydantic: validadores](https://docs.pydantic.dev/latest/concepts/validators/)
+
+## Avaliação de extração com LLM (pesquisa de 9 dez 2026, D50)
+
+- [Panickssery et al. 2024, LLM Evaluators Recognize and Favor Their Own Generations](https://arxiv.org/abs/2404.13076): auto-preferência do juiz; foi a razão para medir os lados na T3.
+- [Zheng et al. 2023, Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685): vieses de posição e de auto-melhoria; trocar a ordem e ocultar a origem.
+- [Thakur et al. 2024, Judging the Judges](https://arxiv.org/abs/2406.12624): reportar kappa, e não só a % de acordo.
+- [Gao et al. 2023, Enabling LLMs to Generate Text with Citations (ALCE)](https://arxiv.org/abs/2305.14627): as citações das LLMs falham muitas vezes; daí a verificação por código.
+- [google/langextract](https://github.com/google/langextract): a mesma ideia de ligar cada extração ao trecho de origem.
+- [Geifman & El-Yaniv 2017, Selective Classification for Deep Neural Networks](https://arxiv.org/abs/1705.08500) e [Kamath et al. 2020, Selective QA under Domain Shift](https://arxiv.org/abs/2006.09462): cobertura × exatidão; a camada pós-LLM é um classificador seletivo.
+- [Dwork et al. 2015, The reusable holdout](https://cis.upenn.edu/~aaroth/reusable.html): porque o teste tem um orçamento de utilizações.
+- [Northcutt et al. 2021, Pervasive Label Errors in Test Sets](https://arxiv.org/abs/2103.14749): o erro do gold limita a exatidão que se consegue medir.
+- [Brown, Cai e DasGupta 2001, Interval Estimation for a Binomial Proportion](https://projecteuclid.org/euclid.ss/1009213286): Wilson ou Jeffreys para n pequeno.
+- [Dietterich 1998, Approximate Statistical Tests for Comparing Supervised Classification Learning Algorithms](https://web.engr.oregonstate.edu/~tgd/publications/dietterich-approximate-statistical-tests-nc1998.pdf) e [Miller 2024, Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640): testes pareados (McNemar) e potência.
+- [Tam et al. 2024, Let Me Speak Freely?](https://arxiv.org/abs/2408.02442): formatos rígidos podem piorar o raciocínio; pôr a citação antes do valor no esquema (candidato a x4).
+- [Wang et al. 2022, Self-Consistency](https://arxiv.org/abs/2203.11171): votação entre amostras, com o desacordo como sinal de abstenção.

@@ -240,9 +240,19 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     texts = {st.key: st for st in source_text.load(conn)}
     current = [g for g in items if g.key in texts and texts[g.key].content_hash == g.content_hash]
     reviewed = [g for g in current if g.reviewed]
-    ref = {g.key: g.extraction() for g in (reviewed or current)}
+    # A referência é sempre o gold todo: os itens revistos entram com as correções
+    # humanas. (Antes: "só os revistos, se houver", o que com 20 revistos mudava a
+    # referência e a própria divisão dev/teste; D50.)
+    ref = {g.key: g.extraction() for g in current}
+    # O que conta como "revisto" para a regra D30. Com --count-adjudicated, os itens
+    # adjudicados pelo LLM-juiz também contam: é a decisão do Miguel na D41.
+    n_reviewed = len(reviewed) + (
+        sum(1 for g in current if g.adjudicated_by and not g.reviewed)
+        if getattr(args, "count_adjudicated", False)
+        else 0
+    )
     if args.split != "all":
-        dev, test = gold.split([texts[k] for k in ref])
+        dev, test = gold.split([texts[g.key] for g in current])
         chosen = dev if args.split == "dev" else test
         ref = {k: v for k, v in ref.items() if k in chosen}
         print(f"divisão {args.split}: {len(ref)} itens do gold")
@@ -289,7 +299,7 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             rep = bakeoff.score(label, p, ref)
             _call_stats(conn, rep, prov.name, prov.model, set(ref), version)
             reports.append(rep)
-            verdicts.append(bakeoff.judge(rep, len(reviewed)))
+            verdicts.append(bakeoff.judge(rep, n_reviewed))
             detections.append(bakeoff.not_hackathon_detection(p, ref))
             restricted_det.append(bakeoff.restricted_detection(p, ref))
 
@@ -306,7 +316,14 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     )
     text = text.replace(
         "\n\nGold:",
-        f"\n\nPrompt {version} · divisão {args.split} ({len(ref)} itens).\n\nGold:",
+        f"\n\nPrompt {version} · divisão {args.split} ({len(ref)} itens)."
+        + (
+            f" Para a regra D30 contam {n_reviewed} itens (revistos + adjudicados pelo juiz,"
+            " --count-adjudicated)."
+            if getattr(args, "count_adjudicated", False)
+            else ""
+        )
+        + "\n\nGold:",
         1,
     )
     if ablation:
@@ -322,7 +339,9 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             win,
             adopted[1].partition("+")[0] if adopted[1] else None,
             datetime.now(UTC).strftime("%Y-%m-%d"),
-            f"bake-off com {len(reviewed)} itens revistos; relatório em out/bakeoff.md",
+            f"bake-off com {len(reviewed)} itens revistos por um humano"
+            + (" + adjudicados pelo LLM-juiz" if getattr(args, "count_adjudicated", False) else "")
+            + "; relatório em out/bakeoff.md",
             prompt_version=version,
             postprocess=pp_used or None,
         )
@@ -516,6 +535,99 @@ def cmd_review_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def judge_agreement(before: list, after: list) -> tuple[int, int, list[str]]:
+    """Concordância juiz × humano nos campos ★ que o humano reviu (T3).
+
+    `before`: o gold antes da revisão (com as decisões do juiz); `after`: o gold depois.
+    Um campo concorda se o rótulo do juiz e o do humano são "iguais" pela regra do
+    bake-off (`field_correct`). Devolve (concordam, total, discordâncias); cada
+    discordância diz que lado o juiz tinha escolhido ("pre", "gemini"…), para medir a
+    auto-preferência (o juiz e o pré-preenchimento são ambos Claude; D50)."""
+    from radar.evals import bakeoff
+    from radar.evals.gold import STAR
+
+    prev = {g.key: g for g in before}
+    agree = total = 0
+    diffs = []
+    for g in after:
+        b = prev.get(g.key)
+        if not g.reviewed or b is None:
+            continue
+        for p in b.problems:
+            if not p.startswith(STAR):
+                continue
+            fld = p.split("campo ", 1)[1].split(" ", 1)[0]
+            side = p.rsplit("escolheu: ", 1)[-1].rstrip(")") if "escolheu: " in p else "?"
+            total += 1
+            if bakeoff.field_correct(fld, b.extraction(), g.extraction()):
+                agree += 1
+            else:
+                diffs.append(f"{g.source}:{g.source_id} {fld} (juiz: {side})")
+    return agree, total, diffs
+
+
+SNAPSHOT_PATH = GOLD_DIR / "gold.antes-revisao.jsonl"
+
+
+def cmd_judge_agreement(args: argparse.Namespace) -> int:
+    from radar.evals import gold
+    from radar.evals.bakeoff import wilson
+
+    if not SNAPSHOT_PATH.exists():
+        print(f"falta a fotografia do gold antes da revisão ({SNAPSHOT_PATH})")
+        return 2
+    agree, total, diffs = judge_agreement(gold.load(SNAPSHOT_PATH), gold.load(GOLD_PATH))
+    if not total:
+        print("nenhum campo ★ revisto ainda")
+        return 0
+    lo, hi = wilson(agree, total)
+    print(f"juiz × humano: {agree} de {total} campos ★ iguais ({agree / total:.0%}, "
+          f"IC 95% {lo:.0%}–{hi:.0%})")  # fmt: skip
+    for d in diffs:
+        print("  discordam:", d)
+    # Auto-preferência: o humano desfaz mais as escolhas "pre" (Claude) do que as outras?
+    from collections import Counter
+
+    from radar.evals.gold import STAR
+
+    chosen = Counter(
+        p.rsplit("escolheu: ", 1)[-1].rstrip(")")
+        for g in gold.load(SNAPSHOT_PATH)
+        for p in g.problems
+        if p.startswith(STAR) and "escolheu: " in p
+    )
+    lost = Counter(d.rsplit("(juiz: ", 1)[-1].rstrip(")") for d in diffs)
+    for side, n in sorted(chosen.items()):
+        print(f"  escolhas '{side}': {n}, desfeitas pelo humano: {lost[side]}")
+    return 0
+
+
+def cmd_finalize(args: argparse.Namespace) -> int:
+    """O fecho da Fase 3 depois da revisão do Miguel, num só comando:
+    concordância do juiz → bake-off final no teste (x3 + camada) → adoção, se a
+    regra D30 passar → ranking, página e Sheet (dry-run) com o modelo adotado."""
+    from radar import cli
+
+    print("== 1. Concordância juiz × humano (T3)")
+    cmd_judge_agreement(args)
+    print("\n== 2. Bake-off final no teste")
+    ns = argparse.Namespace(
+        db=args.db, providers="gemini", limit=None, sample=None, split="test",
+        write=args.write, prompt_version=args.prompt_version, offline=True,
+        postprocess=True, ablation=False, pp_version=args.pp_version,
+        count_adjudicated=args.count_adjudicated,
+    )  # fmt: skip
+    cmd_bakeoff(ns)
+    print("\n== 3. Ranking, página e Sheet com o que ficou adotado")
+    for argv in (
+        ["rank", "--db", str(args.db), "--top", "10"],
+        ["site", "--db", str(args.db)],
+        ["sheet", "--db", str(args.db), "--dry-run"],
+    ):
+        cli.main(argv)
+    return 0
+
+
 def register(sub, common) -> None:
     p = sub.add_parser("extract", help="extração com LLM (só o que mudou)")
     common(p, perfil=False)
@@ -582,4 +694,20 @@ def register(sub, common) -> None:
     )
     p.add_argument("--ablation", action="store_true", help="com --postprocess: regra a regra")
     p.add_argument("--pp-version", default=None, help="versão da camada (pp1, pp2…)")
+    p.add_argument(
+        "--count-adjudicated",
+        action="store_true",
+        help="os itens adjudicados pelo LLM-juiz contam como revistos (decisão D41 do Miguel)",
+    )
     p.set_defaults(func=cmd_bakeoff)
+
+    p = sub.add_parser("judge-agreement", help="concordância juiz × humano nos ★ (T3)")
+    p.set_defaults(func=cmd_judge_agreement)
+
+    p = sub.add_parser("finalize", help="fecho da Fase 3 depois da revisão do Miguel")
+    common(p, perfil=False)
+    p.add_argument("--prompt-version", default="x3")
+    p.add_argument("--pp-version", default="pp2")
+    p.add_argument("--count-adjudicated", action="store_true")
+    p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
+    p.set_defaults(func=cmd_finalize)

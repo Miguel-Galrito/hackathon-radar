@@ -139,3 +139,11 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - `trains_models`: uma regra pequena (um `false` precisa de uma citação que diga o que se constrói) dá **+2 no dev** (74% → 78%) **[M]**. "App de IA → `false`" corrigia 5 e estragava 6 **[M]**.
 - `format` e `hours`: os erros que ficam são convenções do gold que se contradizem. Um local sozinho é `in_person` em 4 itens e `null` em 3; uma triagem online antes de um evento presencial é `hybrid` em 4 e `in_person` em 2 **[M]**. Não se afinam regras contra o gold: a convenção fica para o Miguel decidir.
 - Com +2 itens (abaixo do limiar de 3), **o teste não foi usado** pela 3.ª vez. A pp3 fica no código, mas a versão por omissão continua a ser a pp2 **[C]**.
+
+## 9 dez 2026 (noite): fecho da Fase 3 preparado (D50)
+
+- Merge da pp3/D47 do melhorador (`314d27f`): a pp3 não foi ao teste (+2 no dev, abaixo do limiar de 3).
+- **Corrigido:** o bake-off mudava de referência (e de divisão dev/teste) assim que houvesse um item revisto. Agora a referência é sempre o gold todo **[C]**.
+- **Novos comandos:** `judge-agreement` (juiz × Miguel nas ★, por lado escolhido), `finalize` (concordância → bake-off → adoção → ranking, página e Sheet) e a variável `RADAR_ADOPTED` (pré-visualização). Fotografia do gold antes da revisão em `dados/gold/gold.antes-revisao.jsonl`.
+- **Pré-visualização com o Gemini adotado:** 49 eventos na página (69 hoje), 50 → 37 abertos. A auditoria das 20 exclusões novas deu 18 certas e 2 erradas **[M]**; os 2 erros e "a plataforma como patrocinador" foram para o melhorador (pp4, D49). Prints em `dados/prints/2026-12-09-site-{atual,preview}.png` (privados).
+- **Pesquisa de literatura** (agente): auto-preferência de juízes, abstenção seletiva, reutilização do holdout, Wilson e McNemar. As referências estão em `docs/LINKS.md`. A mais acionável: medir a auto-preferência do juiz pelo lado que o Miguel desfaz nas ★ (o juiz escolheu o lado Claude em 81% dos casos).

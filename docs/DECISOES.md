@@ -628,3 +628,18 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
 - **Decisão:** o ganho da pp3 no dev é de **2 itens**, abaixo do limiar de 3. **Não se mede no teste**: os 100 itens ficam com 2 utilizações (D44 e D45), não 3. A pp3 fica no código (`RULESETS["pp3"]`, `--pp-version pp3`) mas **não é a versão por omissão**: `PP_VERSION` continua `pp2`, a última medida no teste. A regra nova é pequena e pode servir de ponto de partida, mas o seu efeito fora do dev não está medido.
 - **Nota sobre a base:** a `out/fase3.db` desta máquina tem o x3 em 84 dos 100 itens do teste (144 de 173 no total). O x3 completo da D45 ("173 de 173") não está nesta máquina. Para esta ronda não importa, porque o teste não se mede.
+
+## D50. Fecho da Fase 3 num só comando, referência = gold todo, e uma auditoria fora do gold (9 dez 2026)
+
+- **Defeito corrigido no bake-off:** a referência era "só os itens revistos por um humano, se houver algum". Com as 20 ★ da T3 revistas, o bake-off passaria a medir em 20 itens, e a própria divisão dev/teste (calculada sobre a referência) mudaria. Agora a referência é **sempre o gold todo** (os itens revistos entram com as correções humanas) e a divisão calcula-se sobre ele **[C]**. Os números da D44 reproduzem-se iguais (x2+pp1 no teste: `eligibility` 96%) **[M]**.
+- **`--count-adjudicated`** (bake-off e `finalize`): os itens adjudicados pelo LLM-juiz contam para o mínimo de 100 revistos da D30. É uma decisão do Miguel (D41), por isso fica numa opção explícita e aparece no relatório e no `adopted.json`.
+- **`radar-py judge-agreement`:** compara o gold antes da revisão (`dados/gold/gold.antes-revisao.jsonl`, fotografia tirada a 9 dez) com o gold depois. Dá a concordância juiz × humano nos campos ★, com o IC de Wilson, e quantas escolhas de cada lado o humano desfez.
+- **Auto-preferência do juiz (Panickssery et al., 2024):** o juiz via as respostas anonimizadas (A/B por ordem aleatória), mas escolheu o pré-preenchimento (também Claude) em 88 de 109 decisões (81%) **[M]**. As 20 ★ foram sorteadas ao acaso e repetem essa proporção (16 "pre", 3 "gemini", 1 "nenhum"). Se o Miguel desfizer as escolhas "pre" mais vezes do que as "gemini", há viés, e o gold adjudicado não deve contar para a D30.
+- **`radar-py finalize`:** concordância → bake-off final no teste (x3 + pp2, offline, 0 chamadas) → adoção com `--write` se a D30 passar → ranking, página e Sheet (dry-run). É o passo único depois da revisão.
+- **`RADAR_ADOPTED`:** aponta para outro `adopted.json`, para pré-visualizar um modelo ainda não adotado sem mexer no ficheiro versionado.
+- **Auditoria fora do gold (pré-visualização com x3 + pp2 adotado, `out/preview.db`):** 20 eventos passam de abertos a não elegíveis (50 → 37 abertos no perfil pessoal) **[M]**. Revi as 20 citações à mão:
+  - 12 "restrito à Índia" certos;
+  - 6 "competition" certos (2 CTF, 1 ideathon, 1 concurso individual, 1 desafio de design, 1 desafio de meetup com vales de 15 $);
+  - 2 meetups certos;
+  - **2 erros:** um hackathon chamado "competition" (a citação descreve equipas a construir protótipos) e um `open_to_portugal=false` vindo de "All people other than from NIT Trichy can participate" (uma exclusão, que abre o evento).
+  - Precisão estimada da exclusão nesta amostra: 18 de 20 **[M]**. Os 2 erros e um terceiro ("Patrocínio: Unstop", a plataforma como patrocinador) passaram ao melhorador como candidatos a pp4 (D49), com as mesmas regras do dev.

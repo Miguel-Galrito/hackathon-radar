@@ -344,3 +344,35 @@ def test_review_queue_marks_sampled_judgments_and_lists_them_first(tmp_path) -> 
     gold.save(path, items)
     listing = review.Store(path, {}).listing()
     assert all(i["star"] for i in listing[:2]) and listing[2]["id"] == "s:z"
+
+
+def test_judge_agreement_counts_only_starred_reviewed_fields() -> None:
+    from radar.cli_llm import judge_agreement
+    from radar.evals.gold import STAR
+
+    before = [
+        gold.GoldItem("s", "a", "h", {"team": {"max": 4, "quote": "qqq"}},
+                      problems=[f"{STAR}confirma o campo team (o juiz escolheu: pre)"]),
+        gold.GoldItem("s", "b", "h", {"hours": {"value": 24, "quote": "qqq"}},
+                      problems=[f"{STAR}confirma o campo hours (o juiz escolheu: gemini)"]),
+        gold.GoldItem("s", "c", "h", {}, problems=[f"{STAR}confirma o campo team (x)"]),
+    ]  # fmt: skip
+    after = [
+        gold.GoldItem("s", "a", "h", {"team": {"max": 4, "quote": "qqq"}}, reviewed=True),
+        gold.GoldItem("s", "b", "h", {"hours": {"value": 60, "quote": "qqq"}}, reviewed=True),
+        gold.GoldItem("s", "c", "h", {}),  # ainda não revisto: não conta
+    ]
+    agree, total, diffs = judge_agreement(before, after)
+    assert (agree, total, diffs) == (1, 2, ["s:b hours (juiz: gemini)"])
+
+
+def test_adoption_env_override(tmp_path, monkeypatch) -> None:
+    from radar.enrich import adoption
+
+    f = tmp_path / "a.json"
+    f.write_text('{"adopted": "gemini", "prompt_version": "x3", "postprocess": "pp2"}')
+    monkeypatch.setenv("RADAR_ADOPTED", str(f))
+    a = adoption.load()
+    assert (a.adopted, a.prompt_version, a.postprocess) == ("gemini", "x3", "pp2")
+    monkeypatch.delenv("RADAR_ADOPTED")
+    assert adoption.load().adopted is None  # o adopted.json versionado

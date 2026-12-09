@@ -342,6 +342,8 @@ def _ablation(name: str, preds: dict, ref: dict, items: dict, texts: dict, ppv: 
         "team",
         "hours",
         "sponsors",
+        "trains_models",
+        "format",
     )
     base = bakeoff.score(name, preds, ref)
     lines = [

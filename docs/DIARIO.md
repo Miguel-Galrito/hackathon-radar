@@ -133,3 +133,9 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **Ingest de 9 dez numa cópia da base** (`out/dia2.db`, para não mexer nos hashes do gold): 0 erros fora da NASA. Novos ou mudados desde 8 dez: Unstop 7 novos e 15 mudados, Devfolio 1 e 1, Zindi 2 mudados, MLH 1 mudado **[M]**.
 - **O incremental de um dia:** 24 dos 181 itens com texto precisam da LLM (8 novos e 16 com o bruto mudado) **[M]**. Os outros 157 saltam por terem o mesmo `content_hash`. Bate com a estimativa do plano (~100 por semana).
 - **Descoberta:** o estado privado (`out/*.db`, `dados/`) diverge entre máquinas. As ~29 extrações x3 da T9 ficaram na base do outro PC, e este portátil ainda as conta como "por fazer" (mais 25 candidatos falsos). O git só leva o código; até a Fase 5 guardar o estado, a base tem de viajar à mão (T10).
+
+## 9 dez 2026: pp3 no dev, e o que é problema do gold (D47)
+
+- `trains_models`: uma regra pequena (um `false` precisa de uma citação que diga o que se constrói) dá **+2 no dev** (74% → 78%) **[M]**. "App de IA → `false`" corrigia 5 e estragava 6 **[M]**.
+- `format` e `hours`: os erros que ficam são convenções do gold que se contradizem. Um local sozinho é `in_person` em 4 itens e `null` em 3; uma triagem online antes de um evento presencial é `hybrid` em 4 e `in_person` em 2 **[M]**. Não se afinam regras contra o gold: a convenção fica para o Miguel decidir.
+- Com +2 itens (abaixo do limiar de 3), **o teste não foi usado** pela 3.ª vez. A pp3 fica no código, mas a versão por omissão continua a ser a pp2 **[C]**.

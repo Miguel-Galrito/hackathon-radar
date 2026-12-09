@@ -120,3 +120,18 @@ Porque a mesma chamada já lê o texto todo, e uma segunda chamada duplicaria o 
 
 **Porque é que a curva de aprendizagem não foi medida já?**
 Porque é da destilação (Fase 4), e o plano manda segui-lo. Ficou escrito o protocolo (pontos de 100, 250, 500…; F1 macro num teste fixo; parar quando dobrar os labels der menos de 1 ponto). Com 173 itens com texto, a curva vai parar cedo, e isso também é um resultado a reportar.
+
+**⭐ Porque é que dividiste o gold em dev e teste a meio da fase?**
+Porque a análise do 1.º run mostrou erros de convenção que um prompt melhor resolvia. Afinar o prompt nos 150 e voltar a medir nos mesmos 150 dava um número otimista. Fixei os 50 de dev (para afinar) e os 100 de teste (para decidir) num commit, antes de correr o prompt novo. No teste, o x2 deu `is_hackathon` 94%, o mesmo que no dev, o que sugere que não houve sobreajuste.
+
+**⭐ 91% de citações válidas: o modelo alucinava?**
+Não. Vi uma a uma as citações rejeitadas que inspecionei: existiam no texto, mas o texto tinha Markdown (`**36 hours**`) e o modelo citava sem os asteriscos. Era um defeito do verificador. Depois da correção, as citações válidas passaram a 98–99%. A lição: antes de culpar o modelo, olha para os casos que falharam.
+
+**Porque é que guardas a resposta bruta do modelo?**
+Para poder mudar o verificador sem pagar outra vez as chamadas. Com a coluna `raw`, o `radar-py reverify` refaz a verificação das citações sobre as respostas antigas. Sem ela, tive de apagar e refazer 50 extrações.
+
+**Porque é que o Ollama não serve, se é grátis e ilimitado?**
+Medido: num portátil sem GPU dedicada, o qwen2.5:3b leva em média ~51 s por item (p95 de 73 s), dá 16% de respostas inválidas e só 71% das citações existem. Ilimitado não chega se a qualidade não passa a regra. Fica como a referência "sem depender de ninguém".
+
+**Como é que o cliente reage quando a quota grátis acaba?**
+O Gemini responde 429 com `retryDelay` de quase 8 horas. Acima de 60 s, o cliente trata isso como quota esgotada: tira o fornecedor do run e passa ao seguinte da cadeia. Neste caso não havia seguinte, e o run parou limpo, sem erros. O que ficou por fazer corre no próximo run, porque a cache só salta o que já foi extraído.

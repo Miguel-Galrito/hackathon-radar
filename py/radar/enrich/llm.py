@@ -150,6 +150,7 @@ class CallResult:
     input_tokens: int | None = None
     output_tokens: int | None = None
     error: str | None = None
+    raw: str | None = None  # a última resposta do modelo, tal como veio
 
 
 @dataclass
@@ -246,6 +247,7 @@ class LLM:
         ]
         try:
             raw = self._create(messages, res)
+            res.raw = raw
             try:
                 ex = _parse(raw)
             except (ValueError, ValidationError) as e:
@@ -255,6 +257,7 @@ class LLM:
                     {"role": "user", "content": f"O JSON não valida: {str(e)[:800]}. Corrige."},
                 ]
                 raw = self._create(messages, res)
+                res.raw = raw
                 try:
                     ex = _parse(raw)
                 except (ValueError, ValidationError) as e2:
@@ -267,13 +270,21 @@ class LLM:
         except Exception as e:  # noqa: BLE001 — qualquer outra falha fica registada no run
             res.status, res.error = "error", f"{type(e).__name__}: {str(e)[:400]}"
             return res
-        res.quotes_total, res.quotes_found, bad = verify_quotes(ex, st.text)
-        if bad:
-            # O estado continua ok; os campos sem prova foram apagados (drop_unverified).
-            res.error = "citações não encontradas: " + ", ".join(bad)
-        res.output = drop_unverified(ex, st.text)
-        res.status = "ok"
+        verify_into(res, ex, st.text)
         return res
+
+
+def verify_into(res: CallResult, ex: Extraction, text: str) -> None:
+    """Verifica as citações e grava o resultado em `res` (também usado pelo reverify)."""
+    res.quotes_total, res.quotes_found, bad = verify_quotes(ex, text)
+    # O estado continua ok; os campos sem prova são apagados (drop_unverified).
+    res.error = "citações não encontradas: " + ", ".join(bad) if bad else None
+    res.output = drop_unverified(ex, text)
+    res.status = "ok"
+
+
+def parse(raw: str) -> Extraction:
+    return _parse(raw)
 
 
 def _parse(raw: str) -> Extraction:

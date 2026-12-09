@@ -116,22 +116,73 @@ def save(
             """INSERT INTO extractions
                (source, source_id, content_hash, provider, model, prompt_version, status, output,
                 quotes_total, quotes_found, latency_ms, attempts, http_429, input_tokens,
-                output_tokens, error, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                output_tokens, error, created_at, raw)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT (source, source_id, content_hash, provider, model, prompt_version)
                DO UPDATE SET status = excluded.status, output = excluded.output,
                  quotes_total = excluded.quotes_total, quotes_found = excluded.quotes_found,
                  latency_ms = excluded.latency_ms, attempts = excluded.attempts,
                  http_429 = excluded.http_429, input_tokens = excluded.input_tokens,
                  output_tokens = excluded.output_tokens, error = excluded.error,
-                 created_at = excluded.created_at""",
+                 created_at = excluded.created_at, raw = excluded.raw""",
             (
                 st.source, st.source_id, st.content_hash, llm.provider.name, llm.provider.model,
                 llm.prompt_version, res.status, output, res.quotes_total, res.quotes_found,
                 res.latency_ms, res.attempts, res.http_429, res.input_tokens, res.output_tokens,
-                res.error, ts,
+                res.error, ts, res.raw,
             ),
         )  # fmt: skip
+
+
+@dataclass
+class ReverifyStats:
+    rows: int = 0
+    changed: int = 0
+    without_raw: int = 0
+    quotes_total: int = 0
+    quotes_found: int = 0
+
+
+def reverify(
+    conn: sqlite3.Connection,
+    texts: list[SourceText],
+    provider: str,
+    model: str,
+    prompt_version: str = PROMPT_VERSION,
+) -> ReverifyStats:
+    """Volta a verificar as citações das respostas guardadas (coluna raw), sem
+    chamar o modelo. Serve para quando o verificador muda (D39)."""
+    from radar.enrich.llm import CallResult, parse, verify_into
+
+    by_key = {(t.source, t.source_id, t.content_hash): t for t in texts}
+    stats = ReverifyStats()
+    rows = conn.execute(
+        """SELECT id, source, source_id, content_hash, output, raw FROM extractions
+           WHERE provider = ? AND model = ? AND prompt_version = ? AND status = 'ok'""",
+        (provider, model, prompt_version),
+    ).fetchall()
+    with conn:
+        for r in rows:
+            st = by_key.get((r["source"], r["source_id"], r["content_hash"]))
+            if st is None:
+                continue
+            stats.rows += 1
+            if not r["raw"]:
+                stats.without_raw += 1
+                continue
+            res = CallResult(status="ok")
+            verify_into(res, parse(r["raw"]), st.text)
+            stats.quotes_total += res.quotes_total
+            stats.quotes_found += res.quotes_found
+            out = res.output.model_dump_json()
+            if out != r["output"]:
+                stats.changed += 1
+            conn.execute(
+                "UPDATE extractions SET output = ?, quotes_total = ?, quotes_found = ?, "
+                "error = ? WHERE id = ?",
+                (out, res.quotes_total, res.quotes_found, res.error, r["id"]),
+            )
+    return stats
 
 
 def load_current(

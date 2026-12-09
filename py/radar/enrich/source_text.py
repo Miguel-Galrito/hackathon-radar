@@ -35,9 +35,13 @@ def clean(raw: str) -> str:
 
 
 def norm(s: str) -> str:
-    """Forma usada para comparar citações: minúsculas, espaços e aspas normalizados."""
+    """Forma usada para comparar citações: minúsculas, espaços, aspas e travessões
+    normalizados, e sem os marcadores de Markdown (`*`, `_`, `` ` ``, `#`). O texto
+    das fontes vem muitas vezes em Markdown (`**36 hours**`) e o modelo cita-o sem
+    os asteriscos: as palavras e a ordem continuam a ter de bater (D39)."""
     s = s.replace("’", "'").replace("‘", "'").replace("“", '"')
     s = s.replace("”", '"').replace("–", "-").replace("—", "-")
+    s = re.sub(r"[*_`#]+", "", s)
     return re.sub(r"\s+", " ", s).strip().lower()
 
 

@@ -204,6 +204,7 @@ Criada pela migração `0004_extractions.sql`; só o Python escreve nela. Tem um
 | `input_tokens`, `output_tokens` | INTEGER | do `usage` da resposta |
 | `error` | TEXT | o erro, quando há |
 | `created_at` | TEXT | RFC 3339, UTC |
+| `raw` | TEXT | a resposta do modelo tal como veio (migração 0005); o `radar-py reverify` volta a verificar as citações a partir dela |
 
 O JSON de `output` segue `py/radar/enrich/schema.py`. Cada campo tem os valores e uma `quote`:
 

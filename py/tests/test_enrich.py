@@ -278,3 +278,29 @@ def test_gemini_retry_delay_in_body(monkeypatch) -> None:
 def test_rpm_override_from_env(monkeypatch) -> None:
     monkeypatch.setenv("RADAR_LLM_GEMINI_RPM", "4")
     assert llm.PROVIDERS["gemini"].with_env_overrides().rpm == 4
+
+
+def test_quote_found_ignores_markdown_markers() -> None:
+    text = (
+        "**MINEFESTO 2027** is a 36-hour, student-led hackathon.\n- **36 Hours of Building** - go"
+    )
+    assert source_text.quote_found("MINEFESTO 2027 is a 36-hour, student-led hackathon", text)
+    assert source_text.quote_found("36 Hours of Building — go", text)
+    assert not source_text.quote_found("MINEFESTO 2027 is a 48-hour hackathon", text)
+
+
+def test_raw_is_stored_and_reverify_rechecks_without_calls(seeded, monkeypatch) -> None:
+    conn = db.connect(seeded([make_item("a")]))
+    text = "**Teams of 2-4 members.** Build an AI agent in 24 hours."
+    answer = {"team": {"min": 2, "max": 4, "quote": "Teams of 2-4 members."}}
+    model, calls = fake_llm([json.dumps(answer)], monkeypatch)
+    run.run(conn, [st("a", text=text, h="h-a")], [model], now=NOW)
+    raw = conn.execute("SELECT raw, output FROM extractions").fetchone()
+    assert json.loads(raw["raw"]) == answer
+    # Simula uma saída antiga, gravada por um verificador sem a correção do Markdown.
+    with conn:
+        conn.execute("UPDATE extractions SET output = '{}', quotes_found = 0")
+    s = run.reverify(conn, [st("a", text=text, h="h-a")], "fake", "m-1")
+    assert (s.rows, s.changed, s.quotes_found) == (1, 1, 1) and len(calls) == 1
+    out = json.loads(conn.execute("SELECT output FROM extractions").fetchone()[0])
+    assert out["team"]["max"] == 4

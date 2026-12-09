@@ -386,3 +386,29 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - a convenção nova de `partners_only` segue o guia de marcação do gold, escrito antes de haver resultados;
   - as extrações guardam em `error` os campos cuja citação não existia, para se ver onde falham.
 - **O que fica:** os números do x1 nos 150 (D37) não se apagam. Ficam como o primeiro resultado, tal como saiu.
+
+## D39. O verificador de citações ignora o Markdown; a resposta bruta fica guardada (8 dez 2026)
+
+- **Contexto:** no x2, o dev deu só 87% de citações válidas, e `is_hackathon` perdia itens por isso. Vi as citações rejeitadas uma a uma: as que inspecionei existiam no texto, mas com formatação Markdown. O texto tinha `**MINEFESTO 2027** is a 36-hour, student-led hackathon` e o modelo citava sem os asteriscos. Não eram alucinações; era um defeito do verificador.
+- **Escolha:**
+  - `norm` tira os marcadores de Markdown (`*`, `_`, `` ` ``, `#`) da citação e do texto antes de comparar. Continua a exigir as mesmas palavras, pela mesma ordem;
+  - a migração 0005 acrescenta a coluna `raw` a `extractions`, com a resposta do modelo tal como veio;
+  - `radar-py reverify` volta a verificar as citações a partir de `raw`, sem chamar o modelo. Uma correção futura no verificador não gasta quota.
+- **O que isto não muda:** a regra de adoção (D30) e os limiares ficam iguais. Os números do x1 (D37) foram medidos com o verificador antigo e ficam como estão. As 50 extrações x2 do dev, feitas antes da coluna `raw`, foram apagadas e refeitas.
+
+## D40. Resultado do bake-off a 9 dez: nenhum modelo adotado, ainda (9 dez 2026)
+
+- **Gemini 3.5 Flash-Lite, prompt x2, no teste (86 de 100), contra o pré-preenchimento:**
+  - `is_hackathon` 94% [87–97];
+  - `eligibility` 81% [72–88];
+  - citações válidas 98%, p95 de 3,9 s, 0 respostas 429, 0 inválidas.
+- **Pela regra D30, não passa:**
+  - 0 itens revistos por um humano (o mínimo é 100);
+  - cobertura de 86% (o mínimo é 95%): a quota do dia acabou;
+  - `eligibility` a 81%, abaixo dos 90%.
+- **O que falta para decidir:**
+  - a revisão humana: 72 itens marcados com desacordos vão primeiro na página. Uma boa parte dos desacordos de `eligibility` é a ambiguidade "across India": só um humano pode dizer se o texto restringe a participação ou se só a descreve;
+  - os 14 itens do teste que ficaram de fora, quando a quota renovar.
+- **Ollama (`qwen2.5:3b`, CPU), prompt x1, 50 do dev:** `is_hackathon` 60%, citações válidas 71%, 16% inválidas, p95 de 73 s. Falha a regra em todos os critérios técnicos. Fica como a referência "sem depender de ninguém", como diz o plano, e não como failover.
+- **Quota grátis do Gemini (medido):** acabou ao fim de ~490 pedidos num dia (411 contados nas linhas guardadas e o resto nas extrações refeitas e nos testes de modelo). O 429 trazia `retryDelay` de 27 999 s; o cliente parou limpo. Com ~100 itens novos ou mudados por semana (estimativa do plano), a quota chega e sobra; o que a gastou foi o bake-off.
+- **Sem failover a funcionar ao vivo:** o único fornecedor grátis com chave é o Gemini. O Groq e o GitHub Models continuam sem chave (D36).

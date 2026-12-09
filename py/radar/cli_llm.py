@@ -314,6 +314,20 @@ def cmd_gold_flag(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_reverify(args: argparse.Namespace) -> int:
+    from radar.enrich import llm, run, source_text
+
+    conn = db.connect(args.db)
+    _require_extractions(conn)
+    prov = llm.PROVIDERS[args.provider].with_env_overrides()
+    s = run.reverify(conn, source_text.load(conn), prov.name, prov.model)
+    print(
+        f"reverify {prov.name}: {s.rows} extrações · {s.changed} mudaram · "
+        f"{s.without_raw} sem resposta bruta · citações {s.quotes_found}/{s.quotes_total}"
+    )
+    return 0
+
+
 def register(sub, common) -> None:
     p = sub.add_parser("extract", help="extração com LLM (só o que mudou)")
     common(p, perfil=False)
@@ -333,6 +347,11 @@ def register(sub, common) -> None:
     common(p, perfil=False)
     p.add_argument("--providers", default="gemini")
     p.set_defaults(func=cmd_gold_flag)
+
+    p = sub.add_parser("reverify", help="volta a verificar citações sem chamar o modelo")
+    common(p, perfil=False)
+    p.add_argument("--provider", default="gemini")
+    p.set_defaults(func=cmd_reverify)
 
     p = sub.add_parser("bakeoff", help="bake-off dos modelos contra o gold")
     common(p, perfil=False)

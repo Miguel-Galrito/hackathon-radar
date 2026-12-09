@@ -2,36 +2,56 @@
 
 Junta hackathons e competições de ML de várias plataformas numa só base. Ordena-os por valor esperado por hora (prémios × probabilidade ÷ horas) e publica uma página com os factos.
 
-> **Estado:** Fases 1 e 2 feitas; Fase 3 com o código, o gold pré-preenchido e a regra de adoção, à espera das chaves dos fornecedores e da revisão humana do gold. O ML (Fase 4) vem a seguir.
+> **Estado:** Fases 1 e 2 feitas. Fase 3 com a extração a correr ao vivo (Gemini 3.5 Flash-Lite e Ollama) e o bake-off medido; falta a revisão humana do gold para adotar um modelo. O ML (Fase 4) vem a seguir.
 
 ## Fase 3 em números
 
-Medido a 8 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com a migração 0004).
+Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migrações 0004 e 0005).
 
-> **Ainda não há modelo adotado.** O bake-off precisa de duas coisas que ainda faltam: as chaves grátis dos fornecedores (Gemini, Groq, GitHub Models) e a revisão humana do gold set. Até lá, o ranking é igual ao da Fase 2 e não se gastou nada em APIs.
+> **Ainda não há modelo adotado.** A referência do bake-off é o pré-preenchimento do gold, ainda não revisto por um humano, por isso os números abaixo são provisórios. A regra de adoção (D30, posta no git antes do 1.º resultado) exige 100 itens revistos. Até lá, o ranking é igual ao da Fase 2. Gasto em APIs: 0 €.
 
 **Texto para a LLM ler:** 173 de 255 itens (Unstop 145, Devfolio 21, Luma 3, hackathonmaxxing 3, Técnico 1). O MLH, o Hack Club, o Hackster e a Zindi não guardam descrição.
 
 **Gold set:**
-- 150 itens, estratificados por fonte (semente fixa).
-- Pré-preenchidos pelo Claude, cada campo com citação: 150 de 150 válidos no esquema e com todas as citações encontradas no texto.
-- 51 itens têm dúvidas anotadas para a revisão.
-- **Revistos por um humano: 0 de 150.** A regra de adoção exige pelo menos 100.
+- 150 itens, estratificados por fonte (semente fixa), divididos em **dev** (50, para afinar o prompt) e **teste** (100, para decidir). A divisão foi posta no git antes de se afinar o prompt (D38).
+- Pré-preenchidos pelo Claude, cada campo com citação: 150 de 150 válidos.
+- **Revistos por um humano: 0 de 150.** 72 itens estão marcados com desacordos entre o Gemini e o pré-preenchimento (109 campos); a página de revisão mostra-os primeiro.
 
-**Baseline das regras das Fases 1–2, contra o pré-preenchimento** (provisório, porque a referência ainda não foi revista):
+**Bake-off no teste** (prompt x2, contra o pré-preenchimento; exatidão com IC de Wilson a 95%):
 
-| Medida | Valor |
-|---|---|
-| Itens que passam o filtro do Go e são mesmo hackathons | 136 de 150 (91%; IC 95% 85–94%) |
-| Regra das rondas regionais: precisão / revocação | 100% / 24% |
-| Tamanho da equipa certo (campos da fonte) | 57% |
-| Horas dentro de ±50% (regra da Fase 2) | 41% |
+| Campo | Regras (Fases 1–2), n=100 | Gemini 3.5 Flash-Lite, n=86 |
+|---|---|---|
+| `is_hackathon` ⭐ | 93% [86–97] | 94% [87–97] |
+| `eligibility` ⭐ (4 subcampos certos) | 19% [13–28] | 81% [72–88] |
+| `eligibility.open_to_portugal` | 67% | 84% |
+| `team` | 58% | 100% [96–100] |
+| `hours` (±50%) | 36% | 80% |
+| `trains_models` | 75% | 81% |
+| `how_it_works` (diz ou não diz) | 0% | 93% |
+| Citações que existem no texto | — | 98% |
+| p95 / 429 / inválidas | — | 3,9 s / 0 / 0% |
+| Restrito, exclui PT: precisão / revocação | 100% / 25% | 76% / 100% |
 
-**Extração e cache:**
-- `radar-py extract` sem chaves: 0 chamadas e 0 erros, com os fornecedores marcados como indisponíveis.
-- 0 chamadas no 2.º run, 1 chamada por item com o bruto mudado, failover quando a quota acaba: provado em testes, com um servidor falso. Ao vivo ainda não correu.
+- O Gemini ficou em 86 dos 100 itens do teste porque a quota grátis do dia acabou, ao fim de cerca de 490 pedidos. O cliente parou com `QuotaExhausted` e sem erros. Os 14 que faltam correm quando a quota renovar.
+- Pela regra D30 não passa: 0 itens revistos, cobertura de 86% (< 95%) e `eligibility` a 81% (< 90%).
 
-**Testes:** 107 em `pytest`, `ruff` limpo; Go `build`/`vet`/`test` e `golangci-lint` com 0 problemas.
+**Do x1 ao x2 no dev** (n=50; mudanças de convenção, D38, e o verificador que ignora o Markdown, D39):
+
+| Campo | Gemini x1 | Gemini x2 |
+|---|---|---|
+| `is_hackathon` | 72% | 94% |
+| `eligibility` | 40% | 68% |
+| `hours` | 74% | 86% |
+| Citações válidas | 91% (nos 150) | 99% |
+
+**Ollama local** (`qwen2.5:3b`, CPU Intel Core Ultra 7 155H, prompt x1, 50 itens do dev): `is_hackathon` 60%, citações válidas 71%, 16% de respostas inválidas, p95 de 73 s. Fica como referência offline: não serve para a extração neste portátil.
+
+**Custo e cache (ao vivo):**
+- Gemini, 286 extrações guardadas: 1,21 M tokens de entrada e 139 mil de saída, a 0 €.
+- **2.º run seguido: 0 chamadas** (os 150 do x1 já feitos).
+- Com o failover, a quota esgotada passa o item ao fornecedor seguinte. Está provado em testes; ao vivo, sem um segundo fornecedor, o run parou limpo.
+
+**Testes:** 115 em `pytest`, `ruff` limpo; Go `build`/`vet`/`test` e `golangci-lint` com 0 problemas.
 
 ### Como funciona a extração
 
@@ -172,7 +192,9 @@ uv run radar-py parity --db ../out/radar.db --manual <linhas.json>
 uv run radar-py fx-update                            # taxas do BCE
 uv run radar-py gold-merge                           # junta o pré-preenchimento ao gold (privado)
 uv run radar-py review --db ../out/radar.db          # revisão do gold em http://127.0.0.1:8765
-uv run radar-py bakeoff --db ../out/radar.db --providers gemini,github,groq
+uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test
+uv run radar-py gold-flag --db ../out/radar.db       # marca os desacordos no gold para a revisão
+uv run radar-py reverify --db ../out/radar.db        # volta a verificar citações sem chamar o modelo
 uv run radar-py extract --db ../out/radar.db         # só o que mudou, com o modelo adotado
 ```
 

@@ -96,6 +96,9 @@ class Ranked:
     llm_summary: str | None = None
     llm_team: tuple[int | None, int | None] | None = None
     llm_platform: str | None = None
+    llm_prizes: list[tuple[str, float, str | None, bool]] = field(default_factory=list)
+    llm_sponsors: list[str] = field(default_factory=list)
+    llm_format: tuple[str | None, str | None] | None = None
 
     def details(self) -> dict:
         d = asdict(self)
@@ -242,6 +245,10 @@ def _apply_extraction_notes(r: Ranked, ex: Extraction, p: Profile) -> None:
     if ex.team.min is not None or ex.team.max is not None:
         r.llm_team = (ex.team.min, ex.team.max)
     r.llm_platform = ex.platform.required
+    r.llm_prizes = [(p.place, p.amount, p.currency, p.cash) for p in ex.prizes.items]
+    r.llm_sponsors = list(ex.sponsors.names)
+    if ex.format.value or ex.format.location:
+        r.llm_format = (ex.format.value, ex.format.location)
 
 
 def _ineligible_by_extraction(ex: Extraction) -> tuple[str, str] | None:

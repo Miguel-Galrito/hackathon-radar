@@ -290,3 +290,57 @@ def test_x3_field_metrics() -> None:
                                                               "quote": "q"}), g)  # fmt: skip
     assert bakeoff.field_correct("format", ex(format={"value": "remote", "quote": "x"}), g)
     assert bakeoff.field_correct("prizes", ex(), ex())  # os dois sem prémios: certo
+
+
+def test_sheet_row_uses_extracted_prizes_sponsors_and_format(personal, rates) -> None:
+    from radar.publish import sheet
+
+    it = make_item("p", format=None, location=None)
+    e = ex(
+        prizes={"items": [
+            {"place": "1st", "amount": 1000, "currency": "USD", "quote": "qqq"},
+            {"place": "2nd", "amount": 500, "currency": "USD", "quote": "qqq"},
+            {"place": "swag", "amount": 0, "cash": False, "quote": "qqq"},
+        ]},
+        sponsors={"names": ["Google Cloud"], "quote": "qqq"},
+        format={"value": "in_person", "location": "Lisboa, Portugal", "quote": "qqq"},
+    )  # fmt: skip
+    [r] = rank.rank_items([it], ctx(personal, rates, {it.key: e}))
+    row = sheet.build_row(r, NOW.date())
+    assert row[3] == "Presencial" and row[4] == "Lisboa, Portugal"
+    assert row[7] == 2  # nº de prémios em dinheiro, vindo da extração
+    assert "Prémios: 1st 1 000 USD, 2nd 500 USD." in row[17]
+    assert "Patrocínio: Google Cloud." in row[17]
+
+
+def test_merge_fields_adds_only_the_new_fields(tmp_path) -> None:
+    pre = tmp_path / "x3"
+    pre.mkdir()
+    new = {
+        "sponsors": {"names": ["AWS"], "quote": "AWS sponsors"},
+        "team": {"max": 99, "quote": "x"},
+    }
+    (pre / "batch_1.jsonl").write_text(
+        json.dumps({"id": "s:a", "content_hash": "h", "labels": new}), encoding="utf-8"
+    )
+    items = [gold.GoldItem("s", "a", "h", {"team": {"max": 4, "quote": "qqq"}})]
+    assert gold.merge_fields(pre, items, ("sponsors",)) == 1
+    assert items[0].labels["sponsors"]["names"] == ["AWS"]
+    assert items[0].labels["team"]["max"] == 4  # o campo antigo não mexe
+
+
+def test_review_queue_marks_sampled_judgments_and_lists_them_first(tmp_path) -> None:
+    items = [
+        gold.GoldItem("s", str(i), "h", {}, adjudicated_by="llm-judge:t",
+                      adjudications={"team": {"choice": "A", "winner": "pre", "reason": "r"}})
+        for i in range(5)
+    ] + [gold.GoldItem("s", "z", "h", {}, problems=["a", "b", "c"])]  # fmt: skip
+    picked = gold.review_queue(items, n=2)
+    assert len(picked) == 2 and picked == gold.review_queue(items, n=2)  # semente fixa
+    starred = [g for g in items if any(p.startswith("★") for p in g.problems)]
+    assert len(starred) == 2 and all(len([p for p in g.problems if p.startswith("★")]) == 1
+                                     for g in starred)  # fmt: skip
+    path = tmp_path / "gold.jsonl"
+    gold.save(path, items)
+    listing = review.Store(path, {}).listing()
+    assert all(i["star"] for i in listing[:2]) and listing[2]["id"] == "s:z"

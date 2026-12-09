@@ -388,6 +388,60 @@ def cmd_gold_judge(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gold_merge_fields(args: argparse.Namespace) -> int:
+    from radar.evals import gold
+
+    fields = tuple(f for f in args.fields.split(",") if f)
+    items = gold.load(GOLD_PATH)
+    n = gold.merge_fields(GOLD_DIR / args.dir, items, fields)
+    gold.save(GOLD_PATH, items)
+    print(f"gold-merge-fields: {n} itens atualizados nos campos {', '.join(fields)}")
+    return 0
+
+
+def cmd_structured_check(args: argparse.Namespace) -> int:
+    """Concordância entre a LLM e os campos estruturados do ingest (sem gold)."""
+    from radar.enrich import llm, run
+    from radar.evals.bakeoff import wilson
+
+    conn = db.connect(args.db)
+    _require_extractions(conn)
+    prov = llm.PROVIDERS[args.provider].with_env_overrides()
+    preds = run.load_current(conn, [(prov.name, prov.model)])
+    items = {it.key: it for it in db.load_items(conn)}
+    fmt = [0, 0]
+    prize = [0, 0]
+    for key, ex in preds.items():
+        it = items.get(key)
+        if it is None:
+            continue
+        if it.format and ex.format.value:
+            fmt[1] += 1
+            fmt[0] += it.format == ex.format.value
+        totals = ex.prizes.cash_total()
+        if it.prize_total and it.prize_currency and it.prize_currency in totals:
+            prize[1] += 1
+            got = totals[it.prize_currency]
+            prize[0] += abs(got - it.prize_total) <= max(0.01 * it.prize_total, 1)
+    for name, (k, n) in (("formato", fmt), ("prémio total", prize)):
+        lo, hi = wilson(k, n)
+        pct = k / n if n else 0.0
+        print(f"{name}: {k} de {n} iguais ao ingest ({pct:.0%}, IC 95% {lo:.0%}–{hi:.0%})")
+    return 0
+
+
+def cmd_review_queue(args: argparse.Namespace) -> int:
+    from radar.evals import gold
+
+    items = gold.load(GOLD_PATH)
+    picked = gold.review_queue(items, n=args.n)
+    gold.save(GOLD_PATH, items)
+    print(f"review-queue: {len(picked)} decisões do juiz marcadas com ★ para confirmar")
+    for gid, fld in picked:
+        print(f"  {gid}  {fld}")
+    return 0
+
+
 def register(sub, common) -> None:
     p = sub.add_parser("extract", help="extração com LLM (só o que mudou)")
     common(p, perfil=False)
@@ -413,6 +467,20 @@ def register(sub, common) -> None:
     p.add_argument("--batches", required=True, help="pasta com os judge_*.jsonl")
     p.add_argument("--judge", default="llm-judge:claude-sonnet")
     p.set_defaults(func=cmd_gold_judge)
+
+    p = sub.add_parser("gold-merge-fields", help="junta campos novos ao gold (ex.: x3)")
+    p.add_argument("--dir", default="prefill_x3", help="pasta dentro de dados/gold")
+    p.add_argument("--fields", default="format,prizes,sponsors")
+    p.set_defaults(func=cmd_gold_merge_fields)
+
+    p = sub.add_parser("structured-check", help="LLM contra os campos estruturados do ingest")
+    common(p, perfil=False)
+    p.add_argument("--provider", default="gemini")
+    p.set_defaults(func=cmd_structured_check)
+
+    p = sub.add_parser("review-queue", help="sorteia decisões do juiz para o Miguel (T3)")
+    p.add_argument("--n", type=int, default=20)
+    p.set_defaults(func=cmd_review_queue)
 
     p = sub.add_parser("reverify", help="volta a verificar citações sem chamar o modelo")
     common(p, perfil=False)

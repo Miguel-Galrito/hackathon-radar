@@ -105,6 +105,10 @@ def col_letter(i: int) -> str:
     return chr(ord("A") + i)
 
 
+def _money(x: float) -> str:
+    return f"{x:,.0f}".replace(",", " ")
+
+
 def status_text(r: Ranked) -> str:
     """O texto da coluna T, com o vocabulário da pesquisa manual."""
     s = r.status
@@ -137,10 +141,15 @@ def build_row(r: Ranked, today: date) -> list[object]:
     reg = parse_when(it.registration_deadline, end=True)
     sub = parse_when(it.submission_deadline, end=True)
 
-    if it.format == "remote":
+    fmt = it.format or (r.llm_format[0] if r.llm_format else None)
+    if fmt == "remote":
         local = "Online"
     else:
-        local = safe_text(it.location) or ("Portugal" if it.country_code == "PT" else "")
+        local = (
+            safe_text(it.location)
+            or (safe_text(r.llm_format[1]) if r.llm_format and r.llm_format[1] else "")
+            or ("Portugal" if it.country_code == "PT" else "")
+        )
 
     prize = it.prize_total if it.prize_total and it.prize_total > 0 else ""
     participants = it.participants if it.participants and it.participants > 0 else ""
@@ -176,6 +185,13 @@ def build_row(r: Ranked, today: date) -> list[object]:
         notes.append(f"≈ {r.prize_eur:,.0f} €.".replace(",", " "))
     notes.append(f"Fonte: {_SOURCE_PT.get(it.source, it.source)}.")
 
+    cash = [p for p in r.llm_prizes if p[3] and p[2]]
+    if cash:
+        top = ", ".join(f"{safe_text(p[0])} {_money(p[1])} {p[2]}" for p in cash[:3])
+        more = f" (+{len(cash) - 3})" if len(cash) > 3 else ""
+        notes.insert(0, f"Prémios: {top}{more}.")
+    if r.llm_sponsors:
+        notes.insert(0, f"Patrocínio: {safe_text(', '.join(r.llm_sponsors[:5]))}.")
     how = safe_text(r.llm_summary) or _HOW.get(it.kind) or _HOW.get(it.source) or ""
     if r.llm_platform:
         notes.insert(0, f"Plataforma obrigatória: {r.llm_platform}.")
@@ -183,11 +199,11 @@ def build_row(r: Ranked, today: date) -> list[object]:
         r.rank if r.rank is not None else "—",
         safe_text(it.name),
         safe_text(", ".join(it.organizers)),
-        _FORMAT_PT.get(it.format or "", "—"),
+        _FORMAT_PT.get(fmt or "", "—"),
         local,
         prize,
         (it.prize_currency or "") if prize else "",
-        it.prize_cash_count or "",
+        it.prize_cash_count or (len(cash) if cash else ""),
         participants,
         per_head,
         reg_txt,

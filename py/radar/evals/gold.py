@@ -168,6 +168,56 @@ def apply_judgments(
     return changed, wins
 
 
+def merge_fields(prefill_dir: Path, items: list[GoldItem], fields: tuple[str, ...]) -> int:
+    """Junta ao gold só os `fields` de um pré-preenchimento novo (ex.: os campos do x3).
+    Não toca nos outros campos nem em itens revistos por um humano. Devolve quantos mudou."""
+    by_key = {g.key: g for g in items}
+    changed = 0
+    for f in sorted(prefill_dir.glob("batch_*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            source, source_id = d["id"].split(":", 1)
+            g = by_key.get((source, source_id))
+            if g is None or g.reviewed or g.content_hash != d["content_hash"]:
+                continue
+            labels = dict(g.labels)
+            for fld in fields:
+                labels[fld] = d["labels"].get(fld, {})
+            new = Extraction.model_validate(labels).model_dump()
+            if new != g.labels:
+                g.labels = new
+                changed += 1
+    return changed
+
+
+STAR = "★ Para o Miguel: "
+
+
+def review_queue(items: list[GoldItem], n: int = 20, seed: int = SEED) -> list[tuple[str, str]]:
+    """Sorteia `n` decisões do LLM-juiz (item, campo) para um humano confirmar (T3).
+
+    Marca cada uma com uma nota ★, que põe o item no topo da página de revisão.
+    Correr outra vez substitui as notas ★ antigas. Devolve a lista sorteada."""
+    pool = sorted(
+        (f"{g.source}:{g.source_id}", fld)
+        for g in items
+        if g.adjudicated_by and not g.reviewed
+        for fld in g.adjudications
+    )
+    picked = random.Random(seed).sample(pool, min(n, len(pool)))
+    by_id = {f"{g.source}:{g.source_id}": g for g in items}
+    for g in items:
+        g.problems = [p for p in g.problems if not p.startswith(STAR)]
+    for gid, fld in picked:
+        a = by_id[gid].adjudications[fld]
+        by_id[gid].problems.insert(
+            0, f"{STAR}confirma o campo {fld} (o juiz escolheu: {a['winner']})"
+        )
+    return sorted(picked)
+
+
 def check(labels: dict, text: str) -> list[str]:
     """Problemas de um conjunto de labels: esquema inválido ou citações que não existem."""
     try:

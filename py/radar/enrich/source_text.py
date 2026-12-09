@@ -53,6 +53,13 @@ def quote_found(quote: str | None, text: str) -> bool:
     return len(q) >= 3 and q in norm(text)
 
 
+def name_found(name: str | None, text: str) -> bool:
+    """Um nome (ex.: um patrocinador) aparece no texto? Mais curto do que uma citação
+    pode ser (".cv", "AWS"), por isso basta ter 2 caracteres depois de normalizado."""
+    n = norm(name or "")
+    return len(n) >= 2 and n in norm(text)
+
+
 @dataclass(frozen=True)
 class SourceText:
     source: str

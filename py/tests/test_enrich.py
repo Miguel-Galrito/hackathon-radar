@@ -352,7 +352,10 @@ def test_prizes_and_sponsors_schema() -> None:
     assert verify_quotes(ex, X3_TEXT) == (5, 5, [])
     with pytest.raises(ValidationError):  # prémio sem citação
         Extraction.model_validate({"prizes": {"items": [{"place": "1st", "amount": 5}]}})
-    with pytest.raises(ValidationError):  # moeda fora do ISO 4217
+    assert Extraction.model_validate(  # tickers de cripto (USDT) aceites
+        {"prizes": {"items": [{"place": "1", "amount": 5, "currency": "USDT", "quote": "abc"}]}}
+    ).prizes.cash_total() == {"USDT": 5}
+    with pytest.raises(ValidationError):  # símbolo em vez de código
         Extraction.model_validate(
             {"prizes": {"items": [{"place": "1", "amount": 5, "currency": "$", "quote": "abc"}]}}
         )
@@ -381,3 +384,18 @@ def test_drop_unverified_prize_items_and_sponsor_names() -> None:
     clean = drop_unverified(ex, X3_TEXT)
     assert [it.place for it in clean.prizes.items] == ["1st"]
     assert clean.sponsors.names == ["Google Cloud"]
+
+
+def test_short_sponsor_names_are_checked_as_names() -> None:
+    text = "Technology Partner- Adaption Labs, .cv, .xyz"
+    assert source_text.name_found(".cv", text) and source_text.name_found("Adaption Labs", text)
+    assert not source_text.name_found(".io", text)
+    ex = Extraction.model_validate(
+        {
+            "sponsors": {
+                "names": [".cv", "Adaption Labs"],
+                "quote": "Technology Partner- Adaption Labs",
+            }
+        }
+    )
+    assert verify_quotes(ex, text)[2] == []

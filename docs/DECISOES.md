@@ -442,3 +442,21 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - `sponsors`: Jaccard dos nomes normalizados ≥ 0,8; os dois vazios conta como certo.
 - **Referência:** os campos novos do gold são pré-preenchidos por agentes Claude Sonnet, com o mesmo verificador de citações. O dev e o teste são os da D38.
 - **Comparação sem gold:** onde o ingest tem `format` ou `prize_total`, mede-se também a concordância entre a LLM e os dados estruturados.
+
+## D43. Ollama com o JSON forçado: acaba com as inválidas, não com os erros (9 dez 2026)
+
+- **Pergunta (T2):** o mau resultado do Qwen 3B local vinha do formato ou do tamanho do modelo?
+- **Experiência:** o prompt x2 com a saída restrita ao esquema JSON (`response_format` `json_schema`, que o Ollama transforma numa gramática). Foram 20 itens do dev (amostra estratificada), comparados com o x1 nos mesmos 20.
+- **Medido:**
+
+| | x1 | x2 + JSON forçado |
+|---|---|---|
+| Respostas inválidas | 4 de 20 | 0 de 20 |
+| Citações que existem no texto | 77% (98/128) | 78% (121/156) |
+| `is_hackathon` | 69% (n=16) | 70% (n=20) |
+| `eligibility` | 50% | 50% |
+| `team` | 56% | 45% |
+| Tempo médio / máximo por item | 62 s / 127 s | 91 s / 169 s |
+
+- **Conclusão:** a gramática resolve o formato (0 inválidas), mas não a qualidade: os erros que ficam são de capacidade de um modelo de 3B. Também fica 50% mais lento, porque decodificar com a gramática no CPU custa e o esquema obriga a escrever todas as chaves. O `json_schema` fica ligado no Ollama (0 inválidas vale mais do que a velocidade numa referência offline), e o Qwen 3B continua fora da adoção.
+- **Para o futuro:** para melhorar localmente, o próximo passo é um modelo maior com GPU, ou o LoRA (T6). O formato já não é o problema.

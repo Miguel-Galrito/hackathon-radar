@@ -40,10 +40,11 @@ class Store:
                     "reviewed": g.reviewed,
                     "stale": st is None or st.content_hash != g.content_hash,
                     "flags": len(g.problems),
+                    "star": any(p.startswith("★") for p in g.problems),
                 }
             )
-        # Por rever primeiro; dentro destes, os que têm mais dúvidas ou desacordos.
-        return sorted(out, key=lambda i: (i["reviewed"], -i["flags"], i["id"]))
+        # Por rever primeiro; depois os ★ (a fila do Miguel), depois os com mais notas.
+        return sorted(out, key=lambda i: (i["reviewed"], not i["star"], -i["flags"], i["id"]))
 
     def get(self, gid: str) -> dict | None:
         g = self.items.get(gid)

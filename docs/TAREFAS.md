@@ -1,0 +1,80 @@
+# Tarefas abertas
+
+Cada tarefa é independente e pode ir para uma pessoa ou um agente diferente. Antes de começar, lê `CLAUDE.md`, a secção "Como retomar" do [DIARIO.md](DIARIO.md) e as decisões citadas em [DECISOES.md](DECISOES.md).
+
+**Regras para todas:**
+- Português de Portugal nos docs e nas mensagens; identificadores em inglês.
+- Não mexas em `go/internal/sources/` sem perguntar ao Miguel. Pode haver outro agente a trabalhar lá.
+- Cada tarefa termina com números medidos (no README só os medidos), uma entrada em `docs/DECISOES.md` e uma linha no `docs/DIARIO.md`.
+- Trabalha num ramo; o merge local para o `main` é livre; o push só com o OK do Miguel.
+- O gold (`dados/gold/`) é privado e não vem com o git. As tarefas marcadas **(precisa do gold)** só correm numa máquina que o tenha.
+
+Estado de partida: 9 dez 2026, `main` em `08499f1`.
+
+---
+
+## T1. Acabar o bake-off do prompt x2 (precisa do gold)
+
+- **Objetivo:** extração x2 nos 12 itens do teste que faltam e nos 23 itens com texto que não estão no gold. A quota grátis do Gemini esgotou-se a 9 dez (D40).
+- **Como:**
+  ```bash
+  cd py
+  uv run radar-py bakeoff --db ../out/fase3.db --providers gemini --split test
+  uv run radar-py extract --db ../out/fase3.db --providers gemini
+  uv run radar-py extract --db ../out/fase3.db --providers gemini   # 2.º run: tem de dar 0 chamadas
+  ```
+- **Feito quando:** a cobertura no teste é 100%; a tabela do README "Fase 3 em números" tem n=100; o 2.º `extract` mostra 0 chamadas.
+- **Esforço:** ~15 min, depois de a quota renovar.
+
+## T2. Ollama com o prompt x2 e o JSON forçado (precisa do gold)
+
+- **Objetivo:** medir quanto do mau resultado do Qwen 3B era formato e quanto era tamanho. O Ollama correu com o prompt x1 e sem saída restrita (16% de respostas inválidas, 71% de citações válidas; D40).
+- **Como:**
+  - em `py/radar/enrich/llm.py`, para o fornecedor `ollama`, pedir a saída restrita ao esquema: `response_format={"type": "json_schema", "json_schema": {"name": "extraction", "schema": Extraction.model_json_schema()}}`. O Ollama traduz isto para o seu parâmetro `format`. Confirma na documentação da versão instalada (0.40.21) antes de assumir;
+  - correr `radar-py bakeoff --providers ollama --split dev` (são ~50 min de CPU num portátil).
+- **Feito quando:** há uma tabela x1 contra x2+JSON nos mesmos 50 itens do dev, com inválidas, citações, `is_hackathon` e p95, e uma decisão nova em DECISOES.
+- **Não fazer:** editar à mão os ficheiros em `~/.ollama/models/blobs`. São endereçados por conteúdo (o nome é o SHA-256 do conteúdo) e editá-los estraga o modelo. Mudar parâmetros faz-se no `py/ollama/Modelfile.radar` e com `ollama create`.
+
+## T3. Medir o LLM-juiz (precisa do gold e de 20 min do Miguel)
+
+- **Objetivo:** saber quanto vale o gold adjudicado. O juiz (Claude Sonnet) deu razão ao pré-preenchimento (também Claude) em 88 de 109 campos, e pode haver preferência pela própria família (D41).
+- **Como:**
+  - sortear 20 decisões de `dados/gold/juiz/decisoes_*.jsonl` com uma semente fixa;
+  - o Miguel decide cada uma às cegas, na página `radar-py review` ou numa lista simples;
+  - medir a concordância juiz × Miguel, com o IC de Wilson.
+- **Feito quando:** há um número de concordância em D41 e uma decisão: o gold adjudicado conta ou não para a regra D30.
+
+## T4. Failover sem criar conta nova: GitHub Models
+
+- **Objetivo:** ter um segundo fornecedor para quando a quota do Gemini acaba. O Miguel não quer conta no Groq.
+- **Precisa:** de um token fine-grained do GitHub do Miguel, com "Models: read", no `.env` (`GITHUB_MODELS_TOKEN`). No Actions usa-se o `GITHUB_TOKEN`, que já está no `daily.yml`.
+- **Como:** `radar-py bakeoff --providers github --split test` (precisa do gold). Confirmar o id do modelo no catálogo (D37: nada de aliases).
+- **Feito quando:** o GitHub Models está medido no teste, e o `adopted.json` tem um failover se a regra D30 passar.
+
+## T5. Fase 4a: classificador destilado (precisa do gold para avaliar)
+
+- **Objetivo:** um modelo local e rápido (milissegundos) para os campos que tiram itens do ranking: `is_hackathon` e `open_to_portugal`. Treina-se com os labels do Gemini x2 e avalia-se no gold, que nunca entra no treino.
+- **Como:** embeddings locais em CPU (`bge-small` ou `e5-small`, com `sentence-transformers`) mais uma regressão logística. Seguir o protocolo da curva de aprendizagem escrito em D35, antes de ver resultados.
+- **Atenção:** só há 173 itens com texto (D31). A curva vai parar cedo, e isso também é um resultado.
+- **Feito quando:** há F1 macro com IC para cada campo no gold, a curva medida, a latência por item, e uma decisão nova em DECISOES.
+
+## T6. Experiência opcional: LoRA no Qwen 3B
+
+- **Objetivo:** aprendizagem. Destilar o Gemini num modelo local que corra no Ollama e medir a perda no gold.
+- **Onde treinar:** não no portátil (Intel Arc, sem CUDA). Um Colab grátis com uma GPU T4, ou o PC fixo do Miguel se tiver uma NVIDIA.
+- **Como:** QLoRA com ~500–1 000 respostas do Gemini x2 (só com citações válidas); exportar para GGUF e importar no Ollama com um `Modelfile`.
+- **Expectativa (por medir):** ganha muito em formato e convenções, pouco nos casos de julgamento, e nada em velocidade (o modelo continua do mesmo tamanho).
+- **Feito quando:** há uma tabela base contra LoRA nos 50 do dev e uma entrada em DECISOES.
+
+## T7. Guardar os itens que o filtro do Go rejeita (precisa do OK do Miguel)
+
+- **Objetivo:** medir a revocação do filtro "é um hackathon?". Hoje os rejeitados não ficam gravados (D34).
+- **Mexe em:** `go/internal/sources/` (luma e unstop) e numa migração nova. **Pergunta ao Miguel antes de começar.**
+
+## T8. Fase 5: automação e observabilidade
+
+- **Objetivo:**
+  - o `daily.yml` com cron;
+  - a base persistente entre runs (snapshots JSON no git, "git scraping");
+  - uma página de saúde com runs por fonte, erros, p50/p95, chamadas à LLM e 429.
+- **Ver:** a secção "Fase 5" do plano (o resumo está no README) e D29.

@@ -222,6 +222,7 @@ git config core.hooksPath .githooks
 ## Documentos
 
 - [docs/DIARIO.md](docs/DIARIO.md): diário de engenharia, como retomar noutra máquina e o que está em aberto
+- [docs/TAREFAS.md](docs/TAREFAS.md): tarefas abertas, prontas para outra pessoa ou outro agente pegar
 
 - [docs/FONTES.md](docs/FONTES.md): o que se mediu em cada fonte
 - [docs/TERMOS.md](docs/TERMOS.md): os termos de uso e o que cada um permite

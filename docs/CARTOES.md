@@ -141,3 +141,6 @@ O Gemini responde 429 com `retryDelay` de quase 8 horas. Acima de 60 s, o client
 
 **Porque é que um servidor local mostrava dados velhos?**
 No Windows, o `SO_REUSEADDR` (que o `HTTPServer` do Python liga por omissão) deixa dois processos escutar na mesma porta sem erro. O processo antigo continuava a responder. A correção foi ligar a porta em modo exclusivo (`allow_reuse_address = False`), com um teste que espera "porta ocupada" no segundo servidor.
+
+**⭐ Porque é que não se edita à mão a temperatura num ficheiro do Ollama?**
+O Ollama guarda os modelos por conteúdo: cada ficheiro (blob) chama-se pelo SHA-256 do que tem lá dentro, e um *manifest* lista os blobs de cada modelo. Mudar um byte faz o hash deixar de bater, e o Ollama trata o ficheiro como corrompido. Para mudar parâmetros, escreve-se um `Modelfile` e corre-se `ollama create`: nasce um blob novo e um manifest novo, e o blob de pesos (1,84 GB) é reutilizado sem cópia. É a mesma ideia do git: um objeto nunca se edita, cria-se outro.

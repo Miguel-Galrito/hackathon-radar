@@ -37,7 +37,7 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 2. **12 dos 100 itens do teste e 23 itens com texto fora do gold** ainda sem extração x2. A quota grátis do Gemini esgotou-se a 9 dez por volta das 00:10 UTC e renova ~8 h depois.
 3. **Não há failover ao vivo:** o Miguel não quer criar conta no Groq. A alternativa sem conta nova é o GitHub Models, com um token fine-grained com a permissão "Models: read".
 4. **Fase 4 (ML):** é a próxima. Inclui uma experiência opcional: LoRA no Qwen 3B com os labels do Gemini, avaliado no gold.
-5. **Push:** o `main` local tem as Fases 2 e 3. O GitHub tem a Fase 2 (`fc42a7d`).
+5. **Tarefas prontas para outros agentes:** [TAREFAS.md](TAREFAS.md) (T1–T8, cada uma com o objetivo, o "feito quando" e as restrições).
 
 ## 8 dez 2026: Fase 2 (ranking, Sheet e página)
 
@@ -83,3 +83,13 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - Uma convenção de rótulos (`null` contra `false`) pode valer mais pontos do que trocar de modelo.
 - Um LLM-juiz da mesma família que um dos candidatos não é neutro, mesmo às cegas.
 - "Grátis e ilimitado" (Ollama) não chega se a qualidade não passa a regra.
+
+## 9 dez 2026: push da Fase 3 e o Ollama por dentro
+
+- Push do `main` para o GitHub (`08499f1`): o CI passou em go, python e secrets **[M]**.
+- **Como o Ollama guarda um modelo** (visto no disco, `%USERPROFILE%\.ollama\models`):
+  - um único ficheiro grande com os pesos (`blobs/sha256-5ee4…`, 1,84 GB, formato GGUF, matrizes quantizadas a ~4 bits e o tokenizador);
+  - ficheiros minúsculos com o template, a licença e os parâmetros (por exemplo `{"num_ctx":8192,"temperature":0}`);
+  - um *manifest* por modelo, com a lista dos blobs. O `radar-qwen2.5-3b` reutiliza o blob de pesos do `qwen2.5:3b` sem o copiar.
+- **Os blobs são endereçados por conteúdo:** o nome é o SHA-256 do conteúdo. Verifiquei os 9: estão todos íntegros **[M]**. Editar um à mão (por exemplo a temperatura) faz o hash deixar de bater e o Ollama dá o ficheiro como corrompido. Mudar parâmetros faz-se no `Modelfile` e com `ollama create`, ou em cada pedido. O nosso cliente já envia `temperature: 0` em cada chamada, e isso manda mais do que o valor do blob.
+- O programa do Ollama ocupa 3,4 GB, quase tudo bibliotecas de GPU (CUDA, HIP) que um portátil com Intel Arc não usa.

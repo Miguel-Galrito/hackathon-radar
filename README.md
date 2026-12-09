@@ -35,6 +35,18 @@ Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migraçõ
 - O Gemini ficou em 86 dos 100 itens do teste porque a quota grátis do dia acabou, ao fim de cerca de 490 pedidos. O cliente parou com `QuotaExhausted` e sem erros. Os 14 que faltam correm quando a quota renovar.
 - Pela regra D30 não passa: 0 itens revistos, cobertura de 86% (< 95%) e `eligibility` a 81% (< 90%).
 
+**Camada determinística depois da LLM (pp1, D44):** regras de código sobre a extração já verificada, sem chamar nenhum modelo, escolhidas no dev e medidas no teste uma só vez (x2, n=100, contra o gold adjudicado pelo LLM-juiz da D41):
+
+| Campo | Gemini x2 | Gemini x2 + pp1 |
+|---|---|---|
+| `is_hackathon` ⭐ | 95% [89–98] | 95% [89–98] |
+| `eligibility` ⭐ | 84% [76–90] | 96% [90–98] |
+| `eligibility.open_to_portugal` | 86% | 97% |
+| `hours` (±50%) | 82% | 85% |
+
+- A camada abstém-se (null) quando a citação não prova o valor: o `open_to_portugal` passa a decidir em 42% dos itens em vez de 55%, e acerta em 95% das vezes que decide, em vez de 75%.
+- Com a camada, os critérios técnicos da D30 passam; falta a revisão humana do gold, por isso continua sem modelo adotado.
+
 **Contra o gold adjudicado por um LLM-juiz** (D41, a pedido do Miguel): o Claude Sonnet decidiu às cegas os 109 campos de desacordo (72 itens). Deu razão ao pré-preenchimento em 88, ao Gemini em 15, e os outros 6 foram "ambos" ou "nenhum". Como o pré-preenchimento também é do Claude, pode haver preferência pela própria família. No teste (88 itens), o Gemini x2 fica com `is_hackathon` 95% [89–98], `eligibility` 84% [75–90] e `hours` 85%.
 
 **Do x1 ao x2 no dev** (n=50; mudanças de convenção, D38, e o verificador que ignora o Markdown, D39):

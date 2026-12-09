@@ -504,3 +504,25 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - li as notas de dúvidas do pré-preenchimento (`dados/gold/prefill/duvidas.md`, lotes 1–3), que falam de alguns itens que podem estar no teste. As regras vêm dos erros do dev listados acima.
 - **Plano para o teste (escrito antes de o ver, e corrido uma única vez):** `radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x2 --offline --split test --postprocess --ablation`. Os números entram aqui tal como saírem, com ou sem ganho. Depois disso, a `pp1` não muda; uma regra nova é a `pp2`, afinada no dev.
 - **No ranking:** o `adopted.json` ganha a chave `postprocess`. Se um dia o bake-off adotar `gemini+pp1`, o ranking aplica a camada às extrações do adotado. Hoje nada é adotado (D40/D41), e a regra D30 e os limiares não mudam.
+- **Resultado no teste (100 itens, corrido uma vez a 9 dez, depois do commit `1171ca4` com este pré-registo; x2 contra o gold adjudicado; 0 chamadas):**
+
+| Campo | regras (Fases 1–2) | x2 | x2 + pp1 | ganho (bootstrap pareado, IC 95%) |
+|---|---|---|---|---|
+| `is_hackathon` ⭐ | 94% [88–97] | 95% [89–98] | 95% [89–98] | +0 pp |
+| `eligibility` ⭐ | 18% [12–27] | 84% [76–90] | **96% [90–98]** | +12 pp [+6, +19] |
+| `eligibility.open_to_portugal` | 67% | 86% [78–91] | 97% [92–99] | +11 pp [+5, +18] |
+| `eligibility.students_ok` | 21% | 96% | 96% | 0 |
+| `team` | 58% | 100% [96–100] | 100% | 0 |
+| `hours` (±50%) | 36% | 82% [73–88] | 85% [77–91] | +3 pp [0, +7] |
+| `open_to_portugal`: decide · certo quando decide | 8% · 100% | 55% · 75% | 42% · 95% | |
+| "restrito, exclui PT": precisão / revocação | 100% / 25% | 74% / 100% | 94% / 100% | |
+
+  - **20 mudanças em 100 itens:** 15 corrigiram um erro, 1 estragou um acerto e 4 trocaram um erro por outro.
+  - Por regra: `open_pt_false_needs_place` 9 de 9 certas; `open_pt_true_needs_world` 3 certas e 1 errada; `hours_calendar_cap` 3 certas e 4 erro por erro; as outras 4 regras não mudaram nada no teste.
+  - No dev o ganho em `eligibility` foi +24 pp; no teste, +12 pp. A diferença é o otimismo do dev que estava previsto acima.
+- **Pela regra D30:** `gemini+pp1` passa os critérios técnicos (`is_hackathon` 95% com Wilson inferior 89%, `eligibility` 96% com Wilson inferior 90%, citações 98%, 0 inválidas, p95 5,1 s, cobertura 100%). Falha só o critério humano: 0 itens revistos por uma pessoa (o mínimo é 100). Por isso **não se adota nada**. Fica para o Miguel decidir se o gold adjudicado conta (D41, T3).
+- **O que não resultou no teste:**
+  - `open_pt_true_needs_world` estragou o `unstop:1801235`: "Eligibility: Everyone can apply." O gold dá `true`, e a regra pede abertura geográfica. No dev, "everyone … can participate" tinha `null` no gold. Ou o gold não é consistente, ou a diferença está no cabeçalho "Eligibility:". Uma `pp2` teria de ser afinada no dev com mais casos;
+  - `hours_calendar_cap`: em 4 janelas de vários dias o gold tem `null` (não estima), e a regra dá 48 h em vez das 240–300 h do modelo. Continua errado contra o gold. Abster-se (null) acima de 72 h acertaria nesses 4, mas falharia o único caso do dev (gold 40 h). Não se muda com base no teste;
+  - `is_hackathon` não mexeu: os 5 erros que ficam são 4 competições de PPT ou rondas que o modelo deu como hackathon (só o texto todo decide) e 1 `null` do modelo;
+  - `eligibility` ainda tem 4 erros: 2 de `students_ok` (o modelo não decide), 1 `false` com prova e lugar que o gold dá `null`, e o `1801235` acima.

@@ -93,3 +93,11 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
   - um *manifest* por modelo, com a lista dos blobs. O `radar-qwen2.5-3b` reutiliza o blob de pesos do `qwen2.5:3b` sem o copiar.
 - **Os blobs são endereçados por conteúdo:** o nome é o SHA-256 do conteúdo. Verifiquei os 9: estão todos íntegros **[M]**. Editar um à mão (por exemplo a temperatura) faz o hash deixar de bater e o Ollama dá o ficheiro como corrompido. Mudar parâmetros faz-se no `Modelfile` e com `ollama create`, ou em cada pedido. O nosso cliente já envia `temperature: 0` em cada chamada, e isso manda mais do que o valor do blob.
 - O programa do Ollama ocupa 3,4 GB, quase tudo bibliotecas de GPU (CUDA, HIP) que um portátil com Intel Arc não usa.
+
+## 9 dez 2026: camada determinística depois da LLM (pp1, D44)
+
+- **Sem chamar nenhum modelo:** regras de código sobre a extração já verificada, escolhidas com os erros do dev. Dos 14 erros de `eligibility` no dev, 13 eram um `open_to_portugal` sem a prova certa: "from across India" a descrever o público lido como restrição, ou uma morada em Lisboa lida como "aberto" **[M]**.
+- A regra pede, à citação, uma frase de elegibilidade com um lugar (para `false`) ou uma abertura geográfica (para `true`); sem isso, abstém-se. Mais 5 regras pequenas (convenções da equipa e de `partners_only`, horas de calendário) **[C]**.
+- **Pré-registo antes do teste:** D44 com as regras e o plano no commit `1171ca4`, e só depois o teste, uma vez **[C]**.
+- **Teste (100 itens, x2):** `eligibility` 84% → **96% [90–98]**, `open_to_portugal` 86% → 97%, `hours` 82% → 85%, `is_hackathon` igual (95%). 20 mudanças: 15 corrigem, 1 estraga, 4 trocam um erro por outro **[M]**. Com a camada, o Gemini x2 passa os critérios técnicos da D30; falha só a revisão humana.
+- **Lição:** no dev o ganho foi +24 pp e no teste +12 pp. Afinar e medir no mesmo conjunto teria vendido o dobro.

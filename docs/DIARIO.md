@@ -126,3 +126,9 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **Teste da pp2, uma única vez (D45):** `eligibility` 80% → 92% [85–96], `sponsors` 49% → 87% [79–92] **[M]**. No dev, `sponsors` tinha dado 98%: a mesma queda de ~11 pp entre dev e teste que se viu na D44. **Descoberta:** no teste, o x3 sem camada era pior que as regras das Fases 1–2 em `sponsors` (49% contra 84%), e com a pp2 fica só 3 pp acima delas.
 - **Custo do x3:** 1 032 460 tokens de entrada e 130 517 de saída, ~5 970 e ~750 por item, 0 € **[M]**.
 - **Em paralelo:** duas sessões em worktrees, cada uma no seu ramo e sem tocar no teste nem no Gemini: `pp3-camadas` (D47, camadas pós-LLM validadas com CV no dev) e `evals-colunas` (D48, bootstrap, McNemar, orçamento do teste e colunas candidatas para um x4). Não se testou o Ollama nesta máquina: a RX 580 tem 4 GB e o 3B já tinha falhado no PC anterior (D37, D43).
+
+## 9 dez 2026: pp3 no dev, e o que é problema do gold (D47)
+
+- `trains_models`: uma regra pequena (um `false` precisa de uma citação que diga o que se constrói) dá **+2 no dev** (74% → 78%) **[M]**. "App de IA → `false`" corrigia 5 e estragava 6 **[M]**.
+- `format` e `hours`: os erros que ficam são convenções do gold que se contradizem. Um local sozinho é `in_person` em 4 itens e `null` em 3; uma triagem online antes de um evento presencial é `hybrid` em 4 e `in_person` em 2 **[M]**. Não se afinam regras contra o gold: a convenção fica para o Miguel decidir.
+- Com +2 itens (abaixo do limiar de 3), **o teste não foi usado** pela 3.ª vez. A pp3 fica no código, mas a versão por omissão continua a ser a pp2 **[C]**.

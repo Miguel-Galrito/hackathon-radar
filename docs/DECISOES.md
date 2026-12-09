@@ -598,3 +598,33 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Quota do Gemini a 9 dez:** acabou a meio do x3 do teste, com um `Retry-After` de 60 821 s (~17 h). O Gemini também esteve lento (p95 de 55 s no último run) e deu muitos `503`, que o cliente repete no run seguinte. Ficaram por fazer: 16 itens do teste e 13 dos 23 fora do gold.
 - **Por isso a pp2 ainda não foi medida no teste:** o pré-registo (D45) diz "uma única vez, com o x3 completo". Gastá-la com o teste a 84% seria perder a medição.
 - **Fila de revisão para o Miguel (T3):** `radar-py review-queue` sorteou 20 decisões do LLM-juiz (semente fixa) e marcou-as com ★. A página de revisão mostra-as primeiro. Com elas mede-se a concordância juiz × humano.
+
+## D47. pp3: `trains_models`, `format` e `hours` no dev. Pouco a ganhar, e o teste não se gasta (9 dez 2026)
+
+- **Pedido:** a pp2 no teste deixou `trains_models` a 68% (abaixo da regra trivial "tudo null", 75%), `format` a 82% e `hours` a 83% (D45). Afinar só no dev, e medir no teste no máximo uma vez nesta ronda. Seria a **3.ª utilização** dos mesmos 100 itens (depois da D44 e da D45), e cada utilização gasta a independência deles. Combinado: **se o ganho no dev for menor do que 3 itens, não se mede no teste.** 0 chamadas a modelos.
+- **Base:** x3 + pp2 no dev (50 itens, todos com x3). O ramo foi atualizado com o `main` (`f27e7a8`) e a base copiada outra vez da pasta principal, só em leitura (API de backup do SQLite).
+- **`trains_models` (37 de 50 certos no dev):**
+  - 9 erros são `null` do modelo onde o gold tem `false`. 2 são `false` do modelo onde o gold tem `null`, e 2 trocam `true` e `false`;
+  - os `false` do gold são eventos com uma tarefa concreta que não é treinar: "hack a vulnerable chatbot", "vibe-code an AI app", "Hardware-based solutions are mandatory", "redesign … the InteractUp website". Os hackathons de tema aberto têm `null`, mesmo quando falam de apps de IA (a regra do guia de marcação: "null em vez de false nos de tema aberto");
+  - **testado e rejeitado:** "app ou agente de IA no texto e sem palavras de treino → `false`" (a regra 6 do próprio prompt). Corrige 5 e estraga 6: o gold separa "uma tarefa" de "tema aberto", e o código não vê essa diferença. É o mesmo resultado do "null → false" da D44;
+  - **entra na pp3:** `trains_false_needs_deliverable`, em que `false` só fica se a citação disser o que se constrói ou faz (build, develop, design, solve, hack…). Uma lista de temas ("focuses on … AI, ML, Generative AI") ou de ferramentas permitidas ("AI tools are allowed") não prova que não se treina, e passa a `null`. No dev: 3 itens mudados, **+2**, nenhum estragado. O 3.º ("Use AI to screen materials databases") continua errado: o gold diz `true`.
+- **`format` (42 de 50 certos): o problema é o gold, não a LLM.**
+  - **Citação que é só um local:** o gold dá `in_person` a "Hovione Hall, Nova SBE, Carcavelos", "Venue: KPRIET, Coimbatore", "Local: Sede da Fidelidade, Lisboa" e "The event will be held at IDEA Spaces…", e `null` a "Kolkata, India", "Set against the backdrop of Goa, India" e "Army Institute of Technology (AIT), Pune". A LLM diz `in_person` em todos. Os 3 erros desta fronteira são do gold.
+  - **Ronda online + hackathon presencial:** "Round 1 – Online screening" com o hackathon no campus é `in_person` em 2 itens do gold e `hybrid` em 4 (com "Round 1: PPT submission (online)", "Round 1 – Online proposal screening" e "Online Preliminary Round + Offline Final Round"). Uma regra "ronda online + final presencial → `hybrid`" dava +3 e −1 (com uma exceção que eu teria de escrever para um item). Isso seria afinar contra uma escolha de marcação, não contra um erro do modelo.
+  - **Decisão:** nenhuma regra de `format`. O que falta é uma convenção no gold, e a decisão é do Miguel: (1) um local sem a palavra "presencial" conta como `in_person`? (2) a triagem online antes de um evento presencial é `hybrid` ou `in_person`? Com a convenção escolhida, os itens do gold corrigem-se e a métrica sobe sem tocar na LLM.
+- **`hours` (44 de 50 certos): também sem regra.** Os 6 erros que ficam não têm um padrão que o código separe:
+  - 2 eventos de uma noite (2,5 h nas datas) têm 3 h no gold, mas os 2 "informal meetup" de 3,5 h têm `null`. Preencher a partir das datas dá +2 e −2;
+  - "Build Phase, 10–20 March" tem 40 h no gold e "Duration: 4 Dec to 13 Dec" tem `null`: o mesmo tipo de citação com convenções opostas. O teto de 48 h (pp1) acerta no primeiro, e "abster-se acima de 72 h" acertaria no segundo;
+  - os outros 2 são `null` do modelo com estimativas do gold (15 h e 28 h), e 1 é "12:00–22:00" (10 h) contra "18:30 Code freeze" (6 h), que só um parser deste texto resolvia.
+- **Medido no dev (50 itens; `radar-py bakeoff --prompt-version x3 --offline --split dev --postprocess --pp-version pp3 --ablation`):**
+
+| Campo | x3 | x3 + pp2 | x3 + pp3 |
+|---|---|---|---|
+| `trains_models` | 74% [60–84] | 74% | **78% [65–87]** |
+| `format` | 84% [71–92] | 84% | 84% |
+| `hours` (±50%) | 84% | 88% | 88% |
+| `is_hackathon` ⭐ / `eligibility` ⭐ | 98% / 66% | 98% / 92% | 98% / 92% |
+| `sponsors` | 60% | 98% | 98% |
+
+- **Decisão:** o ganho da pp3 no dev é de **2 itens**, abaixo do limiar de 3. **Não se mede no teste**: os 100 itens ficam com 2 utilizações (D44 e D45), não 3. A pp3 fica no código (`RULESETS["pp3"]`, `--pp-version pp3`) mas **não é a versão por omissão**: `PP_VERSION` continua `pp2`, a última medida no teste. A regra nova é pequena e pode servir de ponto de partida, mas o seu efeito fora do dev não está medido.
+- **Nota sobre a base:** a `out/fase3.db` desta máquina tem o x3 em 84 dos 100 itens do teste (144 de 173 no total). O x3 completo da D45 ("173 de 173") não está nesta máquina. Para esta ronda não importa, porque o teste não se mede.

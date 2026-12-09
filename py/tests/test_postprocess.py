@@ -329,3 +329,31 @@ def test_adopted_file_carries_the_layer(tmp_path) -> None:
     assert (a.adopted, a.prompt_version, a.postprocess) == ("gemini", "x2", "pp1")
     path.write_text(json.dumps({"adopted": None, "prompt_version": "x1"}), encoding="utf-8")
     assert adoption.load(path).postprocess is None  # ficheiros antigos continuam a ler-se
+
+
+# ── trains_models (pp3, D47) ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("quote", "kept"),
+    [
+        ("Open-source libraries, frameworks, APIs and AI tools are allowed.", False),
+        ("The event focuses on emerging technologies, including AI and ML.", False),
+        ("Build an application using machine learning, NLP or computer vision.", True),
+        ("Design a complete mobile application with a smooth user experience.", True),
+    ],
+)
+def test_trains_false_needs_a_deliverable(quote: str, kept: bool) -> None:
+    e = ex(trains_models={"value": False, "quote": quote})
+    out, _ = postprocess.apply(e, rules=("trains_false_needs_deliverable",))
+    assert out.trains_models.value is (False if kept else None)
+
+
+def test_pp3_is_not_the_default() -> None:
+    """A pp3 não foi medida no teste (D47): fica disponível, mas não por omissão."""
+    assert postprocess.RULESETS["pp3"] == postprocess.RULESETS["pp2"] + (
+        "trains_false_needs_deliverable",
+    )
+    assert "trains_false_needs_deliverable" not in postprocess.RULES
+    e = ex(trains_models={"value": True, "quote": "focuses on AI"})
+    assert postprocess.apply(e, rules=postprocess.RULESETS["pp3"])[0] == e  # true não muda

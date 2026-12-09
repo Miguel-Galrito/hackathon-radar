@@ -147,6 +147,16 @@ def _span_hours(item: Item | None) -> float | None:
     return h if h > 0 else None
 
 
+# ── trains_models (pp3) ───────────────────────────────────────────────────────
+
+# false precisa de uma citação que diga o que se constrói ou faz; uma lista de temas
+# ("focuses on AI, ML…") ou de ferramentas permitidas não diz que não se treina.
+_DELIVERABLE = re.compile(
+    r"\b(build|develop|create|design|make|deploy|implement|code|solve|hack|navigate|"
+    r"prototype|submit|construir|desenvolver|criar|programar)\w*\b"
+)
+
+
 # ── Patrocinadores (pp2) ──────────────────────────────────────────────────────
 
 # Quem organiza não é patrocinador (D42), a não ser que o texto também o diga.
@@ -234,6 +244,9 @@ RULESETS["pp2"] = RULESETS["pp1"] + (
     "sponsors_drop_text_organizer",
     "sponsors_name_variant",
 )
+# pp3 (D47): medida só no dev (+2 itens, abaixo do limiar de 3 para gastar o teste).
+# Não é a versão por omissão: escolhe-se com --pp-version pp3.
+RULESETS["pp3"] = RULESETS["pp2"] + ("trains_false_needs_deliverable",)
 RULES = RULESETS[PP_VERSION]
 
 
@@ -297,6 +310,14 @@ def apply(
             set_("hours_within_event_span", "hours.value", v)
     if "hours_calendar_cap" in on and v is not None and v > HOURS_CALENDAR_LIMIT:
         set_("hours_calendar_cap", "hours.value", HOURS_EFFORT_CAP)
+
+    tm = data["trains_models"]
+    if (
+        "trains_false_needs_deliverable" in on
+        and tm.get("value") is False
+        and not _DELIVERABLE.search(_fold(tm.get("quote")))
+    ):
+        set_("trains_false_needs_deliverable", "trains_models.value", None)
 
     names = list(data["sponsors"].get("names") or [])
     if names:

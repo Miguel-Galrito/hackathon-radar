@@ -561,6 +561,33 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Afinado no dev:** os testes apanharam um "Sponsored by" da frase seguinte a contar como contexto de patrocinador. As duas janelas passaram a parar no fim da frase. O dev não mudou.
 - **Cuidados:** como na D44, as regras nasceram dos erros do dev, e o número do dev é otimista. Ainda não há x3 fora do gold, por isso a verificação à mão fora do gold que se fez na D44 aqui não foi possível.
 - **Plano para o teste (escrito antes de o ver, uma única vez, quando o x3 do teste estiver completo):** `radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x3 --offline --split test --postprocess --ablation` (pp2 por omissão; para a pp1 sozinha, `--pp-version pp1`). Os números entram aqui tal como saírem.
+- **Resultado no teste (9 dez 2026, 17:29 UTC; corrido uma única vez, com o x3 completo: 173 de 173 itens com texto, o último run deu 0 chamadas).** Comando exatamente o do plano acima. Tal como saiu (100 itens; IC de Wilson a 95%; contra o gold adjudicado pelo LLM-juiz, 0 itens revistos por um humano):
+
+| Campo | regras (Fases 1–2) | x3 | x3 + pp2 |
+|---|---|---|---|
+| `is_hackathon` ⭐ | 94% [88–97] | 95% [89–98] | 95% [89–98] |
+| `eligibility` ⭐ | 18% [12–27] | 80% [71–87] | **92% [85–96]** |
+| `eligibility.open_to_portugal` | 67% | 83% | 95% |
+| `eligibility.students_ok` | 21% | 95% | 95% |
+| `team` | 58% | 100% [96–100] | 100% |
+| `platform` | 97% | 94% | 94% |
+| `trains_models` | 75% | 68% | 68% |
+| `travel` | 97% | 99% | 99% |
+| `how_it_works` | 0% | 94% | 94% |
+| `hours` (±50%) | 36% | 81% | 83% |
+| `format` | 21% | 82% [73–88] | 82% |
+| `prizes` / `prizes.total` | 61% / 63% | 99% / 99% | 99% / 99% |
+| `sponsors` | 84% [76–90] | 49% [39–59] | **87% [79–92]** |
+| citações válidas / inválidas / cobertura | 100% / 0% / 100% | 98% / 0% / 100% | 98% / 0% / 100% |
+| p95 / 429 | — | 10,8 s / 0 | 10,8 s / 0 |
+| `open_to_portugal`: decide · certo quando decide | 8% · 100% | 56% · 71% | 40% · 95% |
+| "restrito, exclui PT" P / R | 100% / 25% | 82% / 100% | 94% / 97% |
+
+  - Ablação no teste (cada regra sozinha, itens mudados → ganho): `sponsors_drop_text_organizer` 35 → +32 em `sponsors`; `sponsors_drop_ingest_organizer` 33 → +26; `sponsors_name_variant` 3 → +0; `open_pt_true_needs_world` 10 → +8 em `eligibility`; `open_pt_false_needs_place` 6 → +4; `hours_calendar_cap` 9 → +2 em `hours`; as outras 4 não mudam nada. A pp2 mudou 72 itens no total.
+  - **Leitura:** a pp2 transfere-se, mas menos do que no dev. `sponsors` sobe 38 pp (49% → 87%) contra 38 pp no dev (60% → 98%), e fica 11 pp abaixo do número do dev, a mesma lição da D44. Com a pp2, o x3 fica só 3 pp acima das regras das Fases 1–2 em `sponsors` (84%), dentro do IC: no teste, a LLM sozinha era **pior** que as regras neste campo.
+  - Pela D30: `gemini+pp2` passa todos os critérios técnicos (`is_hackathon` 95% e IC inferior 89%; `eligibility` 92% e IC inferior 85%; citações 98%; 0% inválidas; p95 10,8 s; cobertura 100%). Falha só a revisão humana (0 < 100). **Nada adotado.**
+  - Nenhuma regra nem limiar foi mudado depois de ver estes números. A saída completa ficou em `out/d45-teste-x3-pp2.txt` (privado).
+- **Custo real do x3** (tabela `extractions`, `provider='gemini'`, `prompt_version='x3'`, 173 linhas: 172 `ok` e 1 `invalid`): **1 032 460 tokens de entrada e 130 517 de saída**, ~5 968 e ~754 por item. Neste PC (29 itens, 3 runs): 209 105 de entrada e 27 359 de saída. A chave é a gratuita, por isso o gasto foi **0 €**. Só conta o último pedido de cada item (o upsert substitui a linha), portanto os pedidos repetidos por `503` não estão somados.
 
 ## D46. O x3 contra o ingest, a quota e a fila de revisão (9 dez 2026)
 

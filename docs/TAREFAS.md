@@ -81,7 +81,10 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
   - uma página de saúde com runs por fonte, erros, p50/p95, chamadas à LLM e 429.
 - **Ver:** a secção "Fase 5" do plano (o resumo está no README) e D29.
 
-## T9. Acabar o x3 e medir a pp2 no teste, uma única vez (precisa do gold)
+## T9. Acabar o x3 e medir a pp2 no teste, uma única vez (precisa do gold) — FEITA a 9 dez (D45)
+
+**Resultado:** x3 completo (173 de 173, o último run com 0 chamadas). No teste, `eligibility` 80% → 92% e `sponsors` 49% → 87% com a pp2; passa os critérios técnicos da D30, falha só a revisão humana. Custo do x3: 1 032 460 tokens de entrada e 130 517 de saída, 0 €.
+
 
 - **Objetivo:** fechar o x3 nos 16 itens do teste e nos 13 fora do gold que ficaram sem resposta quando a quota acabou (D46), e depois correr a medição pré-registada na D45.
 - **Como** (depois de a quota renovar):

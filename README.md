@@ -47,6 +47,21 @@ Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migraçõ
 - A camada abstém-se (null) quando a citação não prova o valor: o `open_to_portugal` passa a decidir em 42% dos itens em vez de 55%, e acerta em 95% das vezes que decide, em vez de 75%.
 - Com a camada, os critérios técnicos da D30 passam; falta a revisão humana do gold, por isso continua sem modelo adotado.
 
+**Prompt x3 + pp2 no teste** (D42, D45; medido uma única vez a 9 dez, com o x3 completo, n=100, contra o gold adjudicado):
+
+| Campo | Regras (Fases 1–2) | Gemini x3 | Gemini x3 + pp2 |
+|---|---|---|---|
+| `is_hackathon` ⭐ | 94% [88–97] | 95% [89–98] | 95% [89–98] |
+| `eligibility` ⭐ | 18% [12–27] | 80% [71–87] | 92% [85–96] |
+| `hours` (±50%) | 36% | 81% | 83% |
+| `format` | 21% | 82% [73–88] | 82% |
+| `prizes.total` | 63% | 99% [95–100] | 99% |
+| `sponsors` | 84% [76–90] | 49% [39–59] | 87% [79–92] |
+| Citações válidas / p95 | — | 98% / 10,8 s | 98% / 10,8 s |
+
+- A pp2 (organizadores fora dos patrocinadores) dá +38 pp em `sponsors` no teste, como no dev, mas acaba 11 pp abaixo dos 98% do dev. Mesmo com ela, fica só 3 pp acima das regras simples.
+- `gemini+pp2` passa todos os critérios técnicos da D30; falha só a revisão humana do gold. Sem modelo adotado.
+
 **Contra o gold adjudicado por um LLM-juiz** (D41, a pedido do Miguel): o Claude Sonnet decidiu às cegas os 109 campos de desacordo (72 itens). Deu razão ao pré-preenchimento em 88, ao Gemini em 15, e os outros 6 foram "ambos" ou "nenhum". Como o pré-preenchimento também é do Claude, pode haver preferência pela própria família. No teste (88 itens), o Gemini x2 fica com `is_hackathon` 95% [89–98], `eligibility` 84% [75–90] e `hours` 85%.
 
 **Do x1 ao x2 no dev** (n=50; mudanças de convenção, D38, e o verificador que ignora o Markdown, D39):
@@ -62,6 +77,7 @@ Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migraçõ
 
 **Custo e cache (ao vivo):**
 - Gemini, 286 extrações guardadas: 1,21 M tokens de entrada e 139 mil de saída, a 0 €.
+- Gemini x3, 173 extrações (todos os itens com texto): 1,03 M tokens de entrada e 131 mil de saída (~5 970 e ~750 por item), a 0 € com a chave gratuita.
 - **2.º run seguido: 0 chamadas** (os 150 do x1 já feitos).
 - Com o failover, a quota esgotada passa o item ao fornecedor seguinte. Está provado em testes; ao vivo, sem um segundo fornecedor, o run parou limpo.
 

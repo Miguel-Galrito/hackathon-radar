@@ -34,7 +34,7 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 
 **Em aberto:**
 1. **Nenhum modelo adotado.** A regra D30 pede 100 itens do gold revistos por um humano. O Miguel pediu um LLM-juiz em vez da revisão humana (D41). Falta decidir se o juiz conta para a regra.
-2. **12 dos 100 itens do teste e 23 itens com texto fora do gold** ainda sem extração x2. A quota grátis do Gemini esgotou-se a 9 dez por volta das 00:10 UTC e renova ~8 h depois.
+2. **x2 e x3 completos** (173 de 173 itens com texto). A pp2 já foi medida no teste (D45, T9): o teste está gasto para a pp2. Uma pp3 nova precisa de um pré-registo próprio antes de ir ao teste.
 3. **Não há failover ao vivo:** o Miguel não quer criar conta no Groq. A alternativa sem conta nova é o GitHub Models, com um token fine-grained com a permissão "Models: read".
 4. **Fase 4 (ML):** é a próxima. Inclui uma experiência opcional: LoRA no Qwen 3B com os labels do Gemini, avaliado no gold.
 5. **Tarefas prontas para outros agentes:** [TAREFAS.md](TAREFAS.md) (T1–T8, cada uma com o objetivo, o "feito quando" e as restrições).
@@ -116,3 +116,13 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **x3 (D42, D46):** prémios por lugar, patrocinadores, formato e local. No dev: `prizes` 90%, `format` 84%, `sponsors` 60% → 98% com a pp2 **[M]**. O teste ficou a 84% porque a quota acabou; a medição da pp2 no teste espera pelo x3 completo (D45).
 - **Melhorador do modelo:** uma sessão à parte fez as camadas pp1 e pp2 fora da LLM, sem chamar modelos. Com a pp1, o x2 no teste passa de 84% para 96% em `eligibility`, e o `gemini+pp1` passa todos os critérios técnicos da D30 **[M]**.
 - **Fila do Miguel:** 20 decisões do juiz marcadas com ★ para confirmar (T3).
+
+## 9 dez 2026 (fim da tarde): T9 noutro PC
+
+- **PC novo** (Windows, Ryzen 5 PRO 3350GE, 30 GB de RAM, Radeon RX 580 com 4 GB). O repo foi clonado de novo. Os ficheiros privados (`dados/gold/`, `out/fase3.db`) vieram numa pen: 22 ficheiros, com os hashes conferidos. O `git status` não os mostra.
+- **Descoberta (ambiente):** dentro da app Claude, o `uv` não consegue instalar o Python em `%APPDATA%` ("Missing expected target directory for Python minor version link"). Com `UV_PYTHON_INSTALL_DIR=D:\code\.uv-python` funciona. 170 testes verdes **[M]**.
+- **Chave do Gemini:** é a gratuita, por isso não se pôs `RADAR_LLM_GEMINI_RPM=60` (fica nos 10 rpm do código).
+- **x3 acabado:** 3 runs (29 → 2 → 0 chamadas). O 1.º deu 26 ok, 1 inválida e 2 erros, que passaram no run seguinte (D33) **[M]**.
+- **Teste da pp2, uma única vez (D45):** `eligibility` 80% → 92% [85–96], `sponsors` 49% → 87% [79–92] **[M]**. No dev, `sponsors` tinha dado 98%: a mesma queda de ~11 pp entre dev e teste que se viu na D44. **Descoberta:** no teste, o x3 sem camada era pior que as regras das Fases 1–2 em `sponsors` (49% contra 84%), e com a pp2 fica só 3 pp acima delas.
+- **Custo do x3:** 1 032 460 tokens de entrada e 130 517 de saída, ~5 970 e ~750 por item, 0 € **[M]**.
+- **Em paralelo:** duas sessões em worktrees, cada uma no seu ramo e sem tocar no teste nem no Gemini: `pp3-camadas` (D47, camadas pós-LLM validadas com CV no dev) e `evals-colunas` (D48, bootstrap, McNemar, orçamento do teste e colunas candidatas para um x4). Não se testou o Ollama nesta máquina: a RX 580 tem 4 GB e o 3B já tinha falhado no PC anterior (D37, D43).

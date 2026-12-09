@@ -13,7 +13,7 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 
 ---
 
-## T1. Acabar o bake-off do prompt x2 (precisa do gold)
+## T1. Acabar o bake-off do prompt x2 (precisa do gold) — FEITA a 9 dez
 
 - **Objetivo:** extração x2 nos 12 itens do teste que faltam e nos 23 itens com texto que não estão no gold. A quota grátis do Gemini esgotou-se a 9 dez (D40).
 - **Como:**
@@ -26,7 +26,7 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Feito quando:** a cobertura no teste é 100%; a tabela do README "Fase 3 em números" tem n=100; o 2.º `extract` mostra 0 chamadas.
 - **Esforço:** ~15 min, depois de a quota renovar.
 
-## T2. Ollama com o prompt x2 e o JSON forçado (precisa do gold)
+## T2. Ollama com o prompt x2 e o JSON forçado (precisa do gold) — FEITA a 9 dez (D43)
 
 - **Objetivo:** medir quanto do mau resultado do Qwen 3B era formato e quanto era tamanho. O Ollama correu com o prompt x1 e sem saída restrita (16% de respostas inválidas, 71% de citações válidas; D40).
 - **Como:**
@@ -35,7 +35,9 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Feito quando:** há uma tabela x1 contra x2+JSON nos mesmos 50 itens do dev, com inválidas, citações, `is_hackathon` e p95, e uma decisão nova em DECISOES.
 - **Não fazer:** editar à mão os ficheiros em `~/.ollama/models/blobs`. São endereçados por conteúdo (o nome é o SHA-256 do conteúdo) e editá-los estraga o modelo. Mudar parâmetros faz-se no `py/ollama/Modelfile.radar` e com `ollama create`.
 
-## T3. Medir o LLM-juiz (precisa do gold e de 20 min do Miguel)
+## T3. Medir o LLM-juiz (precisa do gold e de 20 min do Miguel) — fila pronta
+
+**Para o Miguel:** `cd py; uv run radar-py review --db ../out/fase3.db` e abrir `http://127.0.0.1:8765`. Os 20 itens com ★ estão no topo, e cada um diz qual o campo a confirmar. Decide pelo texto e grava com Ctrl+Enter.
 
 - **Objetivo:** saber quanto vale o gold adjudicado. O juiz (Claude Sonnet) deu razão ao pré-preenchimento (também Claude) em 88 de 109 campos, e pode haver preferência pela própria família (D41).
 - **Como:**
@@ -78,3 +80,14 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
   - a base persistente entre runs (snapshots JSON no git, "git scraping");
   - uma página de saúde com runs por fonte, erros, p50/p95, chamadas à LLM e 429.
 - **Ver:** a secção "Fase 5" do plano (o resumo está no README) e D29.
+
+## T9. Acabar o x3 e medir a pp2 no teste, uma única vez (precisa do gold)
+
+- **Objetivo:** fechar o x3 nos 16 itens do teste e nos 13 fora do gold que ficaram sem resposta quando a quota acabou (D46), e depois correr a medição pré-registada na D45.
+- **Como** (depois de a quota renovar):
+  ```bash
+  cd py
+  uv run radar-py extract --db ../out/fase3.db --providers gemini    # repetir até dar 0 chamadas
+  uv run radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x3 --offline --split test --postprocess --ablation
+  ```
+- **Feito quando:** os números do teste estão no fim da D45, tal como saírem, com ou sem ganho.

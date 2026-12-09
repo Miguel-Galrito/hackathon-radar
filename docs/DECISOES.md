@@ -561,3 +561,13 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Afinado no dev:** os testes apanharam um "Sponsored by" da frase seguinte a contar como contexto de patrocinador. As duas janelas passaram a parar no fim da frase. O dev não mudou.
 - **Cuidados:** como na D44, as regras nasceram dos erros do dev, e o número do dev é otimista. Ainda não há x3 fora do gold, por isso a verificação à mão fora do gold que se fez na D44 aqui não foi possível.
 - **Plano para o teste (escrito antes de o ver, uma única vez, quando o x3 do teste estiver completo):** `radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x3 --offline --split test --postprocess --ablation` (pp2 por omissão; para a pp1 sozinha, `--pp-version pp1`). Os números entram aqui tal como saírem.
+
+## D46. O x3 contra o ingest, a quota e a fila de revisão (9 dez 2026)
+
+- **x3 no dev (50 itens, contra o gold):** `is_hackathon` 98%, `team` 98%, `hours` 84%, `format` 84%, `prizes` 90%, `prizes.total` 90%, `sponsors` 60% (98% com a pp2, D45), `eligibility` 66% (92% com a pp1). Citações válidas 96%, p95 6,3 s.
+- **O x3 contra os campos estruturados do ingest** (`radar-py structured-check`, sem gold):
+  - formato igual em 88 de 113 (78%, IC 69–85%). As diferenças são quase todas a fronteira híbrido/presencial (rondas online e final presencial), nos dois sentidos;
+  - prémio total igual em 20 de 26 (77%, IC 58–89%). **Discordar do ingest não quer dizer que a LLM erre.** No Unstop 1809486 o ingest soma ₹510 000, mas ₹500 000 são "in kind"; a LLM separa o dinheiro (₹10 000) dos prémios em géneros. Noutros casos é a LLM que erra (um "Track winners ₹75 000" contado uma vez para vários tracks).
+- **Quota do Gemini a 9 dez:** acabou a meio do x3 do teste, com um `Retry-After` de 60 821 s (~17 h). O Gemini também esteve lento (p95 de 55 s no último run) e deu muitos `503`, que o cliente repete no run seguinte. Ficaram por fazer: 16 itens do teste e 13 dos 23 fora do gold.
+- **Por isso a pp2 ainda não foi medida no teste:** o pré-registo (D45) diz "uma única vez, com o x3 completo". Gastá-la com o teste a 84% seria perder a medição.
+- **Fila de revisão para o Miguel (T3):** `radar-py review-queue` sorteou 20 decisões do LLM-juiz (semente fixa) e marcou-as com ★. A página de revisão mostra-as primeiro. Com elas mede-se a concordância juiz × humano.

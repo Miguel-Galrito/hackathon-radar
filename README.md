@@ -2,7 +2,7 @@
 
 Junta hackathons e competições de ML de várias plataformas numa só base. Ordena-os por valor esperado por hora (prémios × probabilidade ÷ horas) e publica uma página com os factos.
 
-> **Estado:** Fases 1 e 2 feitas. Fase 3 com a extração a correr ao vivo (Gemini 3.5 Flash-Lite e Ollama) e o bake-off medido; falta a revisão humana do gold para adotar um modelo. O ML (Fase 4) vem a seguir.
+> **Estado:** Fases 1 e 2 feitas. Fase 3: com a camada determinística (pp1), o Gemini 3.5 Flash-Lite passa todos os critérios técnicos da regra de adoção no teste; falta a revisão humana do gold para o adotar. O prompt x3 junta os prémios por lugar, os patrocinadores e o formato (D42–D46). O ML (Fase 4) vem a seguir.
 
 ## Fase 3 em números
 

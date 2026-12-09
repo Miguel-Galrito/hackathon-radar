@@ -108,3 +108,11 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **Patrocinadores:** o Gemini põe quem organiza (o núcleo de estudantes, a universidade) como patrocinador. O gold mantém os núcleos que são apresentados como parceiros. Por isso a regra olha para o **papel no texto** ("organized by X" sem "partner" ao lado) e para o organizador do ingest, não para o tipo de nome. No dev: 60% → 98% **[M]**.
 - Um teste apanhou um "Sponsored by" da frase seguinte a contar; as janelas de contexto param agora no fim da frase **[C]**.
 - O teste do x3 ainda estava a correr: o comando está pré-registado na D45 **[C]**.
+
+## 9 dez 2026 (tarde): T1, T2, x3 e o melhorador
+
+- **T1 feita:** o x2 cobre os 100 itens do teste e os 23 fora do gold. 2.º run com 0 chamadas **[M]**. O Gemini deu vários `503` que passaram ao fim de 2 a 6 runs, sempre só nos itens em falta (D33: os erros repetem-se no run seguinte).
+- **T2 feita (D43):** o Ollama com o JSON forçado deu 0 respostas inválidas, mas a mesma qualidade, e ficou 50% mais lento. O que falta ao Qwen 3B é capacidade, não formato **[M]**.
+- **x3 (D42, D46):** prémios por lugar, patrocinadores, formato e local. No dev: `prizes` 90%, `format` 84%, `sponsors` 60% → 98% com a pp2 **[M]**. O teste ficou a 84% porque a quota acabou; a medição da pp2 no teste espera pelo x3 completo (D45).
+- **Melhorador do modelo:** uma sessão à parte fez as camadas pp1 e pp2 fora da LLM, sem chamar modelos. Com a pp1, o x2 no teste passa de 84% para 96% em `eligibility`, e o `gemini+pp1` passa todos os critérios técnicos da D30 **[M]**.
+- **Fila do Miguel:** 20 decisões do juiz marcadas com ★ para confirmar (T3).

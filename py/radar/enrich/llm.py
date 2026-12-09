@@ -43,6 +43,9 @@ class Provider:
     key_env: str | None  # variável de ambiente com a chave (None = sem chave)
     rpm: int | None = None  # pedidos por minuto, abaixo da quota grátis (None = sem limite)
     timeout_s: float = TIMEOUT_S  # um modelo local em CPU precisa de mais tempo
+    # Saída restrita ao esquema JSON (decodificação com gramática). Ligada só onde foi
+    # medida (D42): no Ollama, para cortar as respostas inválidas de um modelo pequeno.
+    json_schema: bool = False
 
     def with_env_overrides(self) -> Provider:
         """RADAR_LLM_<NOME>_MODEL e RADAR_LLM_<NOME>_RPM mudam o modelo e o ritmo."""
@@ -56,6 +59,7 @@ class Provider:
             self.key_env,
             int(rpm) if rpm else self.rpm,
             self.timeout_s,
+            self.json_schema,
         )
 
     def api_key(self) -> str | None:
@@ -88,7 +92,12 @@ PROVIDERS: dict[str, Provider] = {
     # Modelo derivado do qwen2.5:3b com num_ctx 8192 (ollama/Modelfile.radar): o
     # contexto por omissão do Ollama cortava os prompts (~5 mil tokens) em silêncio.
     "ollama": Provider(
-        "ollama", "http://localhost:11434/v1", "radar-qwen2.5-3b", None, timeout_s=600.0
+        "ollama",
+        "http://localhost:11434/v1",
+        "radar-qwen2.5-3b",
+        None,
+        timeout_s=600.0,
+        json_schema=True,
     ),
 }
 
@@ -130,6 +139,18 @@ Web3) não contam.
 8. how_it_works.summary: em português de Portugal, por palavras tuas, até 240 caracteres.
 9. hours.value: horas de trabalho para um projeto competitivo, só com base no texto \
 (duração do evento ou entregáveis).
+10. format.value: "remote", "in_person" ou "hybrid", como o texto diz; location: cidade e \
+país (ou o local) quando é presencial ou híbrido. null se o texto não diz.
+11. prizes.items: um item por prémio que o texto lista, com place (como o texto lhe chama: \
+"1st", "Winner", "Best AI hack"), amount (só o número: "₹1,00,000" é 100000, "$5k" é \
+5000), currency (ISO 4217: USD, EUR, INR…), cash (false para créditos, brindes, estágios \
+ou goodies) e quote (a linha desse prémio). Se o texto dá a divisão por lugares, lista só \
+a divisão (não somes nem acrescentes o total). Se só dá o total, um item com place \
+"Total". Sem prémios no texto, items vazio.
+12. sponsors.names: as empresas ou organizações apresentadas como patrocinadoras ou \
+parceiras (sponsor, partner, powered by), escritas como no texto. A instituição que \
+organiza só entra se também for apresentada como patrocinadora. quote: a frase ou linha \
+onde aparecem.
 """
 
 
@@ -161,6 +182,14 @@ class LLM:
     clock: Callable[[], float] = time.monotonic
     _client: object = field(default=None, init=False, repr=False)
     _last_call: float | None = field(default=None, init=False, repr=False)
+
+    def _response_format(self) -> dict:
+        if self.provider.json_schema:
+            return {
+                "type": "json_schema",
+                "json_schema": {"name": "extraction", "schema": Extraction.model_json_schema()},
+            }
+        return {"type": "json_object"}
 
     def _pace(self) -> None:
         """Espaça os pedidos para não passar de `provider.rpm` por minuto."""
@@ -207,7 +236,7 @@ class LLM:
                     model=self.provider.model,
                     messages=messages,
                     temperature=0,
-                    response_format={"type": "json_object"},
+                    response_format=self._response_format(),
                 )
                 res.latency_ms += int((time.perf_counter() - t0) * 1000)
                 if resp.usage is not None:

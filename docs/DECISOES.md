@@ -426,3 +426,19 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Cuidado:** o pré-preenchimento foi feito pelo Claude Opus, e o juiz é o Claude Sonnet. Os modelos tendem a preferir respostas da própria família, mesmo às cegas, pelo estilo. Os 88 a 15 podem ser em parte isso, e não só o pré-preenchimento estar certo. Os campos em que os dois erraram da mesma maneira também não são apanhados (só se julgam os desacordos).
 - **Gemini x2 contra o gold adjudicado, no teste (88 itens):** `is_hackathon` 95% [89–98], `eligibility` 84% [75–90], `hours` 85%, citações 98%.
 - **O que falta decidir (Miguel):** se o LLM-juiz conta como "revisão" para a regra D30. Se contar, a regra passa a dizer "gold adjudicado por LLM-juiz", e os números públicos têm de o dizer. Mesmo assim, o Gemini ainda não passa: a `eligibility` está a 84% (o mínimo é 90%) e a cobertura a 88% (o mínimo é 95%). Uma forma barata de medir o juiz: o Miguel revê 20 decisões sorteadas (~20 min) e mede-se quantas vezes concorda com o juiz.
+
+## D42. Prompt x3: prémios por lugar, patrocinadores, formato e local (9 dez 2026)
+
+- **Contexto:** o Miguel pediu mais campos: os prémios do 1.º, 2.º e 3.º lugar, os patrocinadores, e se é remoto e onde. Os dados estruturados do ingest só dão o prémio total, o formato e o local nalgumas fontes, e não dão os patrocinadores.
+- **Escolha (escrita e posta no git antes de correr o x3):**
+  - `prizes.items`: um prémio por item (lugar como o texto diz, valor numérico, moeda ISO 4217, dinheiro ou não), cada um com a sua citação. **O total soma-o o código** (`cash_total`), não a LLM;
+  - `sponsors.names`: os patrocinadores e parceiros, com uma citação; o código apaga os nomes que não aparecem no texto;
+  - `format`: `remote`, `in_person` ou `hybrid`, e o local, com citação;
+  - `PROMPT_VERSION = "x3"`. O x3 corre outra vez todos os campos, com as mesmas regras do x2 para os antigos.
+- **Como se conta "certo" nos campos novos** (não muda a regra D30 nem os campos críticos):
+  - `format`: o mesmo valor;
+  - `prizes`: o mesmo conjunto de prémios em dinheiro (moeda e valor arredondado à unidade); os dois vazios conta como certo;
+  - `prizes.total`: as mesmas moedas e a soma a ±1%;
+  - `sponsors`: Jaccard dos nomes normalizados ≥ 0,8; os dois vazios conta como certo.
+- **Referência:** os campos novos do gold são pré-preenchidos por agentes Claude Sonnet, com o mesmo verificador de citações. O dev e o teste são os da D38.
+- **Comparação sem gold:** onde o ingest tem `format` ou `prize_total`, mede-se também a concordância entre a LLM e os dados estruturados.

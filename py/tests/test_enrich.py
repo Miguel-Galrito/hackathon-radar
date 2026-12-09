@@ -304,3 +304,80 @@ def test_raw_is_stored_and_reverify_rechecks_without_calls(seeded, monkeypatch) 
     assert (s.rows, s.changed, s.quotes_found) == (1, 1, 1) and len(calls) == 1
     out = json.loads(conn.execute("SELECT output FROM extractions").fetchone()[0])
     assert out["team"]["max"] == 4
+
+
+def test_json_schema_response_format_only_when_enabled(monkeypatch) -> None:
+    model, calls = fake_llm([json.dumps(GOOD)], monkeypatch)
+    model.extract(st())
+    assert calls[-1]["response_format"] == {"type": "json_object"}
+    model.provider = llm.Provider(
+        "fake", "http://fake.test/v1", "m-1", "FAKE_KEY", json_schema=True
+    )
+    model.extract(st())
+    rf = calls[-1]["response_format"]
+    assert (
+        rf["type"] == "json_schema" and "is_hackathon" in rf["json_schema"]["schema"]["properties"]
+    )
+    assert llm.PROVIDERS["ollama"].json_schema and not llm.PROVIDERS["gemini"].json_schema
+
+
+# ── x3: prémios por lugar, patrocinadores, formato e local ──────────────────
+
+X3_TEXT = (
+    "Prizes: 1st Prize: ₹1,00,000. 2nd Prize: ₹50,000. Goodies for all finalists.\n"
+    "Sponsored by Google Cloud and Devfolio. Offline at IIT Delhi, India."
+)
+
+
+def test_prizes_and_sponsors_schema() -> None:
+    ex = Extraction.model_validate(
+        {
+            "prizes": {
+                "items": [
+                    {"place": "1st", "amount": 100000, "currency": "INR",
+                     "quote": "1st Prize: ₹1,00,000"},
+                    {"place": "2nd", "amount": 50000, "currency": "INR",
+                     "quote": "2nd Prize: ₹50,000"},
+                    {"place": "finalists", "amount": 0, "cash": False,
+                     "quote": "Goodies for all finalists"},
+                ]
+            },
+            "sponsors": {"names": ["Google Cloud", "Devfolio"],
+                         "quote": "Sponsored by Google Cloud and Devfolio"},
+            "format": {"value": "in_person", "location": "IIT Delhi, India",
+                       "quote": "Offline at IIT Delhi, India"},
+        }
+    )  # fmt: skip
+    assert ex.prizes.cash_total() == {"INR": 150000}
+    assert verify_quotes(ex, X3_TEXT) == (5, 5, [])
+    with pytest.raises(ValidationError):  # prémio sem citação
+        Extraction.model_validate({"prizes": {"items": [{"place": "1st", "amount": 5}]}})
+    with pytest.raises(ValidationError):  # moeda fora do ISO 4217
+        Extraction.model_validate(
+            {"prizes": {"items": [{"place": "1", "amount": 5, "currency": "$", "quote": "abc"}]}}
+        )
+    with pytest.raises(ValidationError):  # nomes sem citação
+        Extraction.model_validate({"sponsors": {"names": ["X"]}})
+    assert Extraction.model_validate({"sponsors": {"names": []}}).sponsors.names == []
+
+
+def test_drop_unverified_prize_items_and_sponsor_names() -> None:
+    ex = Extraction.model_validate(
+        {
+            "prizes": {
+                "items": [
+                    {"place": "1st", "amount": 100000, "currency": "INR",
+                     "quote": "1st Prize: ₹1,00,000"},
+                    {"place": "3rd", "amount": 25000, "currency": "INR",
+                     "quote": "3rd Prize: ₹25,000"},
+                ]
+            },
+            "sponsors": {"names": ["Google Cloud", "OpenAI"],
+                         "quote": "Sponsored by Google Cloud and Devfolio"},
+        }
+    )  # fmt: skip
+    _, _, bad = verify_quotes(ex, X3_TEXT)
+    assert bad == ["prizes[1]", "sponsors.names[1]"]
+    clean = drop_unverified(ex, X3_TEXT)
+    assert [it.place for it in clean.prizes.items] == ["1st"]
+    assert clean.sponsors.names == ["Google Cloud"]

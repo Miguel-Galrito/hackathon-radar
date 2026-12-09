@@ -84,7 +84,32 @@ def field_correct(name: str, pred: Extraction, gold: Extraction) -> bool:
         if p.value is None or g.value is None:
             return p.value is g.value
         return abs(p.value - g.value) <= max(0.5 * g.value, 2)
+    if name == "format":
+        return p.value == g.value
+    if name == "prizes":
+        return _cash_multiset(pred) == _cash_multiset(gold)
+    if name == "prizes.total":
+        return _totals_match(pred.prizes.cash_total(), gold.prizes.cash_total())
+    if name == "sponsors":
+        return _jaccard(pred.sponsors.names, gold.sponsors.names) >= 0.8
     raise KeyError(name)
+
+
+def _cash_multiset(ex: Extraction) -> list[tuple[str | None, int]]:
+    return sorted((it.currency, round(it.amount)) for it in ex.prizes.items if it.cash)
+
+
+def _totals_match(a: dict[str, float], b: dict[str, float]) -> bool:
+    if set(a) != set(b):
+        return False
+    return all(abs(a[c] - b[c]) <= max(0.01 * b[c], 1) for c in b)
+
+
+def _jaccard(a: list[str], b: list[str]) -> float:
+    sa, sb = {norm(x) for x in a}, {norm(x) for x in b}
+    if not sa and not sb:
+        return 1.0
+    return len(sa & sb) / len(sa | sb)
 
 
 FIELDS = (
@@ -98,6 +123,10 @@ FIELDS = (
     "travel",
     "how_it_works",
     "hours",
+    "format",
+    "prizes",
+    "prizes.total",
+    "sponsors",
 )
 
 

@@ -271,3 +271,22 @@ def test_review_server_refuses_a_busy_port(tmp_path) -> None:
             review.ExclusiveServer(("127.0.0.1", port), review.make_handler(review.Store(path, {})))
     finally:
         first.server_close()
+
+
+def test_x3_field_metrics() -> None:
+    def prizes(*amounts, cur="USD"):
+        return {"items": [{"place": str(i), "amount": a, "currency": cur, "quote": "qqq"}
+                          for i, a in enumerate(amounts)]}  # fmt: skip
+
+    g = ex(prizes=prizes(1000, 500), sponsors={"names": ["Google", "AWS"], "quote": "q"},
+           format={"value": "remote", "quote": "q"})  # fmt: skip
+    assert bakeoff.field_correct("prizes", ex(prizes=prizes(500, 1000)), g)
+    assert not bakeoff.field_correct("prizes", ex(prizes=prizes(1500)), g)
+    assert bakeoff.field_correct("prizes.total", ex(prizes=prizes(1500)), g)
+    assert not bakeoff.field_correct("prizes.total", ex(prizes=prizes(1500, cur="EUR")), g)
+    assert bakeoff.field_correct("sponsors", ex(sponsors={"names": ["aws", "google"],
+                                                          "quote": "q"}), g)  # fmt: skip
+    assert not bakeoff.field_correct("sponsors", ex(sponsors={"names": ["Google"],
+                                                              "quote": "q"}), g)  # fmt: skip
+    assert bakeoff.field_correct("format", ex(format={"value": "remote", "quote": "x"}), g)
+    assert bakeoff.field_correct("prizes", ex(), ex())  # os dois sem prémios: certo

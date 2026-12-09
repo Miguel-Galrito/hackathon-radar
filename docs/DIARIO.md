@@ -1,0 +1,85 @@
+# Diário de engenharia
+
+O que se fez, o que se descobriu e como retomar. Escrito para quem pega no projeto noutra máquina ou noutra sessão: uma pessoa ou um agente. As decisões formais estão em [DECISOES.md](DECISOES.md); aqui fica a cronologia e o que não cabe lá.
+
+Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
+
+## Como retomar (estado a 9 dez 2026)
+
+**No git (público):**
+- o código Go (ingest) e Python (ranking, Sheet, página, extração, evals);
+- as migrações 0001–0005;
+- os docs e as taxas do BCE (`py/radar/fx_rates.json`);
+- o modelo adotado (`py/radar/enrich/adopted.json`, ainda vazio);
+- o `Modelfile` do Ollama.
+
+**Fora do git (privado), e por isso não chega a outra máquina com `git pull`:**
+
+| O quê | Onde | Como se recria |
+|---|---|---|
+| Chaves (Gemini) | `.env` na raiz | copiar `.env.example` e pôr a chave |
+| Perfil pessoal | `perfil.yaml` | à mão; o modelo é `perfil.example.yaml` |
+| Bases SQLite | `out/*.db` | `go run ./go/cmd/radar ingest --db out/radar.db` (~2 min) |
+| Gold set, decisões do juiz e prints privados | `dados/gold/`, `dados/prints/` | **não se recria**: copiar à mão ou guardar num repo privado |
+| Modelo local do Ollama | `%USERPROFILE%\.ollama\models` | `ollama pull qwen2.5:3b` e `ollama create radar-qwen2.5-3b -f py/ollama/Modelfile.radar` |
+
+**Para voltar a correr tudo numa máquina nova:**
+```bash
+go run ./go/cmd/radar ingest --db out/radar.db         # no WSL ou em Linux
+cd py && uv sync
+uv run radar-py rank --db ../out/radar.db
+uv run radar-py extract --db ../out/radar.db --providers gemini
+uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   # precisa do gold
+```
+
+**Em aberto:**
+1. **Nenhum modelo adotado.** A regra D30 pede 100 itens do gold revistos por um humano. O Miguel pediu um LLM-juiz em vez da revisão humana (D41). Falta decidir se o juiz conta para a regra.
+2. **12 dos 100 itens do teste e 23 itens com texto fora do gold** ainda sem extração x2. A quota grátis do Gemini esgotou-se a 9 dez por volta das 00:10 UTC e renova ~8 h depois.
+3. **Não há failover ao vivo:** o Miguel não quer criar conta no Groq. A alternativa sem conta nova é o GitHub Models, com um token fine-grained com a permissão "Models: read".
+4. **Fase 4 (ML):** é a próxima. Inclui uma experiência opcional: LoRA no Qwen 3B com os labels do Gemini, avaliado no gold.
+5. **Push:** o `main` local tem as Fases 2 e 3. O GitHub tem a Fase 2 (`fc42a7d`).
+
+## 8 dez 2026: Fase 2 (ranking, Sheet e página)
+
+- Ranking por regras: prémio em EUR ÷ inscritos ÷ horas × fator CV × fator prazo (D23). 255 itens em ~0,3 s, e o 2.º run deu 0 mudanças **[M]**.
+- **Descoberta:** 7 dos 10 primeiros eram rondas estaduais indianas do "Craft N Code", com 1 a 14 inscritos. Uma regra de texto ("exclusively for students … across <estado>") apanhou 13 de 13 **[M]** (D25).
+- O Python não consegue escrever nas tabelas do Go: há um *authorizer* do SQLite na ligação, com teste **[C]** (D22).
+- Sheet: o código escreve o separador "Radar" e nunca escreve nas colunas U e V do Miguel **[C]** (D27).
+- **Descoberta:** no GitHub Actions a base é nova em cada run, e o `first_seen_at` marcava tudo como "NOVO". A etiqueta passou a viver na própria Sheet.
+- Página pública: allowlist de fontes, 75 eventos, 31 KB **[M]**. Print: [docs/img/fase2-pagina-publica-desktop.png](img/fase2-pagina-publica-desktop.png).
+- Paridade com a pesquisa manual: 3 de 28, porque 18 das 28 são do Devpost, que está fora pelos termos **[M]**.
+
+## 8–9 dez 2026: Fase 3 (extração com LLM e evals)
+
+**Construído:**
+- o esquema Pydantic com citação obrigatória por campo, verificada por código;
+- o cliente compatível com a API da OpenAI (Gemini, GitHub Models, Groq, Ollama), com retries, failover e ritmo por minuto;
+- a cache por `content_hash` e versão do prompt;
+- o gold set de 150 itens com uma página local de revisão;
+- o bake-off com IC de Wilson;
+- a regra de adoção, posta no git antes do 1.º resultado (D30, commit `d468c84`).
+
+**Cronologia e descobertas:**
+1. **Gold pré-preenchido pelo Claude:** 6 agentes em paralelo, 150 de 150 itens válidos, todas as citações encontradas no texto **[M]**.
+2. **O `gemini-2.5-flash-lite` do plano já dá 404.** O Flash-Lite atual é o `gemini-3.5-flash-lite`, e o id ficou fixo (sem `-latest`) (D37).
+3. **A chave nova do Google começa por `AQ.`** e não por `AIza`, e tem 53 caracteres. Funciona **[M]**.
+4. **Primeiro run (x1, 150 itens):** `eligibility` a 31%, porque o Gemini dava `partners_only=false` onde o gold tinha `null` (89 itens). `is_hackathon` ficava `null` em 20 itens. A "plataforma" era o Devfolio ou o Unstop **[M]**. Eram convenções, não falta de compreensão.
+5. **Antes de mudar o prompt:** a divisão dev (50) / teste (100) foi para o git (D38, commit `abb6c3b`), para não afinar no teste.
+6. **x2 no dev:** as citações válidas caíram para 87%. Vi uma a uma as falhas que inspecionei: **eram Markdown** (`**36 hours**` citado sem os asteriscos), não alucinações. O verificador passou a ignorar os marcadores (D39), e a resposta bruta passou a ficar guardada (coluna `raw`, `radar-py reverify`). Depois disso, as citações válidas foram 99% no dev **[M]**.
+7. **x2 no teste:** `is_hackathon` 94%, `eligibility` 81%, citações 98%, p95 de 3,9 s, contra o pré-preenchimento **[M]**.
+8. **Quota grátis do Gemini:** acabou ao fim de ~490 pedidos num dia. O 429 traz `retryDelay` no corpo (27 999 s). O cliente parou limpo **[M]**.
+9. **2.º run seguido: 0 chamadas** ao vivo **[M]**.
+10. **Ollama** (`qwen2.5:3b`, CPU Intel Core Ultra 7 155H, prompt x1, dev): `is_hackathon` 60%, citações 71%, 16% de respostas inválidas, p95 de 73 s **[M]**. O contexto por omissão cortava os prompts: o `Modelfile` passou a pôr `num_ctx 8192`.
+11. **LLM-juiz** (a pedido do Miguel, em vez da revisão humana): o Claude Sonnet decidiu às cegas, como A ou B, os 109 campos de desacordo em 72 itens. Deu razão ao **pré-preenchimento em 88** e ao Gemini em 15; os outros 6 foram "ambos" ou "nenhum" **[M]**. O pré-preenchimento também é do Claude, por isso há suspeita de preferência pela própria família (D41).
+12. **Contra o gold adjudicado, no teste (88 itens):** `is_hackathon` 95%, `eligibility` 84%, `hours` 85% **[M]**.
+13. **Defeito encontrado no Windows:** o `ThreadingHTTPServer` liga a porta com `SO_REUSEADDR`, e isso deixa dois servidores escutar na mesma porta sem erro. A página de revisão mostrava dados velhos, servidos pelo processo antigo. O servidor passou a ligar a porta em modo exclusivo, com teste.
+
+**Prints:** [docs/img/fase2-pagina-publica-desktop.png](img/fase2-pagina-publica-desktop.png). Os da página de revisão ficam em `dados/prints/` (privado), porque mostram texto das fontes.
+
+## Lições que valem cartões de estudo
+
+- Antes de culpar o modelo, abre os casos que falharam. Os 91% de citações "falsas" eram Markdown.
+- Escreve a regra de adoção, e a divisão dev/teste, antes de veres resultados. O git é a prova.
+- Uma convenção de rótulos (`null` contra `false`) pode valer mais pontos do que trocar de modelo.
+- Um LLM-juiz da mesma família que um dos candidatos não é neutro, mesmo às cegas.
+- "Grátis e ilimitado" (Ollama) não chega se a qualidade não passa a regra.

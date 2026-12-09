@@ -35,6 +35,8 @@ Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migraçõ
 - O Gemini ficou em 86 dos 100 itens do teste porque a quota grátis do dia acabou, ao fim de cerca de 490 pedidos. O cliente parou com `QuotaExhausted` e sem erros. Os 14 que faltam correm quando a quota renovar.
 - Pela regra D30 não passa: 0 itens revistos, cobertura de 86% (< 95%) e `eligibility` a 81% (< 90%).
 
+**Contra o gold adjudicado por um LLM-juiz** (D41, a pedido do Miguel): o Claude Sonnet decidiu às cegas os 109 campos de desacordo (72 itens). Deu razão ao pré-preenchimento em 88, ao Gemini em 15, e os outros 6 foram "ambos" ou "nenhum". Como o pré-preenchimento também é do Claude, pode haver preferência pela própria família. No teste (88 itens), o Gemini x2 fica com `is_hackathon` 95% [89–98], `eligibility` 84% [75–90] e `hours` 85%.
+
 **Do x1 ao x2 no dev** (n=50; mudanças de convenção, D38, e o verificador que ignora o Markdown, D39):
 
 | Campo | Gemini x1 | Gemini x2 |
@@ -51,7 +53,7 @@ Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migraçõ
 - **2.º run seguido: 0 chamadas** (os 150 do x1 já feitos).
 - Com o failover, a quota esgotada passa o item ao fornecedor seguinte. Está provado em testes; ao vivo, sem um segundo fornecedor, o run parou limpo.
 
-**Testes:** 115 em `pytest`, `ruff` limpo; Go `build`/`vet`/`test` e `golangci-lint` com 0 problemas.
+**Testes:** 117 em `pytest`, `ruff` limpo; Go `build`/`vet`/`test` e `golangci-lint` com 0 problemas.
 
 ### Como funciona a extração
 
@@ -218,6 +220,8 @@ git config core.hooksPath .githooks
 ```
 
 ## Documentos
+
+- [docs/DIARIO.md](docs/DIARIO.md): diário de engenharia, como retomar noutra máquina e o que está em aberto
 
 - [docs/FONTES.md](docs/FONTES.md): o que se mediu em cada fonte
 - [docs/TERMOS.md](docs/TERMOS.md): os termos de uso e o que cada um permite

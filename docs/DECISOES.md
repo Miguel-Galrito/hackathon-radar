@@ -412,3 +412,17 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Ollama (`qwen2.5:3b`, CPU), prompt x1, 50 do dev:** `is_hackathon` 60%, citações válidas 71%, 16% inválidas, p95 de 73 s. Falha a regra em todos os critérios técnicos. Fica como a referência "sem depender de ninguém", como diz o plano, e não como failover.
 - **Quota grátis do Gemini (medido):** acabou ao fim de ~490 pedidos num dia (411 contados nas linhas guardadas e o resto nas extrações refeitas e nos testes de modelo). O 429 trazia `retryDelay` de 27 999 s; o cliente parou limpo. Com ~100 itens novos ou mudados por semana (estimativa do plano), a quota chega e sobra; o que a gastou foi o bake-off.
 - **Sem failover a funcionar ao vivo:** o único fornecedor grátis com chave é o Gemini. O Groq e o GitHub Models continuam sem chave (D36).
+
+## D41. LLM-juiz em vez da revisão humana, a pedido do Miguel (9 dez 2026)
+
+- **Contexto:** o Miguel prefere não rever o gold à mão e pediu um LLM-juiz (Claude Sonnet). O plano dizia "uma LLM-juiz sozinha não é ground truth", e a regra D30 pede 100 itens revistos por um humano.
+- **Como se fez:**
+  - só os desacordos: 109 campos em 72 itens em que o Gemini x2 e o pré-preenchimento diferem. Os campos em que concordam ficam como estão;
+  - às cegas: as duas respostas aparecem como "A" e "B", por ordem sorteada (o Gemini foi A em 32 de 72). O mapeamento fica em `dados/gold/juiz/mapping.json`, que o juiz não vê;
+  - o juiz pode escolher A, B, "ambos" ou "nenhum". Com "nenhum", dá o valor e a citação, e o código verifica a citação (`radar.evals.judge_check`);
+  - os itens adjudicados ficam com `adjudicated_by="llm-judge:claude-sonnet"`. O campo `reviewed` continua a querer dizer "revisto por um humano";
+  - 3 juízes em paralelo, 24 itens cada; 72 de 72 itens válidos.
+- **Resultado (medido):** o juiz deu razão ao pré-preenchimento em 88 campos, ao Gemini em 15, "ambos" em 2 e "nenhum" em 4. Não houve enviesamento de posição forte (A 60 vezes, B 49).
+- **Cuidado:** o pré-preenchimento foi feito pelo Claude Opus, e o juiz é o Claude Sonnet. Os modelos tendem a preferir respostas da própria família, mesmo às cegas, pelo estilo. Os 88 a 15 podem ser em parte isso, e não só o pré-preenchimento estar certo. Os campos em que os dois erraram da mesma maneira também não são apanhados (só se julgam os desacordos).
+- **Gemini x2 contra o gold adjudicado, no teste (88 itens):** `is_hackathon` 95% [89–98], `eligibility` 84% [75–90], `hours` 85%, citações 98%.
+- **O que falta decidir (Miguel):** se o LLM-juiz conta como "revisão" para a regra D30. Se contar, a regra passa a dizer "gold adjudicado por LLM-juiz", e os números públicos têm de o dizer. Mesmo assim, o Gemini ainda não passa: a `eligibility` está a 84% (o mínimo é 90%) e a cobertura a 88% (o mínimo é 95%). Uma forma barata de medir o juiz: o Miguel revê 20 decisões sorteadas (~20 min) e mede-se quantas vezes concorda com o juiz.

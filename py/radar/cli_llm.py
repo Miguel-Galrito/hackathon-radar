@@ -152,15 +152,23 @@ def rules_baseline(texts: dict, items: dict, gold_keys) -> dict:
 
 
 def _fmt_report(
-    reports, verdicts, detections, restricted, reviewed: int, total: int, adopted
+    reports,
+    verdicts,
+    detections,
+    restricted,
+    reviewed: int,
+    total: int,
+    adopted,
+    adjudicated: int = 0,
 ) -> str:
     from radar.evals.bakeoff import CRITICAL_FIELDS, FIELDS
 
     lines = [
         f"# Bake-off ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
         "",
-        f"Gold: {total} itens, **{reviewed} revistos por um humano**."
-        + ("" if reviewed else " Sem revisão, a referência é o pré-preenchimento: provisório."),
+        f"Gold: {total} itens, **{reviewed} revistos por um humano**, "
+        f"{adjudicated} com desacordos adjudicados por um LLM-juiz (D41)."
+        + ("" if reviewed else " Sem revisão humana, os números são provisórios."),
         "",
         "| Campo | " + " | ".join(r.name for r in reports) + " |",
         "|---|" + "---|" * len(reports),
@@ -250,7 +258,14 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
 
     adopted = bakeoff.adopt(verdicts)
     text = _fmt_report(
-        reports, verdicts, detections, restricted_det, len(reviewed), len(current), adopted
+        reports,
+        verdicts,
+        detections,
+        restricted_det,
+        len(reviewed),
+        len(current),
+        adopted,
+        adjudicated=sum(bool(g.adjudicated_by) for g in current),
     )
     text = text.replace(
         "\n\nGold:",
@@ -328,6 +343,51 @@ def cmd_reverify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gold_judge(args: argparse.Namespace) -> int:
+    """Aplica ao gold as decisões do LLM-juiz (dados/gold/juiz/decisoes_*.jsonl)."""
+    import json
+
+    from radar.enrich import source_text
+    from radar.evals import gold
+    from radar.evals.judge_check import check_decision
+
+    conn = db.connect(args.db)
+    texts = {f"{t.source}:{t.source_id}": t.text for t in source_text.load(conn)}
+    jdir = GOLD_DIR / "juiz"
+    mapping = json.loads((jdir / "mapping.json").read_text(encoding="utf-8"))
+    cases, decisions = {}, {}
+    for f in sorted(Path(args.batches).glob("judge_*.jsonl")):
+        for ln in f.read_text(encoding="utf-8").splitlines():
+            if ln.strip():
+                c = json.loads(ln)
+                cases[c["id"]] = c
+    for f in sorted(jdir.glob("decisoes_*.jsonl")):
+        for ln in f.read_text(encoding="utf-8").splitlines():
+            if ln.strip():
+                d = json.loads(ln)
+                decisions[d["id"]] = d
+    bad = [
+        (gid, fld, p)
+        for gid, d in decisions.items()
+        for fld, dd in d["fields"].items()
+        for p in check_decision(fld, dd, texts.get(gid, ""))
+    ]
+    if bad:
+        for b in bad[:20]:
+            print("problema:", *b)
+        return 1
+    items = gold.load(GOLD_PATH)
+    changed, wins = gold.apply_judgments(items, cases, decisions, mapping, args.judge)
+    gold.save(GOLD_PATH, items)
+    total = sum(wins.values())
+    print(
+        f"gold-judge: {len(decisions)} itens adjudicados por {args.judge}, {changed} mudaram; "
+        f"{total} campos: Gemini {wins['gemini']}, pré-preenchimento {wins['pre']}, "
+        f"ambos {wins['ambos']}, nenhum {wins['nenhum']}"
+    )
+    return 0
+
+
 def register(sub, common) -> None:
     p = sub.add_parser("extract", help="extração com LLM (só o que mudou)")
     common(p, perfil=False)
@@ -347,6 +407,12 @@ def register(sub, common) -> None:
     common(p, perfil=False)
     p.add_argument("--providers", default="gemini")
     p.set_defaults(func=cmd_gold_flag)
+
+    p = sub.add_parser("gold-judge", help="aplica ao gold as decisões do LLM-juiz (D41)")
+    common(p, perfil=False)
+    p.add_argument("--batches", required=True, help="pasta com os judge_*.jsonl")
+    p.add_argument("--judge", default="llm-judge:claude-sonnet")
+    p.set_defaults(func=cmd_gold_judge)
 
     p = sub.add_parser("reverify", help="volta a verificar citações sem chamar o modelo")
     common(p, perfil=False)

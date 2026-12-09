@@ -88,6 +88,10 @@ class GoldItem:
     reviewed_at: str | None = None
     notes: str = ""
     problems: list[str] = field(default_factory=list)
+    # Quem decidiu os desacordos: "" (ninguém), "humano" ou "llm-judge:<modelo>" (D41).
+    # `reviewed` continua a querer dizer "revisto por um humano".
+    adjudicated_by: str = ""
+    adjudications: dict = field(default_factory=dict)  # campo → {"choice", "winner", "reason"}
 
     @property
     def key(self) -> tuple[str, str]:
@@ -113,6 +117,55 @@ def save(path: Path, items: list[GoldItem]) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
     tmp.replace(path)
+
+
+def apply_judgments(
+    items: list[GoldItem],
+    cases: dict[str, dict],
+    decisions: dict[str, dict],
+    mapping: dict[str, dict],
+    judge: str,
+) -> tuple[int, dict[str, int]]:
+    """Aplica as decisões cegas de um LLM-juiz aos desacordos do gold.
+
+    `cases[id]["fields"][campo]` tem as candidatas A e B; `mapping[id]` diz qual é o
+    "gemini" e qual é o "pre" (pré-preenchimento). "A"/"B" escolhe essa candidata,
+    "ambos" mantém o pré-preenchimento, "nenhum" usa o valor e a citação do juiz.
+    Itens revistos por um humano nunca são tocados. Devolve (itens mudados,
+    contagem de vencedores: gemini, pre, ambos, nenhum)."""
+    wins = {"gemini": 0, "pre": 0, "ambos": 0, "nenhum": 0}
+    changed = 0
+    by_id = {f"{g.source}:{g.source_id}": g for g in items}
+    for gid, dec in decisions.items():
+        g = by_id.get(gid)
+        if g is None or g.reviewed or gid not in cases:
+            continue
+        labels = dict(g.labels)
+        for fld, d in dec["fields"].items():
+            choice = d["choice"]
+            if choice in ("A", "B"):
+                winner = mapping[gid][choice]
+                value = cases[gid]["fields"][fld][choice]
+            elif choice == "nenhum":
+                winner = "nenhum"
+                value = {**d.get("value", {}), "quote": d.get("quote")}
+            else:
+                winner, value = "ambos", labels.get(fld, {})
+            wins[winner] += 1
+            labels[fld] = value
+            g.adjudications[fld] = {"choice": choice, "winner": winner, "reason": d["reason"]}
+        new = Extraction.model_validate(labels).model_dump()
+        if new != g.labels:
+            changed += 1
+        g.labels = new
+        g.adjudicated_by = judge
+        # As notas de desacordo dão lugar à decisão do juiz, visível na página de revisão.
+        g.problems = [p for p in g.problems if not p.startswith("Desacordo com ")]
+        g.problems += [
+            f"Juiz ({judge}) em {fld}: {a['winner']} · {a['reason']}"
+            for fld, a in g.adjudications.items()
+        ]
+    return changed, wins
 
 
 def check(labels: dict, text: str) -> list[str]:

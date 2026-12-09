@@ -135,3 +135,9 @@ Medido: num portátil sem GPU dedicada, o qwen2.5:3b leva em média ~51 s por it
 
 **Como é que o cliente reage quando a quota grátis acaba?**
 O Gemini responde 429 com `retryDelay` de quase 8 horas. Acima de 60 s, o cliente trata isso como quota esgotada: tira o fornecedor do run e passa ao seguinte da cadeia. Neste caso não havia seguinte, e o run parou limpo, sem erros. O que ficou por fazer corre no próximo run, porque a cache só salta o que já foi extraído.
+
+**⭐ O que é um LLM-juiz e onde é que te enganas com ele?**
+É usar um modelo para decidir qual de duas respostas está certa. Aqui decidiu os 109 campos em que o Gemini e o pré-preenchimento discordavam: às cegas, como A ou B, por ordem sorteada, e com as citações verificadas por código. Há duas armadilhas. A primeira é a preferência pela própria família: o juiz (Claude) deu razão ao pré-preenchimento (também Claude) em 88 de 109 campos, e isso pode ser estilo e não verdade. A segunda é que só se julgam os desacordos, por isso os erros em que os dois concordam passam. A forma barata de medir o juiz é um humano rever uma amostra das decisões dele.
+
+**Porque é que um servidor local mostrava dados velhos?**
+No Windows, o `SO_REUSEADDR` (que o `HTTPServer` do Python liga por omissão) deixa dois processos escutar na mesma porta sem erro. O processo antigo continuava a responder. A correção foi ligar a porta em modo exclusivo (`allow_reuse_address = False`), com um teste que espera "porta ocupada" no segundo servidor.

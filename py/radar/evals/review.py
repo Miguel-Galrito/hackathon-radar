@@ -122,8 +122,16 @@ def make_handler(store: Store):
     return Handler
 
 
+class ExclusiveServer(ThreadingHTTPServer):
+    """Sem SO_REUSEADDR: no Windows, essa opção deixa dois servidores escutar na mesma
+    porta sem erro, e o pedido ia parar ao antigo (visto a 9 dez). Assim, um segundo
+    `radar-py review` falha logo com "porta ocupada"."""
+
+    allow_reuse_address = False
+
+
 def serve(store: Store, port: int = 8765) -> None:
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(store))
+    srv = ExclusiveServer(("127.0.0.1", port), make_handler(store))
     print(f"revisão do gold em http://127.0.0.1:{port} (Ctrl+C para parar)")
     try:
         srv.serve_forever()
@@ -199,7 +207,7 @@ function input(f,k,t,v){const val=v==null?"":v;
  return `<input name="${f}.${k}" value="${esc(String(val))}" ${t=="int"?'inputmode="numeric"':""}>`}
 function renderForm(){const L=cur.labels;let h=`<div class="hint">${cur.reviewed?"Revisto.":"Por rever."}
  A citação tem de existir à letra no texto (fica verde).</div>`+
- (cur.problems||[]).map(x=>`<div class="hint warn">Dúvida do pré-preenchimento: ${esc(x)}</div>`).join("");
+ (cur.problems||[]).map(x=>`<div class="hint warn">Nota: ${esc(x)}</div>`).join("");
  for(const f in SPEC){const v=L[f]||{};h+=`<fieldset><legend>${f}</legend>`;
   for(const [k,t] of SPEC[f])h+=`<label><span>${k}</span>${input(f,k,t,v[k])}</label>`;
   h+=`<label><span>quote</span><textarea class="q" name="${f}.quote">${esc(v.quote||"")}</textarea></label></fieldset>`}

@@ -220,3 +220,54 @@ def test_split_is_fixed_and_disjoint() -> None:
     dev, test = gold.split(items, dev_size=30)
     assert len(dev) == 30 and len(test) == 95 and not dev & test
     assert gold.split(items, dev_size=30) == (dev, test)
+
+
+def test_apply_judgments_is_blind_and_never_touches_human_reviews() -> None:
+    from radar.evals.judge_check import check_decision
+
+    pre = {"team": {"max": 4, "quote": "x"}, "hours": {"value": 24, "quote": "x"}}
+    items = [
+        gold.GoldItem("s", "a", "h", dict(pre)),
+        gold.GoldItem("s", "b", "h", dict(pre), reviewed=True),
+    ]
+    cases = {
+        "s:a": {
+            "fields": {
+                "team": {"A": {"max": 5, "quote": "q5"}, "B": {"max": 4, "quote": "x"}},
+                "hours": {"A": {"value": 8, "quote": "h8"}, "B": {"value": 24, "quote": "x"}},
+            }
+        },
+        "s:b": {"fields": {"team": {"A": {"max": 9, "quote": "q"}, "B": {"max": 4, "quote": "x"}}}},
+    }
+    mapping = {"s:a": {"A": "gemini", "B": "pre"}, "s:b": {"A": "gemini", "B": "pre"}}
+    decisions = {
+        "s:a": {
+            "fields": {
+                "team": {"choice": "A", "reason": "o texto diz 5"},
+                "hours": {"choice": "nenhum", "value": {"value": 36}, "quote": "36 hours",
+                          "reason": "36 h"},
+            }
+        },
+        "s:b": {"fields": {"team": {"choice": "A", "reason": "x"}}},
+    }  # fmt: skip
+    changed, wins = gold.apply_judgments(items, cases, decisions, mapping, "llm-judge:t")
+    a, b = items
+    assert changed == 1 and wins == {"gemini": 1, "pre": 0, "ambos": 0, "nenhum": 1}
+    assert a.labels["team"]["max"] == 5 and a.labels["hours"]["value"] == 36
+    assert a.adjudicated_by == "llm-judge:t" and not a.reviewed
+    assert b.labels["team"]["max"] == 4 and b.adjudicated_by == ""
+    ok = {"choice": "nenhum", "value": {"value": 36}, "quote": "36 hours", "reason": "r"}
+    assert check_decision("hours", ok, "A 36 hours event") == []
+    assert check_decision("hours", {"choice": "talvez", "reason": "r"}, "t")
+
+
+def test_review_server_refuses_a_busy_port(tmp_path) -> None:
+    path = tmp_path / "gold.jsonl"
+    gold.save(path, [])
+    first = review.ExclusiveServer(("127.0.0.1", 0), review.make_handler(review.Store(path, {})))
+    try:
+        port = first.server_address[1]
+        with pytest.raises(OSError):
+            review.ExclusiveServer(("127.0.0.1", port), review.make_handler(review.Store(path, {})))
+    finally:
+        first.server_close()

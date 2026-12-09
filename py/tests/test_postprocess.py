@@ -357,3 +357,56 @@ def test_pp3_is_not_the_default() -> None:
     assert "trains_false_needs_deliverable" not in postprocess.RULES
     e = ex(trains_models={"value": True, "quote": "focuses on AI"})
     assert postprocess.apply(e, rules=postprocess.RULESETS["pp3"])[0] == e  # true não muda
+
+
+# ── pp4 (D49) ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("All people other than from NIT Trichy can participate.", None),
+        ("Open to everyone except students from IIT Bombay.", None),
+        # a exclusão não apaga a restrição que fica fora dela
+        ("Open to all students across India except those from the host college.", False),
+        ("Open to all developers and students across India.", False),
+    ],
+)
+def test_exclusion_does_not_prove_a_restriction(quote: str, expected) -> None:
+    out, _ = postprocess.apply(elig(False, quote), rules=("open_pt_false_not_exclusion",))
+    assert out.eligibility.open_to_portugal is expected
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("The top 10 teams build their projects or prototypes and demonstrate them.", None),
+        ("Teams develop a working prototype in 24 hours.", None),
+        ("Participants will navigate through 30 levels of clues.", False),  # CTF
+        ("Your challenge is to design a mobile application.", False),  # design ≠ construir
+        ("Build your idea and pitch it in a PPT round.", False),  # é PPT
+        ("Participants hack a vulnerable chatbot.", False),
+    ],
+)
+def test_competition_that_builds_abstains(quote: str, expected) -> None:
+    e = ex(is_hackathon={"value": False, "kind": "competition", "quote": quote})
+    out, _ = postprocess.apply(e, rules=("competition_that_builds_abstains",))
+    assert out.is_hackathon.value is expected
+    assert out.is_hackathon.kind == "competition"  # abster, não passar a hackathon
+
+
+def test_competition_rule_leaves_meetups_and_true_alone() -> None:
+    q = "Teams build an AI app together."
+    for e in (
+        ex(is_hackathon={"value": False, "kind": "meetup", "quote": q}),
+        ex(is_hackathon={"value": True, "kind": "hackathon", "quote": q}),
+    ):
+        assert postprocess.apply(e, rules=("competition_that_builds_abstains",))[0] == e
+
+
+def test_pp4_is_not_the_default() -> None:
+    assert postprocess.RULESETS["pp4"][-2:] == (
+        "open_pt_false_not_exclusion",
+        "competition_that_builds_abstains",
+    )
+    assert postprocess.PP_VERSION == "pp2"

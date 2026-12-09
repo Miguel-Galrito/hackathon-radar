@@ -146,3 +146,4 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - O ensemble ganha +2 itens sobre a pp3 (em `students_ok`) e custa duas chamadas por item. Fica de fora; a medição fica no `radar-py ensemble-check` **[M]**.
 - Em `eligibility`, a confiança máxima (as versões concordam e a citação tem uma palavra de elegibilidade) cobre 66% dos itens com 100% de exatidão: serve para marcar "confirmar" na Sheet **[M]**.
 - Surpresa: no dev, o x2 sozinho é melhor do que o x3 em `eligibility` e `trains_models` (+2 e +5). O teste da D44/D45 aponta no mesmo sentido. Fica para quem decide o prompt **[M]**.
+- Adenda à D49: duas regras de uma auditoria do ranking (exclusões como "other than from NIT Trichy" lidas como restrição; "competition" que descreve construção) mudam só os 2 itens de onde vieram, e esses 2 são do **teste**. No dev, +0. Ficam como pp4, fora da omissão **[M]**.

@@ -139,3 +139,10 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - `trains_models`: uma regra pequena (um `false` precisa de uma citação que diga o que se constrói) dá **+2 no dev** (74% → 78%) **[M]**. "App de IA → `false`" corrigia 5 e estragava 6 **[M]**.
 - `format` e `hours`: os erros que ficam são convenções do gold que se contradizem. Um local sozinho é `in_person` em 4 itens e `null` em 3; uma triagem online antes de um evento presencial é `hybrid` em 4 e `in_person` em 2 **[M]**. Não se afinam regras contra o gold: a convenção fica para o Miguel decidir.
 - Com +2 itens (abaixo do limiar de 3), **o teste não foi usado** pela 3.ª vez. A pp3 fica no código, mas a versão por omissão continua a ser a pp2 **[C]**.
+
+## 9 dez 2026: ensemble x2 × x3, só no dev (D49)
+
+- A concordância entre as duas versões do prompt é um bom sinal de confiança: onde discordam, o x3 acerta 1 em 10 **[M]**. Mas depois da pp2 já não discordam em nenhum campo crítico (50 de 50), por isso o ensemble não tem nada para fazer aí **[M]**.
+- O ensemble ganha +2 itens sobre a pp3 (em `students_ok`) e custa duas chamadas por item. Fica de fora; a medição fica no `radar-py ensemble-check` **[M]**.
+- Em `eligibility`, a confiança máxima (as versões concordam e a citação tem uma palavra de elegibilidade) cobre 66% dos itens com 100% de exatidão: serve para marcar "confirmar" na Sheet **[M]**.
+- Surpresa: no dev, o x2 sozinho é melhor do que o x3 em `eligibility` e `trains_models` (+2 e +5). O teste da D44/D45 aponta no mesmo sentido. Fica para quem decide o prompt **[M]**.

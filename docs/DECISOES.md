@@ -628,3 +628,50 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
 - **Decisão:** o ganho da pp3 no dev é de **2 itens**, abaixo do limiar de 3. **Não se mede no teste**: os 100 itens ficam com 2 utilizações (D44 e D45), não 3. A pp3 fica no código (`RULESETS["pp3"]`, `--pp-version pp3`) mas **não é a versão por omissão**: `PP_VERSION` continua `pp2`, a última medida no teste. A regra nova é pequena e pode servir de ponto de partida, mas o seu efeito fora do dev não está medido.
 - **Nota sobre a base:** a `out/fase3.db` desta máquina tem o x3 em 84 dos 100 itens do teste (144 de 173 no total). O x3 completo da D45 ("173 de 173") não está nesta máquina. Para esta ronda não importa, porque o teste não se mede.
+
+## D49. Ensemble x2 × x3 e abstenção seletiva: só no dev, quase nada a ganhar (9 dez 2026)
+
+- **Pergunta:** as duas versões do prompt (x2 e x3) existem para os mesmos 50 itens do dev. A concordância entre elas serve de sinal de confiança? Um ensemble que se abstém (null) onde discordam melhora a pp2? Há uma curva cobertura × exatidão útil? **Só o dev.** O teste não se usa nesta ronda: mede-se depois de o Miguel rever o gold, contra os rótulos corrigidos. 0 chamadas a modelos. (A D48 pode existir noutro PC; por isso esta é a D49.)
+- **Como:** `radar-py ensemble-check --db ../out/fase3.db --split dev --pp-version pp2` (e `pp3`), com o código em `py/radar/evals/ensemble.py`. A mesma camada é aplicada às duas versões antes de as comparar. "Concordar" num campo é a regra de "certo" do bake-off aplicada entre o x2 e o x3.
+- **1. Concordância como sinal (x2 + pp2 × x3 + pp2, 50 itens):**
+
+| Campo | concordam | x3 certo quando concordam | x3 certo quando discordam |
+|---|---|---|---|
+| `is_hackathon` | 50/50 | 49/50 | — |
+| `eligibility` | 46/50 | 45/46 | 1/4 |
+| `eligibility.open_to_portugal` | 50/50 | 50/50 | — |
+| `eligibility.students_ok` | 46/50 | 45/46 | 1/4 |
+| `hours` | 49/50 | 44/49 | 0/1 |
+| `trains_models` | 45/50 | 37/45 | 0/5 |
+
+  - O sinal funciona: onde discordam, o x3 acerta 1 em 10 (somando `eligibility`, `hours` e `trains_models`).
+  - **Nos campos críticos já não há nada para decidir.** Depois da pp2, as duas versões concordam em 50 de 50 em `open_to_portugal` e em `is_hackathon`. Sem a camada, discordavam em 8 e em 1. A pp1 já tirou o desacordo que um ensemble aproveitaria.
+- **2. Ensemble com abstenção** (acertos em 50: `is_hackathon` · `eligibility` · `open_to_portugal` · `trains_models`):
+
+| Variante | pp2 | pp3 |
+|---|---|---|
+| x3 sozinho | 49 · 46 · 50 · 37 | 49 · 46 · 50 · 39 |
+| x2 sozinho | 49 · 48 · 50 · 42 | 49 · 48 · 50 · 42 |
+| x3 + null onde discordam em `open_to_portugal` ou `is_hackathon` | +0 · +0 · +0 · +0 | +0 · +0 · +0 · +0 |
+| x3 + null onde discordam em `students_ok` | +0 · **+2** · +0 · +0 | +0 · **+2** · +0 · +0 |
+| x3 + null onde discordam em `trains_models` | +0 · +0 · +0 · **+2** | +0 · +0 · +0 · +0 |
+| x3 + null nos 4 | +0 · +2 · +0 · +2 | +0 · +2 · +0 · +0 |
+
+  - Todos os desacordos que restam são uma versão com valor e a outra com null; nunca `true` contra `false`.
+  - Os +2 de `trains_models` sobre a pp2 são os mesmos 2 itens que a regra `trains_false_needs_deliverable` da pp3 já corrige ("AI tools are allowed", "focuses on … AI, ML"). Sobre a pp3 valem 0.
+  - **O ganho único do ensemble é +2 em `students_ok`** (2 `true` do x3 sobre "student-led hackathon" e "welcomes participants across different skill levels", onde o x2 e o gold dizem null), com 0 acertos perdidos.
+- **3. Seleção (risco × cobertura).** Confiança de 0 a 2: concordância x2 × x3 (0/1) + citação forte (0/1). A citação é forte se tiver uma palavra de elegibilidade, ou, em `trains_models`, se disser o que se constrói.
+
+| Campo (x3 + pp2) | confiança 2 | confiança ≥ 1 | todos |
+|---|---|---|---|
+| `eligibility` | 66% dos itens, **100%** [90–100] | 98%, 94% [83–98] | 100%, 92% [81–97] |
+| `trains_models` | 90%, 82% [69–91] | 94%, 79% [65–88] | 100%, 74% [60–84] |
+
+  - Em `eligibility` o sinal separa bem: os 33 itens com confiança 2 estão todos certos. Serve para marcar "confirmar" na Sheet nos itens com confiança < 2 (17 em 50), sem mudar nenhum valor.
+  - Em `trains_models` o ganho de exatidão é pequeno (74% → 82% ao deixar 10% de fora), e o IC sobrepõe-se. Não vale como sinal.
+- **Decisão: não entra nada no código de produção.**
+  - O ensemble ganha +2 itens sobre a melhor camada que já existe (pp3), abaixo do limiar de 3 combinado. Sobre a pp2 ganha +4, mas 2 deles são da pp3.
+  - O ensemble também obriga a **duas chamadas por item** (x2 e x3), ou seja, o dobro da quota, para +2 num subcampo.
+  - A pp2 continua a ser a versão por omissão. O `ensemble-check` fica no repo para os números se reproduzirem.
+- **Descoberta, para quem decide o prompt:** o **x2 sozinho é melhor do que o x3** nos campos antigos, no dev: `eligibility` 48 contra 46 e `trains_models` 42 contra 37 (39 com a pp3), com a mesma camada. Os ICs sobrepõem-se (n = 50), mas o sentido bate com o que já se mediu no teste, sem o usar outra vez: `eligibility` 96% com x2 + pp1 (D44) contra 92% com x3 + pp2 (D45), nos mesmos 100 itens. Uma hipótese, por testar: o x3 pede mais campos (prémios, patrocinadores, formato) e o modelo descuida os antigos. Mudar o prompt está fora do âmbito desta camada.
+- **Por fazer:** medir isto no teste depois de o Miguel rever o gold (a ronda combinada). O comando é `radar-py ensemble-check --split test --pp-version pp2`, que só lê respostas guardadas. Precisa da base com o x3 completo do outro PC (D47).

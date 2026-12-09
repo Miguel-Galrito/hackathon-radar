@@ -504,6 +504,83 @@ def cmd_structured_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ensemble_check(args: argparse.Namespace) -> int:
+    """Duas versões do prompt nos mesmos itens: concordância, ensemble com abstenção e
+    seleção (D49). 0 chamadas: só as respostas guardadas."""
+    from radar.enrich import llm, postprocess, run, source_text
+    from radar.evals import ensemble, gold
+    from radar.evals.bakeoff import field_correct
+
+    conn = db.connect(args.db)
+    _require_extractions(conn)
+    texts = {st.key: st for st in source_text.load(conn)}
+    items = gold.load(GOLD_PATH)
+    ref = {
+        g.key: g.extraction()
+        for g in items
+        if g.key in texts and texts[g.key].content_hash == g.content_hash
+    }
+    if args.split != "all":
+        dev, test = gold.split([texts[k] for k in ref])
+        chosen = dev if args.split == "dev" else test
+        ref = {k: v for k, v in ref.items() if k in chosen}
+    prov = llm.PROVIDERS[args.provider].with_env_overrides()
+    m = [(prov.name, prov.model)]
+    rules = postprocess.RULESETS[args.pp_version]
+    hk = {it.key: it for it in db.load_items(conn)}
+    plain = {k: st.text for k, st in texts.items()}
+    a, _ = postprocess.apply_all(run.load_current(conn, m, args.a), hk, plain, rules)
+    b, _ = postprocess.apply_all(run.load_current(conn, m, args.b), hk, plain, rules)
+    both = {k: v for k, v in ref.items() if k in a and k in b}
+    print(f"ensemble {args.a} × {args.b} + {args.pp_version} · {args.split}: {len(both)} itens")
+
+    print(f"\n| Campo | concordam | exatidão ({args.b}) quando concordam | quando discordam |")
+    print("|---|---|---|---|")
+    for f in ("is_hackathon", "eligibility", "eligibility.open_to_portugal",
+              "eligibility.students_ok", "team", "hours", "trains_models"):  # fmt: skip
+        r = ensemble.agreement(a, b, both, f)
+        dis = f"{r.disagree_correct}/{r.disagree}" if r.disagree else "—"
+        print(f"| {f} | {r.agree}/{r.n} | {r.agree_correct}/{r.agree} | {dis} |")
+
+    print(f"\n| Ensemble (null onde discordam) | acertos em {len(both)}: is_hackathon · "
+          "eligibility · open_to_portugal · trains_models |")  # fmt: skip
+    print("|---|---|")
+    crit = ("is_hackathon", "eligibility", "eligibility.open_to_portugal", "trains_models")
+
+    def hits(p: dict) -> str:
+        return " · ".join(str(sum(field_correct(f, p[k], both[k]) for k in both)) for f in crit)
+
+    print(f"| {args.b} + {args.pp_version} sozinho | {hits(b)} |")
+    print(f"| {args.a} + {args.pp_version} sozinho | {hits(a)} |")
+    for fields in (("open_to_portugal",), ("is_hackathon",), ("students_ok",),
+                   ("trains_models",), tuple(ensemble.ABSTAIN_PATHS)):  # fmt: skip
+        e = ensemble.abstain_on_disagreement(a, b, fields)
+        print(f"| + abstenção em {', '.join(fields)} | {hits(e)} |")
+
+    def strong(q: str | None, pat) -> int:
+        return int(q is None or bool(pat.search(postprocess._fold(q))))
+
+    curves = {
+        "eligibility": lambda k: (
+            int(field_correct("eligibility", a[k], b[k]))
+            + strong(b[k].eligibility.quote, postprocess._ELIGIBILITY_CUE)
+        ),
+        "trains_models": lambda k: (
+            int(field_correct("trains_models", a[k], b[k]))
+            + strong(b[k].trains_models.quote, postprocess._DELIVERABLE)
+        ),
+    }
+    for f, conf in curves.items():
+        print(f"\nSeleção em {f} (confiança = concordância + citação forte, 0–2):")
+        print("| confiança ≥ | cobertura | exatidão [IC 95%] |")
+        print("|---|---|---|")
+        for pt in ensemble.selective_curve(b, both, f, conf):
+            lo, hi = pt.ci
+            print(f"| {pt.threshold} | {pt.kept}/{pt.n} ({pt.coverage:.0%}) | "
+                  f"{pt.correct}/{pt.kept} = {pt.accuracy:.0%} [{lo:.0%}–{hi:.0%}] |")  # fmt: skip
+    return 0
+
+
 def cmd_review_queue(args: argparse.Namespace) -> int:
     from radar.evals import gold
 
@@ -551,6 +628,15 @@ def register(sub, common) -> None:
     common(p, perfil=False)
     p.add_argument("--provider", default="gemini")
     p.set_defaults(func=cmd_structured_check)
+
+    p = sub.add_parser("ensemble-check", help="x2 × x3: concordância e abstenção (D49)")
+    common(p, perfil=False)
+    p.add_argument("--provider", default="gemini")
+    p.add_argument("--a", default="x2", help="versão do prompt mais antiga")
+    p.add_argument("--b", default="x3", help="versão do prompt atual")
+    p.add_argument("--pp-version", default="pp2")
+    p.add_argument("--split", choices=("all", "dev", "test"), default="dev")
+    p.set_defaults(func=cmd_ensemble_check)
 
     p = sub.add_parser("review-queue", help="sorteia decisões do juiz para o Miguel (T3)")
     p.add_argument("--n", type=int, default=20)

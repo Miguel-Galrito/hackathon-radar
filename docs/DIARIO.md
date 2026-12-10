@@ -163,3 +163,9 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **T3:** o Miguel reviu 21 itens. Juiz × Miguel: 65% **[M]**, por isso o juiz não conta para a D30. Convenções novas (formato com final presencial, Portugal "online e livre", extras) aplicadas ao gold e à pp5: `format` no dev 84% → 98% **[M]**.
 - **Quota do Gemini esgotada** (volta ~08:00); a pen não tinha a base do outro PC.
 - **Artefacto:** `docs/arquitetura.html`, com o diagrama animado de um dia de produção, um exemplo real (HackNorth) e o prompt. Também está publicado como artefacto privado do Miguel.
+
+## 10 dez 2026 (manhã): x3 completo neste PC (T10 resolvida)
+
+- Com a quota de volta: 16 chamadas (13 ok, 3 com 503) e depois 3 (ok). O x3 cobre os 150 itens do gold, 0 € **[M]**. A base do outro PC já não é precisa.
+- O bake-off `--split all` usado para preencher também escreve números do teste no relatório; **não foram lidos** (só a linha da cobertura), para o teste continuar com uma só medição pendente, a do fecho.
+- Falta só a T12 (revisão rápida dos 88 itens do teste, do Miguel) e depois o `finalize --write`.

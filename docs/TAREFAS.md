@@ -35,7 +35,7 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Feito quando:** há uma tabela x1 contra x2+JSON nos mesmos 50 itens do dev, com inválidas, citações, `is_hackathon` e p95, e uma decisão nova em DECISOES.
 - **Não fazer:** editar à mão os ficheiros em `~/.ollama/models/blobs`. São endereçados por conteúdo (o nome é o SHA-256 do conteúdo) e editá-los estraga o modelo. Mudar parâmetros faz-se no `py/ollama/Modelfile.radar` e com `ollama create`.
 
-## T3. Medir o LLM-juiz (precisa do gold e de 20 min do Miguel) — fila pronta
+## T3. Medir o LLM-juiz — feita a 10 dez (65%, D51)
 
 **Para o Miguel:** `cd py; uv run radar-py review --db ../out/fase3.db` e abrir `http://127.0.0.1:8765`. Os 20 itens com ★ estão no topo, e cada um diz qual o campo a confirmar. Decide pelo texto e grava com Ctrl+Enter.
 
@@ -110,3 +110,15 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Problema:** a T9 correu noutro PC. As extrações x3 que lá se fizeram estão na `out/fase3.db` de lá; neste portátil o x3 cobre só 84 dos 100 itens do teste.
 - **Como:** no PC onde correu a T9, copiar `out/fase3.db` para a pen; aqui, guardar a atual como `out/fase3.antes-t9.db` e pôr a da pen no lugar. Depois, `radar-py bakeoff --providers gemini --prompt-version x3 --offline --split test` tem de dar a cobertura de 100% e os números da D45.
 - **De vez:** a Fase 5 prevê guardar o estado no git (snapshots) ou num armazenamento privado; até lá, há uma só base "dona" e as outras copiam-na.
+
+## T11. Eventos com várias trilhas (ideia do Miguel, 10 dez)
+
+- **Exemplo:** o Nova AI Night tem duas trilhas: Builder (equipas até 4, das 12:00 às 22:00, constrói-se) e Hacker (sozinho ou em equipas de 2–3, das 19:00 às 22:00, sem construir). Para o Miguel são dois eventos diferentes.
+- **Hoje:** cada página é um item; o gold marca a trilha principal (Builder: "Join a team of up to 4").
+- **Como:** um campo `tracks[]` num prompt x4 (nome, equipa, horas, o que se faz), e a Sheet com uma linha por trilha. Obriga a extrair tudo outra vez (~1 M tokens, 0 €), por isso fica para depois da adoção.
+
+## T12. Revisão rápida do teste (precisa do Miguel, ~45 min, pode ser às partes)
+
+- **Para o Miguel:** `cd py; uv run radar-py review --db ../out/fase3.db --split test --fast`, abrir `http://127.0.0.1:8765` e, em cada item, ver só `is_hackathon`, `eligibility` e `format` contra o texto, com as convenções da D51. Grava com Ctrl+Enter. Pode parar e continuar quando quiser.
+- **Feito quando:** os 100 itens do teste estão revistos (mais os 9 do dev, são 109 ≥ 100, o mínimo da D30).
+- **Depois:** com a quota do Gemini, `radar-py bakeoff --db ../out/fase3.db --providers gemini --split all` completa o x3. A seguir, `radar-py finalize --db ../out/fase3.db --write` (pp5) mede no teste e adota.

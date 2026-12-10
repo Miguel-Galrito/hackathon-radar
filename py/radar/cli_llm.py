@@ -91,11 +91,21 @@ def cmd_gold_merge(_: argparse.Namespace) -> int:
 
 def cmd_review(args: argparse.Namespace) -> int:
     from radar.enrich import source_text
-    from radar.evals import review
+    from radar.evals import gold, review
 
     conn = db.connect(args.db)
-    texts = {f"{st.source}:{st.source_id}": st for st in source_text.load(conn)}
-    review.serve(review.Store(GOLD_PATH, texts), port=args.port)
+    sts = source_text.load(conn)
+    texts = {f"{st.source}:{st.source_id}": st for st in sts}
+    only = None
+    if args.split != "all":
+        items = gold.load(GOLD_PATH)
+        current = [texts[f"{g.source}:{g.source_id}"] for g in items
+                   if f"{g.source}:{g.source_id}" in texts]  # fmt: skip
+        dev, test = gold.split(current)
+        chosen = dev if args.split == "dev" else test
+        only = {f"{k[0]}:{k[1]}" for k in (getattr(x, "key", x) for x in chosen)}
+    fields = ("is_hackathon", "eligibility", "format") if args.fast else None
+    review.serve(review.Store(GOLD_PATH, texts, only, fields), port=args.port)
     return 0
 
 
@@ -718,6 +728,12 @@ def register(sub, common) -> None:
     p = sub.add_parser("review", help="página local de revisão do gold")
     common(p, perfil=False)
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--split", choices=("all", "dev", "test"), default="all")
+    p.add_argument(
+        "--fast",
+        action="store_true",
+        help="só os campos críticos no formulário: is_hackathon, eligibility e format (D51)",
+    )
     p.set_defaults(func=cmd_review)
 
     p = sub.add_parser("gold-flag", help="marca no gold os desacordos modelo × pré-preenchimento")
@@ -746,7 +762,7 @@ def register(sub, common) -> None:
     p.add_argument("--provider", default="gemini")
     p.add_argument("--a", default="x2", help="versão do prompt mais antiga")
     p.add_argument("--b", default="x3", help="versão do prompt atual")
-    p.add_argument("--pp-version", default="pp2")
+    p.add_argument("--pp-version", default="pp5")
     p.add_argument("--split", choices=("all", "dev", "test"), default="dev")
     p.set_defaults(func=cmd_ensemble_check)
 
@@ -793,7 +809,7 @@ def register(sub, common) -> None:
     p = sub.add_parser("finalize", help="fecho da Fase 3 depois da revisão do Miguel")
     common(p, perfil=False)
     p.add_argument("--prompt-version", default="x3")
-    p.add_argument("--pp-version", default="pp2")
+    p.add_argument("--pp-version", default="pp5")
     p.add_argument("--count-adjudicated", action="store_true")
     p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
     p.set_defaults(func=cmd_finalize)

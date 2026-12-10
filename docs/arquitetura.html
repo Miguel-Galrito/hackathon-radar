@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-PT"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hackathon Radar: arquitetura</title>
+<meta name="claude:search" content="Diagrama animado da arquitetura de um radar de hackathons: as páginas dos eventos passam por um ingest em Go, uma base SQLite, uma LLM com citações verificadas e regras determinísticas até ao ranking, à Sheet e à página pública. Tem um botão que simula um dia de produção, um exemplo real passo a passo, o prompt enviado ao modelo e os números medidos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sala de controlo à noite, técnica e calma, números medidos em evidência.
+   IDEA: um quadro de sinalização de uma rede: os eventos são comboios que passam por agulhas.
+   PICTURE: o diagrama do pipeline, com pontos a percorrê-lo ao vivo.
+   COLOUR and TYPE: plum-black, branco, rosa para o caminho da LLM, dusk para o resto; Inter Tight 300 + Inter.
+   LAYOUT: diagrama a toda a largura no primeiro ecrã, contadores por baixo, depois o exemplo, o prompt e os números. */
+:root{color-scheme:dark;--bg:#1a0f1f;--ink:#f6f0f7;--dim:#b9a9c4;--rose:#ff8fa3;--dusk:#8f7aa8;--panel:#241628;--line:#4a3553}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:300 clamp(32px,5vw,52px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 10px;text-wrap:balance}
+h2{font:500 clamp(24px,3vw,32px)/1.1 "Inter Tight",Inter,sans-serif;margin:0 0 12px;text-wrap:balance}
+p{max-width:70ch;margin:0 0 12px;color:var(--dim)}
+.lede{font-size:17px;color:var(--ink)}
+figure{margin:18px 0 0}svg{display:block;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--dim);margin-top:8px}
+.box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.box.llm{stroke:var(--rose)}.box.hot{stroke:var(--rose);stroke-width:3}
+.t1{fill:var(--ink);font:600 15px Inter,sans-serif}.t2{fill:var(--dim);font:12px Inter,sans-serif}
+.al{fill:var(--dusk);font:12px Inter,sans-serif}
+.edge{stroke:var(--dusk);stroke-width:1.5;fill:none}.edge.llm{stroke:var(--rose)}.edge.dash{stroke-dasharray:5 5}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--rose);background:var(--rose);color:#1a0f1f;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:6px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font:300 clamp(28px,3.6vw,40px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--dim)}
+.steps{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.steps button{flex:none;scroll-snap-align:start;background:transparent;color:var(--ink);border-color:var(--line)}
+.steps button[aria-selected=true]{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:12px}
+pre{overflow-x:auto;background:#120a16;border:1px solid var(--line);border-radius:10px;padding:14px;font:13px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);white-space:pre-wrap;margin:8px 0 0}
+mark{background:rgba(255,143,163,.25);color:var(--ink);padding:0 2px;border-radius:3px}
+.chg{color:var(--rose);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:600;font-size:13px}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}.note{font-size:13px;color:var(--dim)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.dot{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<section class="band">
+<h1>De uma página de evento a uma linha no ranking</h1>
+<p class="lede">Num dia normal chegam 181 páginas com texto. Só 24 mudaram desde ontem, e só essas vão ao Gemini. As outras reutilizam a extração guardada.</p>
+<figure>
+<svg id="map" viewBox="0 0 1060 580" role="img" aria-label="Pipeline: fontes, ingest em Go, SQLite, verificação do hash; se mudou, Gemini, verificação das citações, regras pp5, tabela extractions, ranking, Sheet e página pública. O gold e o bake-off decidem o modelo adotado.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f7aa8"/></marker>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff8fa3"/></marker></defs>
+<g id="edges"></g><g id="nodes"></g><g id="dots"></g>
+</svg>
+<figcaption>Rosa: o caminho de um item que mudou e vai ao modelo. Tracejado: o gold e o bake-off escolhem o modelo e a camada que o ranking usa (<code>adopted.json</code>).</figcaption>
+</figure>
+<div class="controls"><button id="go">Correr um dia</button><button id="slow" class="ghost" aria-pressed="false">Mais devagar</button><span class="note" id="state">Pronto. Os números do fim são os medidos a 9 dez 2026.</span></div>
+<div class="stats" id="stats"></div>
+</section>
+
+<section class="band">
+<h2>Um evento, passo a passo: HackNorth (Devfolio)</h2>
+<p>Exemplo real, com o x3 e a pp5. A LLM acerta quase tudo; a camada de regras corrige três coisas que a citação não prova ou que a convenção decide de outra forma.</p>
+<div class="steps" role="tablist" id="steps"></div>
+<div class="card" id="stepview" role="tabpanel"></div>
+</section>
+
+<section class="band">
+<h2>O que o Gemini recebe</h2>
+<p>Duas mensagens por item: este prompt de sistema (fixo, versão x3) e uma mensagem com o esquema JSON, o nome do evento e o texto limpo da página. A resposta tem de ser JSON válido no esquema; se não for, há uma tentativa de reparação.</p>
+<div class="controls"><button id="copy" class="ghost">Copiar o prompt</button><span class="note" id="copied"></span></div>
+<pre id="prompt">És um extrator de factos sobre hackathons e eventos. Lês o texto de uma página de evento e devolves APENAS um objeto JSON com o esquema dado.
+
+Regras:
+1. Cada campo com valor leva &quot;quote&quot;: um trecho COPIADO À LETRA do texto (não do nome), curto (até 200 caracteres), de uma só frase ou linha. Nunca parafraseies, não juntes pedaços de sítios diferentes e não corrijas erros do texto.
+2. Se o texto não diz, o valor é null e a quote é null. Não adivinhes.
+3. is_hackathon é obrigatório: escolhe sempre value (true/false) e kind, e cita a frase do texto que mais diz o que os participantes fazem. kind &quot;hackathon&quot; e value true se os participantes constroem ou prototipam uma solução e a submetem para avaliação (hackathon, buildathon, datathon, makeathon, game jam). Ideathons só com pitch ou PPT, case studies, quizzes, CTFs e concursos de programação algorítmica são kind &quot;competition&quot; com value false. Meetups, workshops, cursos e conferências têm value false.
+4. eligibility.open_to_portugal: false se é restrito a um país, estado, cidade ou instituição que exclui Portugal; true se diz aberto a todo o mundo; null se não diz. Uma morada ou um prémio noutra moeda não chega para false.
+5. eligibility.partners_only: true só se for só para empregados ou clientes de empresas parceiras; em todos os outros casos, null (nunca false).
+6. trains_models: true só se treinar, afinar ou avaliar modelos de ML (ou usar modelos open-weight) é central. Construir uma app, um site ou um agente que chama uma API de IA é false.
+7. platform.required: só uma tecnologia obrigatória para construir (plataforma, produto, API ou SDK, ex.: &quot;Atlassian Forge&quot;). A plataforma onde te inscreves ou submetes (Devfolio, Unstop, Hack2Skill, GitHub, um portal ou um modelo de PPT) NÃO conta. Temas gerais (IA, Web3) não contam.
+8. how_it_works.summary: em português de Portugal, por palavras tuas, até 240 caracteres.
+9. hours.value: horas de trabalho para um projeto competitivo, só com base no texto (duração do evento ou entregáveis).
+10. format.value: &quot;remote&quot;, &quot;in_person&quot; ou &quot;hybrid&quot;, como o texto diz; location: cidade e país (ou o local) quando é presencial ou híbrido. null se o texto não diz.
+11. prizes.items: um item por prémio que o texto lista, com place (como o texto lhe chama: &quot;1st&quot;, &quot;Winner&quot;, &quot;Best AI hack&quot;), amount (só o número: &quot;₹1,00,000&quot; é 100000, &quot;$5k&quot; é 5000), currency (ISO 4217: USD, EUR, INR…), cash (false para créditos, brindes, estágios ou goodies) e quote (a linha desse prémio). Se o texto dá a divisão por lugares, lista só a divisão (não somes nem acrescentes o total). Se só dá o total, um item com place &quot;Total&quot;. Sem prémios no texto, items vazio.
+12. sponsors.names: as empresas ou organizações apresentadas como patrocinadoras ou parceiras (sponsor, partner, powered by), escritas como no texto. A instituição que organiza só entra se também for apresentada como patrocinadora. quote: a frase ou linha onde aparecem.</pre>
+<pre>Esquema JSON:
+{ is_hackathon, eligibility, team, platform, trains_models, travel,
+  how_it_works, hours, format, prizes.items[], sponsors.names[] }   ← cada campo com "quote"
+
+Nome do evento: HackNorth: Polar Edition
+
+Texto:
+&lt;&lt;&lt;
+(texto limpo da página, sem HTML nem imagens)
+&gt;&gt;&gt;</pre>
+</section>
+
+<section class="band">
+<h2>Como se sabe que funciona</h2>
+<p>Gold de 150 eventos marcados à mão e por um juiz, dividido em dev (50, para afinar) e teste (100, para medir uma vez). Regra de adoção pré-registada: campos críticos com exatidão de pelo menos 90% e limite inferior do IC de Wilson de pelo menos 80%.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Medição</th><th>Onde</th><th>Resultado</th><th>Fonte</th></tr></thead><tbody id="nums"></tbody></table></div>
+<p class="note" style="margin-top:12px">O que falta para adotar o Gemini: as 16 extrações x3 do teste que ficaram noutro PC (ou a quota de amanhã) e a medição final no teste com o gold corrigido.</p>
+</section>
+
+<script>
+{
+const N=[ // id, x, y, w, h, título, subtítulo, llm?
+ ["A",30,60,170,90,"Fontes","Devfolio · Unstop · Zindi · MLH · Luma…"],
+ ["B",260,60,190,90,"Ingest (Go)","1 pedido/s por host · robots.txt"],
+ ["C",510,60,190,90,"SQLite","raw_snapshots · hackathons · runs"],
+ ["D",760,60,190,90,"content_hash mudou?","idempotência"],
+ ["S",960,190,90,90,"Igual","0 chamadas"],
+ ["E",760,250,190,90,"Gemini x3","JSON com citações",1],
+ ["F",510,250,190,90,"Citações à letra","valor sem prova → null",1],
+ ["G",260,250,190,90,"Regras pp5","convenções · abstenção",1],
+ ["H",30,250,170,90,"extractions","1 linha por versão"],
+ ["I",30,450,170,90,"Ranking","€ ÷ inscritos ÷ horas"],
+ ["J",260,450,190,90,"Google Sheet","linhas A–T · Extras"],
+ ["K",510,450,190,90,"Página pública","só factos e link"],
+ ["L",760,450,190,90,"Gold e bake-off","dev 50 · teste 100 · D30"]];
+const P=Object.fromEntries(N.map(n=>[n[0],{x:n[1]+n[3]/2,y:n[2]+n[4]/2,n}]));
+const E=[["A","B","List"],["B","C","upsert"],["C","D","texto"],["D","S","não"],["D","E","sim",1],
+ ["E","F","JSON",1],["F","G","provado",1],["G","H","grava",1],["H","I","extração adotada"],["I","J","linhas"],["J","K","só factos"],["L","E","adopted.json",0,1]];
+const ns="http://www.w3.org/2000/svg",g=id=>document.getElementById(id);
+const el=(t,a,txt)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;return e};
+function edgePts(a,b){const A=P[a],B=P[b],h=A.n[4]/2,w=A.n[3]/2,hb=B.n[4]/2,wb=B.n[3]/2;
+ if(A.y===B.y){const s=Math.sign(B.x-A.x);return [[A.x+s*w,A.y],[B.x-s*wb,B.y]]}
+ if(A.x===B.x){const s=Math.sign(B.y-A.y);return [[A.x,A.y+s*h],[B.x,B.y-s*hb]]}
+ return [[A.x+w,A.y],[B.x,A.y],[B.x,B.y-hb]]}
+for(const [a,b,lab,llm,dash] of E){const pts=edgePts(a,b);
+ g("edges").append(el("polyline",{points:pts.map(p=>p.join(",")).join(" "),class:"edge"+(llm?" llm":"")+(dash?" dash":""),"marker-end":`url(#${llm?"arr":"ar"})`}));
+ const m=pts[Math.floor((pts.length-1)/2)],m2=pts[Math.floor((pts.length-1)/2)+1];
+ const vertical=m[0]===m2[0];g("edges").append(el("text",{x:(m[0]+m2[0])/2+(vertical?8:0),y:(m[1]+m2[1])/2-(vertical?0:8),class:"al","text-anchor":vertical?"start":"middle"},lab))}
+for(const [id,x,y,w,h,t,s,llm] of N){const gr=el("g",{id:"n"+id});
+ gr.append(el("rect",{x,y,width:w,height:h,rx:10,class:"box"+(llm?" llm":"")}));
+ gr.append(el("text",{x:x+12,y:y+36,class:"t1"},t));
+ const words=s.split(" "),lines=[""];for(const wd of words){if((lines.at(-1)+" "+wd).length>(w/7.2))lines.push(wd);else lines[lines.length-1]=(lines.at(-1)+" "+wd).trim()}
+ lines.slice(0,2).forEach((l,i)=>gr.append(el("text",{x:x+12,y:y+58+i*15,class:"t2"},l)));g("nodes").append(gr)}
+
+const ROUTE_CHG=["A","B","C","D","E","F","G","H","I","J"],ROUTE_SAME=["A","B","C","D","S"];
+function poly(route){let pts=[[P[route[0]].x,P[route[0]].y]];for(let i=0;i<route.length-1;i++){const a=P[route[i]],b=P[route[i+1]];
+ if(a.x!==b.x&&a.y!==b.y)pts.push([b.x,a.y]);pts.push([b.x,b.y])}
+ const seg=[];let L=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push([pts[i-1],pts[i],L,d]);L+=d}return {seg,L}}
+const RC=poly(ROUTE_CHG),RS=poly(ROUTE_SAME);
+const at=(r,t)=>{const d=t*r.L;for(const [a,b,s,l] of r.seg)if(d<=s+l){const f=(d-s)/l;return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}return r.seg.at(-1)[1]};
+
+const STATS=[["lidos","páginas com texto"],["iguais","iguais: extração guardada"],["llm","chamadas ao Gemini"],["cit","citações verificadas"],["pp","campos mudados pela pp5"],["open","abertos no ranking"]];
+const FINAL={lidos:181,iguais:157,llm:24,cit:"98%",pp:"≈1 por item",open:37};
+const cnt={lidos:0,iguais:0,llm:0,cit:"—",pp:0,open:"—"};
+function draw(){g("stats").innerHTML=STATS.map(([k,l])=>`<div class="stat"><b>${cnt[k]}</b><span>${l}</span></div>`).join("")}draw();
+let running=false,slow=false;
+g("slow").onclick=()=>{slow=!slow;g("slow").setAttribute("aria-pressed",slow);g("slow").textContent=slow?"Velocidade normal":"Mais devagar"};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function finish(){Object.assign(cnt,FINAL);draw();g("state").textContent="Fim do dia: 24 chamadas, 0 € (quota gratuita), p95 de 10,8 s por item.";running=false;g("go").disabled=false}
+g("go").onclick=()=>{if(running)return;running=true;g("go").disabled=true;Object.assign(cnt,{lidos:0,iguais:0,llm:0,cit:"—",pp:0,open:"—"});draw();g("dots").innerHTML="";
+ if(reduce){finish();return}
+ const changed=new Set();while(changed.size<24)changed.add(Math.floor(Math.random()*181));
+ const dots=[];let spawned=0,last=performance.now(),acc=0;g("state").textContent="A correr: os itens entram pela esquerda.";
+ function frame(now){const dt=Math.min(50,now-last);last=now;acc+=dt;const gap=slow?140:45,speed=slow?0.00018:0.00045;
+  while(acc>gap&&spawned<181){acc-=gap;const c=changed.has(spawned);const d=el("circle",{r:c?6:4,class:"dot",fill:c?"#ff8fa3":"#b9a9c4",opacity:c?1:.7});g("dots").append(d);dots.push({d,c,t:0,done:false});spawned++;cnt.lidos++}
+  for(const o of dots){if(o.done)continue;o.t+=dt*speed*(o.c?0.75:1.3);const r=o.c?RC:RS;
+   if(o.t>=1){o.done=true;o.d.remove();if(o.c){cnt.llm++;cnt.pp+=1}else cnt.iguais++;continue}
+   const [x,y]=at(r,o.t);o.d.setAttribute("cx",x);o.d.setAttribute("cy",y)}
+  draw();if(dots.every(o=>o.done)&&spawned>=181)return finish();requestAnimationFrame(frame)}
+ requestAnimationFrame(frame)};
+
+const STEPS=[
+ ["1. Texto","A página do Devfolio, limpa (1 941 caracteres). O ingest já deu: presencial, 1 416 USD.",
+  `HackNorth is a 24-hour hybrid hackathon jointly organised by IEEE SSCS VIT Chennai and the AI Club VIT Chennai.
+Format: <mark>Hybrid. Build online or on campus, with an in-person final review.</mark>
+…
+18 Dec, Offline Review: Every team must present in person at Kamaraj Auditorium.
+Remote teams must be able to attend the offline review on 18 December.`],
+ ["2. Gemini","A resposta do modelo (x3), cada campo com a sua citação.",
+  `is_hackathon: true (hackathon)   "HackNorth is a 24-hour hybrid hackathon…"
+eligibility:  students_ok true, open_to_portugal true   "Students from any college can participate."
+format:       hybrid · Kamaraj Auditorium, VIT Chennai   "Format: Hybrid. Build online or on campus…"
+hours:        24   "HackNorth is a 24-hour hybrid hackathon"
+sponsors:     IEEE SSCS VIT Chennai, AI Club VIT Chennai   "…jointly organised by…"`],
+ ["3. Citações","O código procura cada citação à letra no texto (sem Markdown nem espaços extra). Aqui todas existem, por isso nenhum valor cai.",
+  `is_hackathon ✓   eligibility ✓   format ✓   hours ✓   sponsors ✓ (cada nome também aparece no texto)`],
+ ["4. Regras pp5","Três mudanças, cada uma com o nome da regra que a fez:",
+  `<span class="chg">open_pt_true_needs_world</span>  open_to_portugal true → null
+   "Students from any college" não diz "aberto ao mundo".
+<span class="chg">format_offline_final_in_person</span>  hybrid → in_person
+   a final é presencial e obrigatória: "Build online or on campus, with an in-person final review"
+<span class="chg">sponsors_drop_text_organizer</span>  [IEEE SSCS VIT Chennai, AI Club VIT Chennai] → []
+   são quem organiza ("jointly organised by"), não patrocinadores.`],
+ ["5. Ranking","O ingest já o dava como presencial, por isso o ranking pessoal tira-o por distância e ele não entra na página. Aqui a pp5 só põe a extração a concordar com o ingest; nos eventos em que o ingest não diz o formato, é a extração que decide.",
+  `estado: não elegível · motivo: "presencial fora de Lisboa" (distance)
+llm_format: in_person · Kamaraj Auditorium, VIT Chennai`]];
+let cur=0;
+function showStep(i){cur=i;g("steps").innerHTML=STEPS.map((s,j)=>`<button role="tab" aria-selected="${j===i}" data-i="${j}">${s[0]}</button>`).join("");
+ g("stepview").innerHTML=`<p style="color:var(--ink)">${STEPS[i][1]}</p><pre>${STEPS[i][2]}</pre>`}
+g("steps").addEventListener("click",e=>{const b=e.target.closest("button");if(b)showStep(+b.dataset.i)});
+g("steps").addEventListener("keydown",e=>{if(e.key==="ArrowRight")showStep(Math.min(STEPS.length-1,cur+1));if(e.key==="ArrowLeft")showStep(Math.max(0,cur-1))});
+showStep(0);
+
+const NUMS=[["is_hackathon (crítico)","teste, x3 + pp2","95% [89–98]","D45"],["eligibility (crítico)","teste, x3 + pp2","92% [85–96]","D45"],
+ ["prémio total","teste, x3 + pp2","99%","D45"],["citações válidas","teste","98%","D45"],["tempo por item (p95)","teste","10,8 s","D45"],
+ ["format, com as tuas convenções","dev, x3 + pp5","98% (era 84%)","D51"],["eligibility, com as tuas convenções","dev, x3 + pp5","88% (era 84%)","D51"],
+ ["juiz LLM × Miguel","20 decisões sorteadas","13 de 20 (65%)","T3"],["chamadas num dia","ingest de 9 dez","24 de 181","D50"]];
+g("nums").innerHTML=NUMS.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+g("copy").onclick=async()=>{try{await navigator.clipboard.writeText(g("prompt").textContent);g("copied").textContent="Copiado."}catch{g("copied").textContent="O browser não deixou copiar; seleciona o texto à mão."}};
+}
+</script>
+</body></html>

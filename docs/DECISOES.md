@@ -704,3 +704,21 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - **2 erros:** um hackathon chamado "competition" (a citação descreve equipas a construir protótipos) e um `open_to_portugal=false` vindo de "All people other than from NIT Trichy can participate" (uma exclusão, que abre o evento).
   - Precisão estimada da exclusão nesta amostra: 18 de 20 **[M]**. Os 2 erros e um terceiro ("Patrocínio: Unstop", a plataforma como patrocinador) passaram ao melhorador como candidatos a pp4 (D49), com as mesmas regras do dev.
   - **Correção (D49):** os 2 itens errados (`unstop:1847928`, `unstop:1821495`) **são do teste**, não de fora do gold, como se escreveu primeiro. Olhar para eles foi uma fuga do teste: se a pp4 for medida no teste, reporta-se com e sem esses 2 itens. A pp4 deu +0 no dev e ficou fora da versão por omissão. O "Patrocínio: Unstop" está certo pela D42 ("Powered by: Unstop"); esconder a plataforma seria uma escolha de apresentação.
+
+## D51. A revisão do Miguel (T3), as convenções do gold e a pp5 (10 dez 2026)
+
+- **Juiz × Miguel (T3):** 13 de 20 campos ★ iguais, **65% [43–82]** **[M]**. O Miguel desfez 5 de 16 escolhas "pre" e 2 de 3 escolhas "gemini": não há sinal de auto-preferência, o juiz é só fraco nos campos subjetivos (3 de 6 em `trains_models`). **Decisão: os itens adjudicados pelo juiz não contam como revistos para a D30** (`--count-adjudicated` não se usa).
+- **Convenções decididas pelo Miguel** (aplicadas a todo o gold; 69 mudanças, todas as citações verificadas à letra; cópia antes em `dados/gold/gold.depois-revisao.jsonl`):
+  1. **Formato:** se a final presencial é obrigatória, é `in_person` ("Online Prelims + Offline Finale"); `hybrid` só quando se pode participar até ao fim online. Um local sozinho ("Kolkata, India") também é `in_person` (proposta; o Miguel não se opôs). 42 itens.
+  2. **Portugal:** um evento online, ou híbrido em que se participa online, sem restrição **geográfica** escrita, é `open_to_portugal = true`. Uma restrição de público ("só estudantes") não exclui Portugal. 24 itens.
+  3. **`trains_models`:** construir uma app ou um agente com IA continua `false` (CLAUDE.local). 3 itens da revisão voltaram a `false`.
+  4. **`is_hackathon`:** o AI Hacking Lisbon e o OpenCode ficam `value=true` (entram no ranking), como o Miguel marcou. CTFs, ideathons e desafios de design com `false` passam a **"Extra"** na Sheet (fora do ranking e da página, só enquanto o prazo não passou).
+  5. **`hours`:** em eventos de vários dias, as horas são de trabalho estimado (é o que o Miguel já fazia; o teto de 48 h da pp1 bate com isto).
+  6. **`travel` e `platform`:** ficam como o Miguel marcou.
+  7. **Prompt:** adota-se o x3 (o x2 acerta um pouco mais nos campos antigos, mas não tem prémios, patrocinadores nem formato; D49).
+- **pp5 = pp2 + 2 regras** que implementam as convenções 1 e 2 na saída da LLM:
+  - `format_offline_final_in_person`: `hybrid` → `in_person` quando o texto põe a final num local físico, e não diz que a final (ou parte dos participantes) é online; a citação nova é a frase do texto;
+  - `open_pt_online_unrestricted`: `null` → `true` quando o evento é online (pela LLM ou pelo ingest) e a restrição, se houver, não nomeia um lugar.
+  - **No dev (x3, 50 itens), contra o gold novo:** `format` 84% → **98%** (+7), `open_to_portugal` 92% → 96% (+2), `eligibility` 84% → 88% (+2), 0 itens estragados **[M]**. Passa o limiar de 3: **a pp5 é a versão por omissão** (`PP_VERSION`, `finalize`). O teste mede-se uma vez, no fecho.
+- **Base do outro PC (T10):** a pen tinha só a cópia de 9 dez às 15:06 (antes da T9). As 16 extrações x3 do teste que faltam aqui fazem-se com a quota do Gemini, que estava esgotada a 10 dez às 00:20 (`Retry-After` de 7 h 24 min).
+- **Falta para a D30:** ≥100 itens revistos por um humano. Há 21 (12 no teste). Para isso há a revisão rápida: `radar-py review --split test --fast` mostra só os 88 itens do teste por rever e só `is_hackathon`, `eligibility` e `format` (~30 s cada). Os outros campos guardam-se como estavam.

@@ -76,7 +76,8 @@ class Ranked:
     score: float | None = None
     rank: int | None = None
     reason: str | None = None  # motivo do estado (para "Não elegível (…)", "Não vais (…)")
-    # Tipo do motivo de "ineligible": exclusion (perfil), level, format, distance, text, llm.
+    # Tipo do motivo de "ineligible": exclusion (perfil), level, format, distance, text, llm,
+    # extra (competição que não é hackathon: vai para a Sheet como "Extra", D51).
     reason_kind: str | None = None
     notes: list[str] = field(default_factory=list)
     prize_eur: float | None = None
@@ -254,6 +255,10 @@ def _apply_extraction_notes(r: Ranked, ex: Extraction, p: Profile) -> None:
 def _ineligible_by_extraction(ex: Extraction) -> tuple[str, str] | None:
     """As regras da LLM só tiram um item com um valor explícito e citado."""
     if ex.is_hackathon.value is False:
+        if ex.is_hackathon.kind == "competition":
+            # CTFs, ideathons, desafios de design: fora do ranking, mas na Sheet como
+            # "Extra" (decisão do Miguel, D51). Meetups e workshops ficam de fora.
+            return ("extra", "competição, não é hackathon")
         return ("llm", f"não é hackathon ({ex.is_hackathon.kind or 'outro'})")
     e = ex.eligibility
     if e.open_to_portugal is False:

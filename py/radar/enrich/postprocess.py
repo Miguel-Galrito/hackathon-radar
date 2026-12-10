@@ -31,7 +31,7 @@ from radar.enrich.source_text import norm
 if TYPE_CHECKING:
     from radar.db import Item
 
-PP_VERSION = "pp2"
+PP_VERSION = "pp5"
 
 
 @dataclass(frozen=True)
@@ -147,6 +147,26 @@ _COMPETITION_WORDS = re.compile(
 # projects or prototypes") não prova que não seja um hackathon: abstém-se (null).
 _BUILD_VERB = re.compile(
     r"\b(build|builds|building|built|develop\w*|prototyp\w*|coding|construir|desenvolv\w+)\b"
+)
+
+
+# ── Formato e Portugal (pp5, D51) ─────────────────────────────────────────────
+
+# Convenção do Miguel: se a final presencial é obrigatória, é in_person; "hybrid" só
+# quando se pode participar até ao fim online. Uma frase do texto que põe a final
+# (ou a ronda 2) num local físico prova a final presencial.
+_PRESENCE = r"(?:offline|on-campus|on campus|on-ground|on-site|in-person|in person)"
+_FINAL = r"(?:final|finale|round 2|grand finale|final review)"
+_OFFLINE_FINAL = re.compile(
+    rf"[^.\n]*(?:{_PRESENCE}[^.\n]{{0,40}}{_FINAL}|{_FINAL}[^.\n]{{0,40}}{_PRESENCE}|"
+    rf"(?:shortlisted|finalist|top \d+)[^.\n]{{0,60}}(?:invited to|come to|travel to))[^.\n]*",
+    re.I,
+)
+# Mas não quando o texto diz que a final (ou parte dos participantes) é online.
+_ONLINE_FINAL = re.compile(
+    r"hybrid finale|final[^.\n]{0,40}\bhybrid\b|online mode for|in online mode|"
+    r"online for non|participate (?:online|remotely) in the final",
+    re.I,
 )
 
 
@@ -274,6 +294,12 @@ RULESETS["pp4"] = RULESETS["pp3"] + (
     "open_pt_false_not_exclusion",
     "competition_that_builds_abstains",
 )
+# pp5 (D51): as convenções que o Miguel decidiu a 10 dez, depois de rever o gold.
+# Parte da pp2 (a última medida no teste); a pp3 e a pp4 não entram.
+RULESETS["pp5"] = RULESETS["pp2"] + (
+    "format_offline_final_in_person",
+    "open_pt_online_unrestricted",
+)
 RULES = RULESETS[PP_VERSION]
 
 
@@ -362,6 +388,36 @@ def apply(
         and not _DELIVERABLE.search(_fold(tm.get("quote")))
     ):
         set_("trains_false_needs_deliverable", "trains_models.value", None)
+
+    fm = data["format"]
+    if (
+        "format_offline_final_in_person" in on
+        and fm.get("value") == "hybrid"
+        and text
+        and not _ONLINE_FINAL.search(text)
+    ):
+        m = _OFFLINE_FINAL.search(text)
+        if m:
+            set_("format_offline_final_in_person", "format.value", "in_person")
+            set_("format_offline_final_in_person", "format.quote", m.group(0).strip()[:200])
+
+    el = data["eligibility"]
+    if (
+        "open_pt_online_unrestricted" in on
+        and el.get("open_to_portugal") is None
+        # Uma restrição de público ("só estudantes") não exclui Portugal; uma de lugar sim.
+        and not _PLACE_WORD.search(_fold(el.get("restricted_to")))
+        and not _PLACE_NAME.search(el.get("restricted_to") or "")
+        and (
+            fm.get("value") in ("remote", "hybrid")
+            or (fm.get("value") is None and item is not None and item.format == "remote")
+        )
+        and (el.get("quote") or fm.get("quote"))
+    ):
+        # Convenção do Miguel (D51): online e sem restrição escrita → pode participar.
+        if not el.get("quote"):
+            set_("open_pt_online_unrestricted", "eligibility.quote", fm["quote"])
+        set_("open_pt_online_unrestricted", "eligibility.open_to_portugal", True)
 
     names = list(data["sponsors"].get("names") or [])
     if names:

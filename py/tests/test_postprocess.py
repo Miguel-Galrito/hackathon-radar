@@ -204,8 +204,12 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
 
 
 def test_rules_list_matches_the_version() -> None:
-    """Mudar as regras obriga a uma versão nova; as antigas não mudam (D44, D45)."""
-    assert postprocess.PP_VERSION == "pp2"
+    """Mudar as regras obriga a uma versão nova; as antigas não mudam (D44, D45, D51)."""
+    assert postprocess.PP_VERSION == "pp5"
+    assert postprocess.RULESETS["pp5"] == postprocess.RULESETS["pp2"] + (
+        "format_offline_final_in_person",
+        "open_pt_online_unrestricted",
+    )
     assert postprocess.RULESETS["pp1"] == (
         "partners_false_to_null",
         "timeboxed_hackathon",
@@ -220,7 +224,7 @@ def test_rules_list_matches_the_version() -> None:
         "sponsors_drop_text_organizer",
         "sponsors_name_variant",
     )
-    assert postprocess.RULESETS["pp2"] == postprocess.RULES
+    assert postprocess.RULESETS["pp5"] == postprocess.RULES
 
 
 # ── Patrocinadores (pp2) ─────────────────────────────────────────────────────
@@ -409,4 +413,62 @@ def test_pp4_is_not_the_default() -> None:
         "open_pt_false_not_exclusion",
         "competition_that_builds_abstains",
     )
-    assert postprocess.PP_VERSION == "pp2"
+    assert postprocess.PP_VERSION == "pp5"  # a pp4 não entrou; a pp5 parte da pp2 (D51)
+
+
+# ── pp5 (D51): convenções do Miguel para o formato e Portugal ─────────────────
+
+FINAL_TEXT = "Round 1 is online. Round 2: 24-Hour Offline Finale on Campus at VIT Chennai."
+
+
+def test_hybrid_with_offline_final_is_in_person() -> None:
+    e = ex(format={"value": "hybrid", "location": "Chennai", "quote": "Round 1 is online"})
+    out, ch = run(e, text=FINAL_TEXT, rule="format_offline_final_in_person")
+    assert out.format.value == "in_person"
+    assert "Offline Finale" in out.format.quote and [c.field for c in ch][0] == "format.value"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Round 1 online. Hybrid Finale at AIT Pune.",
+        "The final round will be conducted in a hybrid format (online and offline).",
+        "Strictly offline on-campus for MUJ participants; online for non-MUJ participants.",
+        "Kickoff online. Build online for 7 days.",  # sem final presencial
+    ],
+)
+def test_hybrid_stays_when_final_can_be_online(text: str) -> None:
+    e = ex(format={"value": "hybrid", "location": "x", "quote": "x"})
+    out, ch = run(e, text=text, rule="format_offline_final_in_person")
+    assert out.format.value == "hybrid" and not ch
+
+
+def test_online_and_unrestricted_is_open_to_portugal() -> None:
+    e = ex(
+        format={"value": "remote", "quote": "Over 36 hours online"},
+        eligibility={
+            "restricted_to": "PhD scholars and advanced students",
+            "quote": "PhD scholars",
+        },
+    )
+    out, _ = run(e, rule="open_pt_online_unrestricted")
+    assert out.eligibility.open_to_portugal is True
+    # Sem formato na LLM, vale o do ingest; a citação passa a ser a do formato se faltar.
+    e = ex(eligibility={"students_ok": True, "quote": "Students are welcome"})
+    out, _ = run(e, item=make_item("1", format="remote"), rule="open_pt_online_unrestricted")
+    assert out.eligibility.open_to_portugal is True
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"format": {"value": "in_person", "quote": "Venue: Pune"}},
+        {"format": {"value": "remote", "quote": "online"},
+         "eligibility": {"restricted_to": "Students across India", "quote": "across India"}},
+        {"format": {"value": "remote", "quote": "online"},
+         "eligibility": {"open_to_portugal": False, "quote": "Only citizens of India"}},
+    ],
+)  # fmt: skip
+def test_portugal_not_set_when_in_person_or_place_restricted(kw) -> None:
+    out, _ = run(ex(**kw), rule="open_pt_online_unrestricted")
+    assert out.eligibility.open_to_portugal is not True

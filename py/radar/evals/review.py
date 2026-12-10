@@ -22,15 +22,27 @@ from radar.evals import gold
 class Store:
     """O gold em memória, guardado no ficheiro a cada gravação."""
 
-    def __init__(self, path: Path, texts: dict[str, SourceText]):
+    def __init__(
+        self,
+        path: Path,
+        texts: dict[str, SourceText],
+        only: set[str] | None = None,
+        fields: tuple[str, ...] | None = None,
+    ):
         self.path = path
         self.texts = texts
+        # `only`: os ids a mostrar (ex.: só o teste); `fields`: os campos do formulário
+        # (modo rápido, D51). Os campos escondidos guardam-se como estavam.
+        self.only = only
+        self.fields = fields
         self.lock = threading.Lock()
         self.items = {f"{g.source}:{g.source_id}": g for g in gold.load(path)}
 
     def listing(self) -> list[dict]:
         out = []
         for gid, g in self.items.items():
+            if self.only is not None and gid not in self.only:
+                continue
             st = self.texts.get(gid)
             out.append(
                 {
@@ -100,7 +112,8 @@ def make_handler(store: Store):
 
         def do_GET(self):  # noqa: N802
             if self.path == "/":
-                self._send(200, PAGE.encode(), "text/html; charset=utf-8")
+                page = PAGE.replace("const ONLY=null;", f"const ONLY={json.dumps(store.fields)};")
+                self._send(200, page.encode(), "text/html; charset=utf-8")
             elif self.path == "/api/items":
                 self._json(200, store.listing())
             elif self.path.startswith("/api/items/"):
@@ -189,6 +202,7 @@ const SPEC={
  team:[["min","int"],["max","int"]],platform:[["required","str"]],
  trains_models:[["value","bool"]],travel:[["value","bool"]],
  how_it_works:[["summary","text"]],hours:[["value","int"]]};
+const ONLY=null;
 let items=[],cur=null,text="";
 const norm=s=>(s||"").replace(/[‘’]/g,"'").replace(/[“”]/g,'"')
  .replace(/[–—]/g,"-").replace(/\s+/g," ").trim().toLowerCase();
@@ -212,7 +226,7 @@ function input(f,k,t,v){const val=v==null?"":v;
 function renderForm(){const L=cur.labels;let h=`<div class="hint">${cur.reviewed?"Revisto.":"Por rever."}
  A citação tem de existir à letra no texto (fica verde).</div>`+
  (cur.problems||[]).map(x=>`<div class="hint warn">Nota: ${esc(x)}</div>`).join("");
- for(const f in SPEC){const v=L[f]||{};h+=`<fieldset><legend>${f}</legend>`;
+ for(const f in SPEC){const v=L[f]||{};h+=`<fieldset${ONLY&&!ONLY.includes(f)?' hidden':''}><legend>${f}</legend>`;
   for(const [k,t] of SPEC[f])h+=`<label><span>${k}</span>${input(f,k,t,v[k])}</label>`;
   h+=`<label><span>quote</span><textarea class="q" name="${f}.quote">${esc(v.quote||"")}</textarea></label></fieldset>`}
  h+=`<label><span>notas</span><input name="notes" value="${esc(cur.notes||"")}"></label>

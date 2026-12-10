@@ -122,6 +122,8 @@ def status_text(r: Ranked) -> str:
         return "Fechado"
     if s == "past":
         return "Já passou"
+    if s == "ineligible" and r.reason_kind == "extra":
+        return f"Extra: {r.reason}"
     if s == "ineligible":
         return f"Não elegível ({r.reason})"
     if s == "unavailable":
@@ -542,6 +544,9 @@ _APPEND_STATUSES = ("open", "closing", "closed", "unavailable", "declined")
 def appendable(r: Ranked) -> bool:
     if r.status in _APPEND_STATUSES:
         return True
+    if r.status == "ineligible" and r.reason_kind == "extra":
+        # Extras (D51): só enquanto o prazo não passou.
+        return r.days_left is None or r.days_left >= 0
     return r.status == "ineligible" and r.reason_kind == "exclusion"
 
 

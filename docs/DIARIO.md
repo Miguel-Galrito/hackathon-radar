@@ -156,3 +156,10 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **Novos comandos:** `judge-agreement` (juiz × Miguel nas ★, por lado escolhido), `finalize` (concordância → bake-off → adoção → ranking, página e Sheet) e a variável `RADAR_ADOPTED` (pré-visualização). Fotografia do gold antes da revisão em `dados/gold/gold.antes-revisao.jsonl`.
 - **Pré-visualização com o Gemini adotado:** 49 eventos na página (69 hoje), 50 → 37 abertos. A auditoria das 20 exclusões novas deu 18 certas e 2 erradas **[M]**. Os 2 erros eram itens do teste (fuga registada na D49/D50). As regras pp4 deram +0 no dev e não entram; a plataforma como patrocinador está certa pela D42. Prints em `dados/prints/2026-12-09-site-{atual,preview}.png` (privados).
 - **Pesquisa de literatura** (agente): auto-preferência de juízes, abstenção seletiva, reutilização do holdout, Wilson e McNemar. As referências estão em `docs/LINKS.md`. A mais acionável: medir a auto-preferência do juiz pelo lado que o Miguel desfaz nas ★ (o juiz escolheu o lado Claude em 81% dos casos).
+
+## 10 dez 2026 (madrugada): revisão do Miguel e pp5 (D51)
+
+- **Defeito apanhado antes de estragar:** a página de revisão gravava só os campos do formulário e apagava os prémios, os patrocinadores e o formato do item. Foi corrigido antes da primeira gravação; confirmou-se que os 21 itens revistos ficaram com esses campos intactos **[M]**.
+- **T3:** o Miguel reviu 21 itens. Juiz × Miguel: 65% **[M]**, por isso o juiz não conta para a D30. Convenções novas (formato com final presencial, Portugal "online e livre", extras) aplicadas ao gold e à pp5: `format` no dev 84% → 98% **[M]**.
+- **Quota do Gemini esgotada** (volta ~08:00); a pen não tinha a base do outro PC.
+- **Artefacto:** `docs/arquitetura.html`, com o diagrama animado de um dia de produção, um exemplo real (HackNorth) e o prompt. Também está publicado como artefacto privado do Miguel.

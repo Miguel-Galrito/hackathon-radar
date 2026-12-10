@@ -390,3 +390,36 @@ def test_adoption_env_override(tmp_path, monkeypatch) -> None:
     assert (a.adopted, a.prompt_version, a.postprocess) == ("gemini", "x3", "pp2")
     monkeypatch.delenv("RADAR_ADOPTED")
     assert adoption.load().adopted is None  # o adopted.json versionado
+
+
+def test_competition_goes_to_sheet_as_extra() -> None:
+    from radar.enrich.schema import Extraction
+    from radar.publish import sheet
+    from radar.rank import Ranked, _ineligible_by_extraction
+
+    ctf = Extraction.model_validate(
+        {"is_hackathon": {"value": False, "kind": "competition", "quote": "a CTF"}}
+    )
+    meet = Extraction.model_validate(
+        {"is_hackathon": {"value": False, "kind": "meetup", "quote": "a meetup"}}
+    )
+    assert _ineligible_by_extraction(ctf) == ("extra", "competição, não é hackathon")
+    assert _ineligible_by_extraction(meet)[0] == "llm"
+    from tests.conftest import make_item
+
+    r = Ranked(item=make_item("1"), status="ineligible", reason_kind="extra",
+               reason="competição, não é hackathon", days_left=5)  # fmt: skip
+    assert sheet.appendable(r) and sheet.status_text(r) == "Extra: competição, não é hackathon"
+    r.days_left = -1
+    assert not sheet.appendable(r)
+
+
+def test_review_fast_mode_filters_items_and_fields(tmp_path) -> None:
+    path = tmp_path / "gold.jsonl"
+    gold.save(path, [gold.GoldItem("s", "1", "h", {}), gold.GoldItem("s", "2", "h", {})])
+    texts = {f"s:{i}": SourceText("s", str(i), "h", "Nome", "Teams of 2-4.") for i in (1, 2)}
+    store = review.Store(path, texts, only={"s:2"}, fields=("eligibility",))
+    assert [i["id"] for i in store.listing()] == ["s:2"]
+    from radar.evals.review import make_handler
+
+    assert "const ONLY=null;" in review.PAGE and make_handler(store)

@@ -177,3 +177,4 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **pp7** (afinada só no dev): `format` 60% → 92% e `eligibility` 86% → 92% no dev **[M]**.
 - **Teste (uma vez):** `is_hackathon` 100%, `eligibility` **88%** (< 90%: não passa a D30), `format` 89%, citações 99%, p95 8,3 s **[M]**. Nada adotado. Próximo: T13.
 - **Incidente evitado:** o servidor de revisão ficou aberto enquanto o gold era reescrito, e uma gravação na página teria apagado o gold novo. Parei-o antes de alguém gravar.
+- **12 dez (noite), D57:** x4 extraído nos 150 itens (0 €). O x4+pp8 dá `is_hackathon` 99%, `eligibility` 92%, `format` 94% e p95 3,2 s nos 150 de afinação **[M]**. É o candidato para o teste novo; nada adotado. Descoberta: o x4 citava o nome do evento em vez do texto (8 itens), e a pp8 corrige-o.

@@ -825,3 +825,31 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - **Ganhos da camada pp7 sobre o Gemini sozinho, no teste:** `eligibility` +11 pp, `format` +39 pp, `sponsors` +38 pp, e "restrito, exclui PT" com precisão de 80% → 91%.
   - O "juiz × humano 17 de 20" que o `finalize` imprime já não mede o juiz contra o Miguel: nos itens revistos, o formato e o Portugal foram reescritos no significado v3. O número válido é o da D51 (13 de 20, 65%).
   - Como pré-registado, **estes 100 itens já não servem para afinar**. A próxima medição precisa de um conjunto de teste novo.
+
+## D57. Prompt x4 e camada pp8: o candidato para o teste novo (12 dez 2026)
+
+- **O quê:** o x4 (commit b1725bb) põe no próprio prompt as regras do guia v3 (D55). Foi extraído nos 150 itens do gold: 150 chamadas, 150 ok, 0 €. Mede-se contra o gold v3 nos 150 itens (`--split all`). **Não é um teste**: os 100 do teste antigo foram usados na D56 e agora servem para afinar.
+- **Resultados (150 itens, offline) [M]:**
+
+| | x3+pp7 | x4 | x4+pp2 | x4+pp7 | **x4+pp8** |
+|---|---|---|---|---|---|
+| `is_hackathon` ⭐ | **99%** | 93% | 93% | 94% | **99% [96–100]** |
+| `eligibility` ⭐ | 89% | 84% | **92%** | 90% | **92% [87–95]** |
+| `open_to_portugal` | 96% | 90% | 99% | 99% | 99% |
+| `students_ok` | 93% | 93% | 93% | 91% | 93% |
+| `format` | 90% | 83% | 83% | **94%** | **94%** |
+| `hours` | 85% | 83% | 86% | 86% | 86% |
+| `trains_models` | 71% | 77% | 77% | 77% | 77% |
+| `how_it_works` | **95%** | 88% | 88% | 88% | 88% |
+| `prizes.total` | 96% | 95% | 95% | 95% | 95% |
+| `sponsors` | **91%** | 45% | 87% | 87% | 87% |
+| citações válidas | 98% | 97% | 97% | 97% | 97% |
+| p95 | 8,2 s | **3,2 s** | 3,2 s | 3,2 s | 3,2 s |
+
+- **O que se aprendeu:**
+  - **O x4 cita o nome.** A regra "o nome com hack decide" levou o modelo a citar o nome do evento em 8 itens. A regra 1 proíbe isso, o verificador deitou fora o valor e `is_hackathon` ficou null (93%). A pp8 corrige-o com `hack_in_name_fills_null`, que vai buscar a citação ao texto (+8, 99%). Um x5 com "cita a frase do texto, não o nome" fica como alternativa (custa uma re-extração).
+  - **`students_ok_implied` estraga com o x4** (−3): o x4 já aplica a regra no prompt, e a regex só acrescenta falsos `true`. Sai na pp8.
+  - **A camada pós-LLM continua a valer:** `open_pt_false_needs_place` (+9 em `eligibility`), `format_from_platform` (+12 em `format`), `format_entry_round_remote_v2` (+5) e as regras dos patrocinadores (+87 itens mudados).
+  - **Trocas:** em relação ao x3+pp7, o x4+pp8 ganha nos campos críticos e no `trains_models`, e é 2,6× mais rápido no p95. Perde um pouco no `how_it_works` (95% → 88%) e nos `sponsors` (91% → 87%).
+- **Decisão:** **x4 + pp8** é o candidato para a medição única no teste novo (T13, passo 2; `radar-py new-test`). `PP_VERSION = "pp8"`; o `finalize` passa a usar x4 e pp8 por omissão. **Nada adotado** (`adopted.json` igual): só o teste novo decide.
+- **Ressalva:** estes números são do conjunto onde as regras foram afinadas (a pp8 viu estes 150 itens), por isso tendem a ser otimistas. O teste novo é que mede.

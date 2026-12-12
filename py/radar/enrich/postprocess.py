@@ -31,7 +31,7 @@ from radar.enrich.source_text import norm
 if TYPE_CHECKING:
     from radar.db import Item
 
-PP_VERSION = "pp7"
+PP_VERSION = "pp8"
 
 
 @dataclass(frozen=True)
@@ -339,6 +339,14 @@ RULESETS["pp7"] = tuple(r for r in RULESETS["pp6"] if r != "format_entry_round_r
     "students_ok_implied",
     "hack_in_name",
 )
+# pp8 (D57): para o prompt x4. Sai students_ok_implied (o x4 já o faz, e a regra estraga 3
+# itens); entra hack_in_name_fills_null (o x4 cita o nome, a citação cai e o campo fica null).
+RULESETS["pp8"] = RULESETS["pp2"] + (
+    "format_from_platform",
+    "format_entry_round_remote_v2",
+    "hack_in_name",
+    "hack_in_name_fills_null",
+)
 RULES = RULESETS[PP_VERSION]
 
 
@@ -512,6 +520,23 @@ def apply(
     ):
         set_("hack_in_name", "is_hackathon.value", True)
         set_("hack_in_name", "is_hackathon.kind", "hackathon")
+
+    if (
+        "hack_in_name_fills_null" in on
+        and ih.get("value") is None
+        and item is not None
+        and re.search(r"hack", item.name or "", re.I)
+        and text
+        and not _NOT_A_HACKATHON.search(text)
+    ):
+        # A citação tem de vir do texto: a 1.ª frase com "hack", senão a 1.ª linha.
+        m = re.search(r"[^.\n]*hack[^.\n]*", text, re.I)
+        first = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
+        quote = (m.group(0).strip() if m else first)[:200]
+        if quote:
+            set_("hack_in_name_fills_null", "is_hackathon.value", True)
+            set_("hack_in_name_fills_null", "is_hackathon.kind", "hackathon")
+            set_("hack_in_name_fills_null", "is_hackathon.quote", quote)
 
     names = list(data["sponsors"].get("names") or [])
     if names:

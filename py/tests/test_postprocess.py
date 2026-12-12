@@ -205,7 +205,7 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
 
 def test_rules_list_matches_the_version() -> None:
     """Mudar as regras obriga a uma versão nova; as antigas não mudam (D44, D45, D51)."""
-    assert postprocess.PP_VERSION == "pp7"
+    assert postprocess.PP_VERSION == "pp8"
     assert postprocess.RULESETS["pp5"] == postprocess.RULESETS["pp2"] + (
         "format_offline_final_in_person",
         "open_pt_online_unrestricted",
@@ -224,7 +224,7 @@ def test_rules_list_matches_the_version() -> None:
         "sponsors_drop_text_organizer",
         "sponsors_name_variant",
     )
-    assert postprocess.RULESETS["pp7"] == postprocess.RULES
+    assert postprocess.RULESETS["pp8"] == postprocess.RULES
 
 
 # ── Patrocinadores (pp2) ─────────────────────────────────────────────────────
@@ -413,7 +413,7 @@ def test_pp4_is_not_the_default() -> None:
         "open_pt_false_not_exclusion",
         "competition_that_builds_abstains",
     )
-    assert postprocess.PP_VERSION == "pp7"  # a pp4 não entrou; a pp7 parte da pp2 (D55)
+    assert postprocess.PP_VERSION == "pp8"  # a pp4 não entrou; a pp8 parte da pp2 (D57)
 
 
 # ── pp5 (D51): convenções do Miguel para o formato e Portugal ─────────────────
@@ -532,3 +532,24 @@ def test_hack_in_name_unless_negated() -> None:
     neg = "Not just another hackathon: no teams."
     out, ch = run(e, item=make_item("2", name="HackX Open"), text=neg, rule="hack_in_name")
     assert out.is_hackathon.value is False and not ch
+
+
+# ── pp8 (D57): x4 cita o nome e a citação cai ─────────────────────────────────
+
+
+def test_hack_in_name_fills_null_with_a_text_quote() -> None:
+    text = "Rounds and timeline.\nRewards: 100+ recipients across the hackathon."
+    out, _ = run(ex(), item=make_item("1", name="CodePulse 48 - National Hackathon"), text=text,
+                 rule="hack_in_name_fills_null")  # fmt: skip
+    assert out.is_hackathon.value is True and out.is_hackathon.kind == "hackathon"
+    assert out.is_hackathon.quote == "Rewards: 100+ recipients across the hackathon"
+    # Sem "hack" no nome, ou com o texto a negar, não muda.
+    out, ch = run(ex(), item=make_item("2", name="Design Sprint"), text=text,
+                  rule="hack_in_name_fills_null")  # fmt: skip
+    assert out.is_hackathon.value is None and not ch
+
+
+def test_pp8_drops_students_implied_and_keeps_format_rules() -> None:
+    r = postprocess.RULESETS["pp8"]
+    assert "students_ok_implied" not in r and "open_pt_online_unrestricted" not in r
+    assert {"format_from_platform", "format_entry_round_remote_v2", "hack_in_name"} <= set(r)

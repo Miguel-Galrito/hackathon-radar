@@ -1167,8 +1167,8 @@ def register(sub, common) -> None:
 
     p = sub.add_parser("finalize", help="fecho da Fase 3 depois da revisão do Miguel")
     common(p, perfil=False)
-    p.add_argument("--prompt-version", default="x3")
-    p.add_argument("--pp-version", default="pp7")
+    p.add_argument("--prompt-version", default="x4")
+    p.add_argument("--pp-version", default="pp8")
     p.add_argument("--count-adjudicated", action="store_true")
     p.add_argument(
         "--count-validated",

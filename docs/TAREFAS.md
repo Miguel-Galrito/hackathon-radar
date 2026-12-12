@@ -125,6 +125,8 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 
 ## T13. Passar a D30 com um teste novo (depois da D56)
 
+- **Estado (12 dez, D57):** o passo 1 está feito. O x4 foi extraído e afinado nos 150 itens, e o candidato é **x4 + pp8** (`is_hackathon` 99%, `eligibility` 92%, `format` 94% e p95 3,2 s, nos 150 de afinação). Falta o passo 2 (o teste novo, quando `radar-py new-test` contar ≥ 100; hoje são 31) e o 3 (o ranking já usa o formato da extração; falta confirmá-lo na Sheet).
+
 - **Onde estamos:** o Gemini x3 + pp7 dá `eligibility` 88% no teste (faltam 2 itens para os 90%) e `is_hackathon` 100% (D56). Esses 100 itens já não servem para medir.
 - **1. Afinar com 150 itens:** o dev (50) e o teste antigo (100), que agora pode ser usado para afinar. Um prompt **x4** que diz ao Gemini as regras do guia v3 (formato = como se entra; Portugal só pelas regras; estudantes pressupostos), em vez de as corrigir depois com regex. Re-extrai ~170 itens, ~1 M tokens, 0 € (2 dias de quota).
 - **2. Teste novo:** os eventos novos do ingest diário (~8 por dia) que ainda não estão no gold. Hoje há 31. Quando houver ≥ 100, os dois juízes (Opus e Sonnet, guia v3) marcam-nos, o Miguel decide os desacordos por pergunta e mede-se **uma vez** (pré-registo antes).

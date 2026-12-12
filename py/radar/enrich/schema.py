@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from radar.enrich.source_text import name_found, quote_found
 
-PROMPT_VERSION = "x3"
+PROMPT_VERSION = "x4"  # x4 (D57): guia v3 no prompt; x3: D42
 
 EventKind = Literal[
     "hackathon", "competition", "meetup", "workshop", "course", "conference", "other"

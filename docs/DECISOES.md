@@ -757,3 +757,15 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Protocolo:** o Miguel marca `is_hackathon` e `open_to_portugal` nos 20 (modo rápido). O Opus 5.5 com o guia v2 marca os mesmos às cegas, com o formato da plataforma no lote. O critério é o da D52 (kappa ≥ 0,8, ou AC1 se uma categoria passar dos 85%), para os dois campos.
 - **Se passar:** o Opus v2 marca os 4 campos críticos nos 65 itens do teste que sobram e nos 41 do dev ainda não revistos, para o dev e o teste seguirem a mesma convenção. `students_ok` e `format` ficam validados pela D52; as mudanças da v2 nesses campos são clarificações. Nos 24 da D52, as marcações do Miguel corrigem-se pelas convenções que ele decidiu (os 2 presenciais em Portugal passam a `true`).
 - **Se falhar:** o Miguel marca os 2 campos nos 65 itens que sobram.
+
+## D54. Pré-registo: dois juízes LLM independentes, e o Miguel só decide os desacordos (12 dez 2026)
+
+- **Mudança pedida pelo Miguel:** ele não marca mais itens à mão. A sua opinião entra por perguntas com contexto sobre os casos em que os juízes discordam. Substitui o protocolo de 20 itens da D53. Escrito antes de ver qualquer marcação v2.
+- **Juízes:** Claude Opus 5.5 (esforço máximo) e Claude Sonnet 5.5, os dois às cegas, com o guia v2. Cada um vê só o guia, o nome, o texto e o formato da plataforma.
+- **Itens:** os 85 do teste por rever (os 20 da D53 incluídos) e os 41 do dev por rever: 126 no total. Mais os 24 revistos pelo Miguel, para a comparação com ele.
+- **Medições** (campos: `is_hackathon.value`, `students_ok`, `open_to_portugal`, `format.value`; kappa, ou AC1 se uma categoria passar dos 85%):
+  1. **Opus × Sonnet nos 126:** fiabilidade do guia (dois leitores chegam à mesma marcação?). Alvo ≥ 0,8.
+  2. **Cada juiz × Miguel nos 24:** validade. Ressalva: o guia v2 foi escrito a olhar para estes 24, por isso é um limite superior.
+- **Rótulo final:** onde os dois juízes concordam, fica esse valor. Onde discordam, o Miguel decide por pergunta, com as citações dos dois. Se não responder, decide o Opus principal pelo guia, com `adjudicated_by` a dizer quem foi.
+- **D30:** o mínimo de "100 revistos por um humano" passa a "os 100 itens do teste com os campos críticos marcados por um humano, ou por dois juízes LLM com os desacordos decididos pelo Miguel". É mais fraco do que a revisão humana total e fica escrito assim no README.
+- **Depois:** uma única medição no teste (x3 + pp5).

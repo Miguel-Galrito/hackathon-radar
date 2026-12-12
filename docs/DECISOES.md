@@ -769,3 +769,20 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Rótulo final:** onde os dois juízes concordam, fica esse valor. Onde discordam, o Miguel decide por pergunta, com as citações dos dois. Se não responder, decide o Opus principal pelo guia, com `adjudicated_by` a dizer quem foi.
 - **D30:** o mínimo de "100 revistos por um humano" passa a "os 100 itens do teste com os campos críticos marcados por um humano, ou por dois juízes LLM com os desacordos decididos pelo Miguel". É mais fraco do que a revisão humana total e fica escrito assim no README.
 - **Depois:** uma única medição no teste (x3 + pp5).
+- **Resultado (guia v2, 12 dez) [M]:**
+  - **Opus × Sonnet, 126 itens:** `is_hackathon` κ 1,00; `students_ok` 0,84; `open_to_portugal` 0,91; `format` 0,85. Os 4 passam.
+  - **Cada juiz × Miguel, 24 itens:** `open_to_portugal` κ 0,68 nos dois juízes. Os 4 desacordos são marcações do Miguel anteriores às regras v2 (AI Hacking Lisbon, Nova AI Night, Tauras, Adaptics).
+  - 26 desacordos entre juízes, que caem em 8 padrões, decididos pelo Miguel por pergunta.
+
+## D55. Pré-registo: guia v3 (como se entra, onde se tem de estar, o que dizem as regras) (12 dez 2026)
+
+- **Decisões do Miguel ao decidir os desacordos da D54:**
+  1. **`format` = como se entra**: "Online Prelims + Offline Finale" passa a `remote`. Isto inverte a convenção da D51 e a regra `format_offline_final_in_person` da pp5.
+  2. **3 campos separados:** `format.location` passa a ser o local exato de qualquer parte presencial (final incluída); `open_to_portugal` passa a ser **só as regras**, sem deduções do formato nem do local.
+  3. `students_ok = true` também quando o texto pressupõe estudantes.
+  4. "From across India" só numa frase de apresentação não restringe; manda a secção de elegibilidade.
+  5. Indícios soltos de local não dão formato; "Format: Online" dito no texto conta.
+- **Guia v3:** `docs/GUIA_MARCACAO.md`.
+- **Protocolo** (igual ao da D54): o Opus 5.5 (esforço máximo) e o Sonnet 5.5 marcam de novo os 150 itens às cegas, com o guia v3. Mede-se o kappa Opus × Sonnet. Os desacordos vão ao Miguel. O rótulo final é o dos dois juízes quando concordam, senão a decisão do Miguel. As marcações v2 de `format` e `open_to_portugal` deixam de servir, porque esses campos mudaram de significado.
+- **Depois:** a camada pós-LLM segue as convenções novas. Será a pp6: sai a regra `open_pt_online_unrestricted` e a regra de formato inverte-se. Afina-se no dev contra o gold v3, e a seguir faz-se a medição única no teste.
+- **Ranking e Sheet:** "pode participar" passa a ser regras não excluem **e** (formato `remote`, ou local presencial em Portugal). Um evento `remote` com a final presencial fora de Portugal entra no ranking com a nota "final presencial em X".

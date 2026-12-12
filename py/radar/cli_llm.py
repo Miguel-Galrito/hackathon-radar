@@ -986,6 +986,51 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
     return 0
 
 
+TEST2_PATH = GOLD_DIR / "teste2.txt"
+_PLATFORM = {"remote": "online", "in_person": "presencial", "hybrid": "híbrido"}
+
+
+def cmd_new_test(args: argparse.Namespace) -> int:
+    """T13: o teste novo. Conta os eventos com texto que não estão no gold e, com --build,
+    escreve os lotes às cegas para os juízes (ids opacos "n001"…, formato da plataforma)."""
+    from radar.enrich import source_text
+    from radar.evals import gold
+
+    conn = db.connect(args.db)
+    texts = {st.key: st for st in source_text.load(conn)}
+    items = {it.key: it for it in db.load_items(conn)}
+    in_gold = {g.key for g in gold.load(GOLD_PATH)}
+    cand = sorted(k for k in texts if k not in in_gold)
+    print(f"{len(cand)} eventos com texto fora do gold (o teste novo precisa de {args.min})")
+    if not args.build:
+        return 0
+    if len(cand) < args.min and not args.force:
+        print("ainda não chega; usa --force para construir na mesma")
+        return 1
+    out = Path(args.build)
+    out.mkdir(parents=True, exist_ok=True)
+    mapping = json.loads(OPUS_MAPPING.read_text(encoding="utf-8")) if OPUS_MAPPING.exists() else {}
+    n = sum(1 for k in mapping if k.startswith("n"))
+    for b in range((len(cand) + args.per_batch - 1) // args.per_batch):
+        with open(out / f"n{b + 1}.jsonl", "w", encoding="utf-8") as f:
+            for key in cand[b * args.per_batch : (b + 1) * args.per_batch]:
+                n += 1
+                i = f"n{n:03d}"
+                mapping[i] = f"{key[0]}:{key[1]}"
+                fmt = getattr(items.get(key), "format", None)
+                row = {
+                    "id": i,
+                    "name": texts[key].name,
+                    "platform_format": f"{key[0]}: {_PLATFORM.get(fmt, 'não diz')}",
+                    "text": texts[key].text,
+                }
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    OPUS_MAPPING.write_text(json.dumps(mapping, indent=1), encoding="utf-8")
+    TEST2_PATH.write_text("\n".join(f"{k[0]}:{k[1]}" for k in cand) + "\n", encoding="utf-8")
+    print(f"lotes em {out}; lista em {TEST2_PATH}")
+    return 0
+
+
 def register(sub, common) -> None:
     p = sub.add_parser("extract", help="extração com LLM (só o que mudou)")
     common(p, perfil=False)
@@ -1086,6 +1131,14 @@ def register(sub, common) -> None:
     p.add_argument("--prefix", default="c", help="c (D52) ou k (D53)")
     p.add_argument("--fields", default=None, help="por omissão, os 4 campos críticos")
     p.set_defaults(func=cmd_opus_agreement)
+
+    p = sub.add_parser("new-test", help="conta e prepara o teste novo (T13)")
+    common(p, perfil=False)
+    p.add_argument("--min", type=int, default=100)
+    p.add_argument("--build", default=None, help="pasta para os lotes dos juízes")
+    p.add_argument("--per-batch", type=int, default=20)
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_new_test)
 
     p = sub.add_parser("judges-agreement", help="Opus × Sonnet e cada um × Miguel (D54)")
     common(p, perfil=False)

@@ -744,3 +744,16 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
   - Os 12 desacordos concentram-se em casos que o guia não decide: "national level" sem dizer quem pode entrar (2); o texto não diz "online" mas a plataforma sim (2); presencial em Portugal sem restrição (2); "online hackathon" cuja única entrega é um PPT (2); o AI Hacking Lisbon (CTF ou hackathon); uma final offline que é só uma cerimónia. Várias marcações do Miguel são anteriores ao guia.
   - Pela regra, `students_ok` e `format` passam e `is_hackathon` e `open_to_portugal` não.
+
+## D53. Pré-registo: guia v2 e uma 2.ª calibração em itens novos (12 dez 2026)
+
+- **Porquê:** na D52, `is_hackathon` (kappa 0,60) e `open_to_portugal` (0,56) falharam, e os desacordos eram casos que o guia não decidia. O Miguel decidiu-os (guia v2 em `docs/GUIA_MARCACAO.md`):
+  - "hack" no nome conta como hackathon, e a palavra ganha a uma entrega só de PPT;
+  - "national" sozinho não restringe;
+  - um evento presencial em Portugal é aberto a Portugal;
+  - uma cerimónia offline não muda o formato;
+  - o formato da plataforma conta quando o texto não o diz.
+- **Desvio da D52, decidido pelo Miguel:** em vez de ele marcar os 2 campos nos 85 itens, valida-se o guia v2 em **20 itens novos**, sorteados (semente 53) entre os 85 do teste não revistos. Não se usam os 24 da D52, porque o guia foi corrigido a olhar para eles e o kappa sairia inflacionado.
+- **Protocolo:** o Miguel marca `is_hackathon` e `open_to_portugal` nos 20 (modo rápido). O Opus 5.5 com o guia v2 marca os mesmos às cegas, com o formato da plataforma no lote. O critério é o da D52 (kappa ≥ 0,8, ou AC1 se uma categoria passar dos 85%), para os dois campos.
+- **Se passar:** o Opus v2 marca os 4 campos críticos nos 65 itens do teste que sobram e nos 41 do dev ainda não revistos, para o dev e o teste seguirem a mesma convenção. `students_ok` e `format` ficam validados pela D52; as mudanças da v2 nesses campos são clarificações. Nos 24 da D52, as marcações do Miguel corrigem-se pelas convenções que ele decidiu (os 2 presenciais em Portugal passam a `true`).
+- **Se falhar:** o Miguel marca os 2 campos nos 65 itens que sobram.

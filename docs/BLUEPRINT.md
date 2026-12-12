@@ -102,6 +102,15 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 - `eligibility` ← acesso restrito, código secreto, verificação de telefone.
 - `themes` ← `industry` + `skills`; `source_status` ← `open`; `participants` ← `participations_count`.
 
+**kaggle** (`kind=ml_competition`; API oficial `/api/v1/competitions/list` com a chave pessoal; à espera da chave, T14)
+- `source_id` ← o fim do `ref`/`url` (ex.: `titanic`); `name` ← `title`; `url` ← `https://www.kaggle.com/competitions/{ref}`; `organizers` ← `organizationName`.
+- `format` ← `remote` (as competições do Kaggle são todas online).
+- `starts_at` ← `enabledDate`; `ends_at` e `submission_deadline` ← `deadline`; `registration_deadline` ← `newEntrantDeadline` (o último dia para entrar).
+- `prize_total`, `prize_currency` ← `extract.Money(reward)` ("$50,000"); "Knowledge", "Kudos" ou "Swag" ficam vazios.
+- `team_max` ← `maxTeamSize`; `themes` ← `category` + `tags[].name`; `source_status` ← `open` (só entram as de prazo futuro).
+- `participants` ← `teamCount`: **equipas, não pessoas** (vai no `Volatile`, fora do `content_hash`).
+- Nunca entra na página pública (termos, D59).
+
 **hackster** (`kind=hackathon`: concursos de projeto com júri, sem leaderboard)
 - `source_id` ← `id`; `name` ← `name`; `url` ← `https://www.hackster.io` + `url`; `organizers` ← `sponsors[].name`.
 - `starts_at` ← `start_date_in_pdt` (UTC); `ends_at`, `submission_deadline` ← `end_date_in_pdt`.

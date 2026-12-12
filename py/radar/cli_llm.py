@@ -263,7 +263,12 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     n_reviewed = len(reviewed) + (
         sum(1 for g in current if g.adjudicated_by and not g.reviewed)
         if getattr(args, "count_adjudicated", False)
-        else sum(1 for g in current if g.adjudicated_by == OPUS_LABELER and not g.reviewed)
+        else sum(
+            1
+            for g in current
+            if (g.adjudicated_by == OPUS_LABELER or g.adjudicated_by.startswith(JUDGES_LABELER))
+            and not g.reviewed
+        )
         if getattr(args, "count_validated", False)
         else 0
     )
@@ -726,11 +731,12 @@ OPUS_LABELER = "opus-5.5:guia-d52"
 OPUS_MAPPING = GOLD_DIR / "opus_mapping.json"
 
 
-def _opus_outputs(folder: Path, prefix: str) -> dict[str, dict]:
-    """As marcações do Opus por id real ("fonte:id"), lidas dos ficheiros <prefix>*.out.jsonl."""
+def _opus_outputs(folder: Path, prefix: str, suffix: str = ".out.jsonl") -> dict[str, dict]:
+    """As marcações de um juiz por id real ("fonte:id"), lidas de <prefix>*<suffix>
+    (".out.jsonl" para o Opus, ".son.jsonl" para o Sonnet)."""
     mapping = json.loads(OPUS_MAPPING.read_text(encoding="utf-8"))
     out = {}
-    for f in sorted(folder.glob(f"{prefix}*.out.jsonl")):
+    for f in sorted(folder.glob(f"{prefix}*{suffix}")):
         for line in f.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 d = json.loads(line)
@@ -827,6 +833,140 @@ def cmd_opus_merge(args: argparse.Namespace) -> int:
         n += 1
     gold.save(GOLD_PATH, items)
     print(f"gravados {n} itens ({', '.join(fields)}); {skipped} com problemas; cópia em {backup}")
+    return 0
+
+
+JUDGES_LABELER = "juizes-d54:opus+sonnet"
+DISAGREEMENTS_PATH = GOLD_DIR / "desacordos_d54.json"
+DECISIONS_PATH = GOLD_DIR / "decisoes_miguel_d54.json"
+
+
+def _judges(folder: Path) -> tuple[dict, dict]:
+    """Opus e Sonnet (guia v2, D54) nos itens por rever: lotes k e v."""
+    opus = {**_opus_outputs(folder, "k"), **_opus_outputs(folder, "v")}
+    son = {**_opus_outputs(folder, "ks", ".son.jsonl"), **_opus_outputs(folder, "v", ".son.jsonl")}
+    return opus, son
+
+
+def cmd_judges_agreement(args: argparse.Namespace) -> int:
+    """D54: Opus × Sonnet nos itens por rever, e cada juiz × Miguel nos 24 revistos."""
+    from radar.enrich import source_text
+    from radar.evals import agreement as ag
+    from radar.evals import gold
+
+    folder = Path(args.dir)
+    texts = {f"{st.source}:{st.source_id}": st for st in source_text.load(db.connect(args.db))}
+    opus, son = _judges(folder)
+    fmt = lambda x: "—" if x is None else f"{x:.2f}"  # noqa: E731
+
+    def table(title: str, pairs: list) -> None:
+        print(f"\n{title} (n = {len(pairs)})\n")
+        print("| Campo | acordo | kappa | AC1 | dominante | conta | ≥ 0,8 |")
+        print("|---|---|---|---|---|---|---|")
+        for f in ag.FIELDS:
+            r = ag.compare(pairs, f)
+            print(f"| {f} | {r.agree}/{r.n} ({r.percent:.0%}) | {fmt(r.kappa)} | {fmt(r.ac1)} | "
+                  f"{r.dominant:.0%} | {r.metric} | {'sim' if r.passes else 'NÃO'} |")  # fmt: skip
+
+    keys = sorted(set(opus) & set(son))
+    bad = sum(
+        bool(_quote_problems(_opus_labels(j[k]), texts[k].text)) for j in (opus, son) for k in keys
+    )
+    print(f"{len(keys)} itens com os dois juízes; marcações com citações inválidas: {bad}")
+    table(
+        "Opus × Sonnet (fiabilidade do guia)",
+        [(_opus_labels(opus[k]), _opus_labels(son[k])) for k in keys],
+    )
+    human = {f"{g.source}:{g.source_id}": g for g in gold.load(GOLD_PATH) if g.reviewed}
+    for name, suffix in (("Opus", ".out.jsonl"), ("Sonnet", ".son.jsonl")):
+        w = _opus_outputs(folder, "w", suffix)
+        ks = sorted(k for k in w if k in human)
+        table(f"Miguel × {name} nos revistos (limite superior: o guia v2 viu estes itens)",
+              [(human[k].labels, _opus_labels(w[k])) for k in ks])  # fmt: skip
+    out = []
+    for k in keys:
+        a, b = _opus_labels(opus[k]), _opus_labels(son[k])
+        for f in ag.FIELDS:
+            if ag.get(a, f) != ag.get(b, f):
+                top = f.split(".")[0]
+                out.append({"id": k, "name": texts[k].name, "field": f,
+                            "opus": ag.get(a, f), "opus_quote": (a.get(top) or {}).get("quote"),
+                            "opus_doubt": opus[k].get("doubt"),
+                            "sonnet": ag.get(b, f), "sonnet_quote": (b.get(top) or {}).get("quote"),
+                            "sonnet_doubt": son[k].get("doubt")})  # fmt: skip
+    DISAGREEMENTS_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\n{len(out)} desacordos (campo × item) em {DISAGREEMENTS_PATH}")
+    return 0
+
+
+def cmd_judges_merge(args: argparse.Namespace) -> int:
+    """D54: grava no gold os campos críticos dos juízes nos itens por rever. Onde concordam,
+    o valor deles; onde discordam, a decisão do Miguel (decisoes_miguel_d54.json:
+    {"fonte:id": {"campo": valor}}); sem decisão, o Opus (fica dito em adjudicated_by)."""
+    from radar.enrich import source_text
+    from radar.evals import agreement as ag
+    from radar.evals import gold
+
+    texts = {f"{st.source}:{st.source_id}": st.text for st in source_text.load(db.connect(args.db))}
+    opus, son = _judges(Path(args.dir))
+    decisions = (
+        json.loads(DECISIONS_PATH.read_text(encoding="utf-8")) if DECISIONS_PATH.exists() else {}
+    )
+    items = gold.load(GOLD_PATH)
+    backup = GOLD_DIR / "gold.antes-juizes.jsonl"
+    if not backup.exists():
+        backup.write_text(GOLD_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    stats = {"concordam": 0, "miguel": 0, "opus": 0, "itens": 0, "falhas": 0}
+    for g in items:
+        k = f"{g.source}:{g.source_id}"
+        if g.reviewed or k not in opus or k not in son:
+            continue
+        a, b = _opus_labels(opus[k]), _opus_labels(son[k])
+        new = json.loads(json.dumps(g.labels))
+        who = set()
+        for f in ag.FIELDS:
+            top, sub = f.split(".")
+            va, vb = ag.get(a, f), ag.get(b, f)
+            if va == vb:
+                value, src, tag = va, a, "concordam"
+            elif f in decisions.get(k, {}):
+                value = decisions[k][f]
+                src = a if value == va else b if value == vb else a
+                tag = "miguel"
+            else:
+                value, src, tag = va, a, "opus"
+            stats[tag] += 1
+            who.add(tag)
+            part = src.get(top) or {}
+            new.setdefault(top, {})[sub] = value
+            if f == "is_hackathon.value":
+                new[top]["kind"] = (
+                    part.get("kind")
+                    if value == ag.get(src, f)
+                    else ("hackathon" if value else "competition")
+                )
+            if f == "format.value":
+                new[top]["location"] = part.get("location") if value else None
+            if f == "eligibility.open_to_portugal":
+                new[top]["restricted_to"] = part.get("restricted_to") if value is False else None
+            if value is not None and part.get("quote"):
+                new[top]["quote"] = part.get("quote")
+            if all(v is None for kk, v in new[top].items() if kk != "quote"):
+                new[top]["quote"] = None
+        probs = gold.check(new, texts.get(k, ""))
+        if probs:
+            stats["falhas"] += 1
+            print(f"  {k}: não gravado ({probs[0]})")
+            continue
+        g.labels = gold.Extraction.model_validate(new).model_dump()
+        g.adjudicated_by = (
+            JUDGES_LABELER
+            + ("+miguel" if "miguel" in who else "")
+            + ("+opus-desempata" if "opus" in who else "")
+        )
+        stats["itens"] += 1
+    gold.save(GOLD_PATH, items)
+    print(f"gravado: {stats}; cópia em {backup}")
     return 0
 
 
@@ -930,6 +1070,16 @@ def register(sub, common) -> None:
     p.add_argument("--prefix", default="c", help="c (D52) ou k (D53)")
     p.add_argument("--fields", default=None, help="por omissão, os 4 campos críticos")
     p.set_defaults(func=cmd_opus_agreement)
+
+    p = sub.add_parser("judges-agreement", help="Opus × Sonnet e cada um × Miguel (D54)")
+    common(p, perfil=False)
+    p.add_argument("--dir", required=True)
+    p.set_defaults(func=cmd_judges_agreement)
+
+    p = sub.add_parser("judges-merge", help="grava no gold os campos críticos dos juízes (D54)")
+    common(p, perfil=False)
+    p.add_argument("--dir", required=True)
+    p.set_defaults(func=cmd_judges_merge)
 
     p = sub.add_parser("opus-merge", help="grava no gold os campos validados do Opus (D52)")
     common(p, perfil=False)

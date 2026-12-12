@@ -4,15 +4,16 @@ O que se fez, o que se descobriu e como retomar. Escrito para quem pega no proje
 
 Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 
-## Como retomar (estado a 12 dez 2026)
+## Como retomar (estado a 12 dez 2026, 23:45)
 
-**Num minuto:** as Fases 0–3 estão feitas, e falta só adotar o modelo da Fase 3.
-- **Candidato:** o prompt **x4** com a camada **pp8** (D57). Nos 150 itens de afinação dá `is_hackathon` 99%, `eligibility` 92%, `format` 94% e p95 3,2 s.
-- **Porque ainda não está adotado:** a D30 exige uma medição única num conjunto de teste que nunca tenha sido usado. O teste antigo ficou gasto na D56, onde o x3+pp7 deu `eligibility` 88% e não passou.
-- **O passo seguinte é a T13** ([TAREFAS.md](TAREFAS.md)): `radar-py new-test` → os juízes marcam → o Miguel decide os desacordos → pré-registo → `finalize --write`. Com as fontes novas (Luma global e dev.events) já há **196 eventos fora do gold**, e o mínimo é 100.
+**Num minuto:** as Fases 0–3 estão feitas, e falta só a medição única que decide a adoção.
+- **Candidato:** o prompt **x4** com a camada **pp8** (D57).
+- **Teste 2 (D58):** os 196 eventos fora do gold (Luma 165, Unstop 30, Devfolio 1) estão no gold com `split = "test2"`. Foram marcados por dois juízes LLM às cegas (κ ≥ 0,87 nos 4 campos) e os 35 desacordos foram decididos pelo Miguel. O pré-registo está no commit `7edae0a`.
+- **O que falta:** extrair o x4 em 39 itens (a quota grátis do Gemini acabou) e correr **uma vez** `radar-py finalize --db ../out/fontes-novas.db --split test2 --write --count-validated` ([TAREFAS.md](TAREFAS.md), T13).
+- **Fontes:** o dev.events está na página pública (D59). O Kaggle (T14) espera a chave e a decisão do Miguel, num ramo à parte; o HackQuest (T15) está proposto.
 
 **Onde está cada coisa:**
-- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D57. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8.
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D59. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2; a D59 são os termos do dev.events, do HackQuest e do Kaggle.
 - **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
 - **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
 - **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).
@@ -38,8 +39,10 @@ uv run radar-py rank --db ../out/radar.db
 uv run radar-py extract --db ../out/radar.db --providers gemini          # prompt x4 (PROMPT_VERSION)
 uv run radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x4 --offline --split all --postprocess --pp-version pp8
 uv run radar-py new-test --db ../out/fontes-novas.db [--build <pasta>]  # T13
+uv run radar-py judges-agreement|judges-merge --db ../out/fontes-novas.db --dir ../dados/gold/juizes/teste2 --prefix n [--new-test]  # D58
+uv run radar-py extract --db ../out/fontes-novas.db --providers gemini --ids ../dados/gold/teste2.txt
 uv run radar-py judges-agreement|judges-merge --db ../out/fase3.db --dir <pasta dos lotes>
-uv run radar-py finalize --db ../out/fase3.db --write --count-validated   # só depois do pré-registo
+uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --count-validated   # UMA vez (D58)
 ```
 
 **Cuidados aprendidos:**

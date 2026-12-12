@@ -31,7 +31,7 @@ from radar.enrich.source_text import norm
 if TYPE_CHECKING:
     from radar.db import Item
 
-PP_VERSION = "pp5"
+PP_VERSION = "pp7"
 
 
 @dataclass(frozen=True)
@@ -180,6 +180,23 @@ _ONLINE_FIRST = re.compile(
 )
 
 
+# pp7: mais formas de dizer que a 1.ª ronda se faz à distância ("Mode: Online", uma ronda
+# de submissão de PPT ou de ideia: o Miguel decidiu que "submissão à distância = remote").
+_ONLINE_FIRST_V2 = re.compile(
+    _ONLINE_FIRST.pattern[: -len("[^.\\n]*")]
+    + r"|[^.\n]*\b(?:mode\s*:\s*online|online mode|submission round|project submission|"
+    r"ppt submission|idea submission|submit (?:your|their) (?:project )?idea)[^.\n]*",
+    re.I,
+)
+# students_ok pressuposto ou "aberto a todos" (guia v3).
+_STUDENTS_IMPLIED = re.compile(
+    r"[^.\n]*\b(?:beginners?|first[- ]time|all skill levels|all levels|any skill level|anyone|"
+    r"everyone|open to all|seasoned developers?|students?|college id)\b[^.\n]*",
+    re.I,
+)
+_NOT_A_HACKATHON = re.compile(r"not (?:just )?(?:another |a )hackathon|isn.t a hackathon", re.I)
+
+
 # ── Horas ─────────────────────────────────────────────────────────────────────
 
 HOURS_CALENDAR_LIMIT = 72  # acima disto, o número é uma janela de calendário
@@ -315,6 +332,12 @@ RULESETS["pp5"] = RULESETS["pp2"] + (
 RULESETS["pp6"] = RULESETS["pp2"] + (
     "format_entry_round_remote",
     "format_from_platform",
+)
+# pp7 (D55): pp6 + as convenções do guia v3 que o Gemini não segue sozinho.
+RULESETS["pp7"] = tuple(r for r in RULESETS["pp6"] if r != "format_entry_round_remote") + (
+    "format_entry_round_remote_v2",
+    "students_ok_implied",
+    "hack_in_name",
 )
 RULES = RULESETS[PP_VERSION]
 
@@ -459,6 +482,36 @@ def apply(
         # O texto não diz como se entra e a plataforma diz online (guia v3).
         set_("format_from_platform", "format.value", "remote")
         set_("format_from_platform", "format.quote", ih["quote"])
+
+    if (
+        "format_entry_round_remote_v2" in on
+        and fm.get("value") in ("hybrid", "in_person")
+        and text
+        and not _ONLINE_FINAL.search(text)
+        and _OFFLINE_FINAL.search(text)
+    ):
+        m = _ONLINE_FIRST_V2.search(text)
+        if m:
+            set_("format_entry_round_remote_v2", "format.value", "remote")
+            set_("format_entry_round_remote_v2", "format.quote", m.group(0).strip()[:200])
+
+    el = data["eligibility"]
+    if "students_ok_implied" in on and el.get("students_ok") is None and text:
+        m = _STUDENTS_IMPLIED.search(text)
+        if m:
+            if not el.get("quote"):
+                set_("students_ok_implied", "eligibility.quote", m.group(0).strip()[:200])
+            set_("students_ok_implied", "eligibility.students_ok", True)
+
+    if (
+        "hack_in_name" in on
+        and ih.get("value") is False
+        and item is not None
+        and re.search(r"hack", item.name or "", re.I)
+        and not _NOT_A_HACKATHON.search(text or "")
+    ):
+        set_("hack_in_name", "is_hackathon.value", True)
+        set_("hack_in_name", "is_hackathon.kind", "hackathon")
 
     names = list(data["sponsors"].get("names") or [])
     if names:

@@ -745,7 +745,11 @@ def _opus_outputs(folder: Path, prefix: str, suffix: str = ".out.jsonl") -> dict
 
 
 def _opus_labels(d: dict) -> dict:
-    return {k: d[k] for k in ("is_hackathon", "eligibility", "format") if k in d}
+    out = {k: dict(d[k]) for k in ("is_hackathon", "eligibility", "format") if k in d}
+    el = out.get("eligibility") or {}
+    if el.get("restricted_to"):
+        el["restricted_to"] = el["restricted_to"][:120]  # o limite do esquema
+    return out
 
 
 def _quote_problems(labels: dict, text: str) -> list[str]:
@@ -908,7 +912,14 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
     from radar.evals import gold
 
     texts = {f"{st.source}:{st.source_id}": st.text for st in source_text.load(db.connect(args.db))}
-    opus, son = _judges(Path(args.dir))
+    folder = Path(args.dir)
+    opus, son = _judges(folder)
+    # Itens revistos pelo Miguel: só se reescrevem os campos que mudaram de significado
+    # (D55: format e open_to_portugal no guia v3); o resto fica como ele marcou.
+    reviewed_fields = [f for f in (args.reviewed_fields or "").split(",") if f]
+    if reviewed_fields:
+        opus.update(_opus_outputs(folder, "w"))
+        son.update(_opus_outputs(folder, "w", ".son.jsonl"))
     decisions = (
         json.loads(DECISIONS_PATH.read_text(encoding="utf-8")) if DECISIONS_PATH.exists() else {}
     )
@@ -919,12 +930,12 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
     stats = {"concordam": 0, "miguel": 0, "opus": 0, "itens": 0, "falhas": 0}
     for g in items:
         k = f"{g.source}:{g.source_id}"
-        if g.reviewed or k not in opus or k not in son:
+        if k not in opus or k not in son or (g.reviewed and not reviewed_fields):
             continue
         a, b = _opus_labels(opus[k]), _opus_labels(son[k])
         new = json.loads(json.dumps(g.labels))
         who = set()
-        for f in ag.FIELDS:
+        for f in reviewed_fields if g.reviewed else ag.FIELDS:
             top, sub = f.split(".")
             va, vb = ag.get(a, f), ag.get(b, f)
             if va == vb:
@@ -959,11 +970,16 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
             print(f"  {k}: não gravado ({probs[0]})")
             continue
         g.labels = gold.Extraction.model_validate(new).model_dump()
-        g.adjudicated_by = (
-            JUDGES_LABELER
-            + ("+miguel" if "miguel" in who else "")
-            + ("+opus-desempata" if "opus" in who else "")
-        )
+        if g.reviewed:
+            note = "D55: " + ", ".join(reviewed_fields) + " reescritos no significado v3."
+            if note not in g.notes:
+                g.notes = (g.notes + " " + note).strip()
+        else:
+            g.adjudicated_by = (
+                JUDGES_LABELER
+                + ("+miguel" if "miguel" in who else "")
+                + ("+opus-desempata" if "opus" in who else "")
+            )
         stats["itens"] += 1
     gold.save(GOLD_PATH, items)
     print(f"gravado: {stats}; cópia em {backup}")
@@ -1018,7 +1034,7 @@ def register(sub, common) -> None:
     p.add_argument("--provider", default="gemini")
     p.add_argument("--a", default="x2", help="versão do prompt mais antiga")
     p.add_argument("--b", default="x3", help="versão do prompt atual")
-    p.add_argument("--pp-version", default="pp5")
+    p.add_argument("--pp-version", default="pp7")
     p.add_argument("--split", choices=("all", "dev", "test"), default="dev")
     p.set_defaults(func=cmd_ensemble_check)
 
@@ -1079,6 +1095,12 @@ def register(sub, common) -> None:
     p = sub.add_parser("judges-merge", help="grava no gold os campos críticos dos juízes (D54)")
     common(p, perfil=False)
     p.add_argument("--dir", required=True)
+    p.add_argument(
+        "--reviewed-fields",
+        default="",
+        help="nos itens revistos, reescreve só estes campos (D55: format.value,"
+        "eligibility.open_to_portugal)",
+    )
     p.set_defaults(func=cmd_judges_merge)
 
     p = sub.add_parser("opus-merge", help="grava no gold os campos validados do Opus (D52)")
@@ -1093,7 +1115,7 @@ def register(sub, common) -> None:
     p = sub.add_parser("finalize", help="fecho da Fase 3 depois da revisão do Miguel")
     common(p, perfil=False)
     p.add_argument("--prompt-version", default="x3")
-    p.add_argument("--pp-version", default="pp5")
+    p.add_argument("--pp-version", default="pp7")
     p.add_argument("--count-adjudicated", action="store_true")
     p.add_argument(
         "--count-validated",

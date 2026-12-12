@@ -205,7 +205,7 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
 
 def test_rules_list_matches_the_version() -> None:
     """Mudar as regras obriga a uma versão nova; as antigas não mudam (D44, D45, D51)."""
-    assert postprocess.PP_VERSION == "pp5"
+    assert postprocess.PP_VERSION == "pp7"
     assert postprocess.RULESETS["pp5"] == postprocess.RULESETS["pp2"] + (
         "format_offline_final_in_person",
         "open_pt_online_unrestricted",
@@ -224,7 +224,7 @@ def test_rules_list_matches_the_version() -> None:
         "sponsors_drop_text_organizer",
         "sponsors_name_variant",
     )
-    assert postprocess.RULESETS["pp5"] == postprocess.RULES
+    assert postprocess.RULESETS["pp7"] == postprocess.RULES
 
 
 # ── Patrocinadores (pp2) ─────────────────────────────────────────────────────
@@ -413,7 +413,7 @@ def test_pp4_is_not_the_default() -> None:
         "open_pt_false_not_exclusion",
         "competition_that_builds_abstains",
     )
-    assert postprocess.PP_VERSION == "pp5"  # a pp4 não entrou; a pp5 parte da pp2 (D51)
+    assert postprocess.PP_VERSION == "pp7"  # a pp4 não entrou; a pp7 parte da pp2 (D55)
 
 
 # ── pp5 (D51): convenções do Miguel para o formato e Portugal ─────────────────
@@ -500,3 +500,35 @@ def test_format_from_platform_when_text_is_silent() -> None:
     assert out.format.value == "remote" and out.format.quote == "A national hackathon"
     out, ch = run(e, item=make_item("1", format="hybrid"), rule="format_from_platform")
     assert out.format.value is None and not ch
+
+
+# ── pp7 (D55): convenções do guia v3 ───────────────────────────────────────────
+
+
+def test_mode_online_before_offline_final_is_remote() -> None:
+    text = (
+        "Mode: Online\n"
+        "The top 12 teams will be invited to LNCT, Bhopal, for a one-day offline finale."
+    )
+    e = ex(format={"value": "hybrid", "location": "Bhopal", "quote": "x"})
+    out, _ = run(e, text=text, rule="format_entry_round_remote_v2")
+    assert out.format.value == "remote" and out.format.quote == "Mode: Online"
+
+
+def test_students_implied_by_all_levels() -> None:
+    text = "Whether you are just a beginner, or a seasoned developer, join us."
+    out, _ = run(ex(), text=text, rule="students_ok_implied")
+    assert out.eligibility.students_ok is True and "beginner" in out.eligibility.quote
+    out, ch = run(ex(), text="A 24-hour hackathon in Pune.", rule="students_ok_implied")
+    assert out.eligibility.students_ok is None and not ch
+
+
+def test_hack_in_name_unless_negated() -> None:
+    e = ex(is_hackathon={"value": False, "kind": "competition", "quote": "hack a chatbot"})
+    out, _ = run(
+        e, item=make_item("1", name="AI Hacking Lisbon"), text="hack a chatbot", rule="hack_in_name"
+    )
+    assert out.is_hackathon.value is True and out.is_hackathon.kind == "hackathon"
+    neg = "Not just another hackathon: no teams."
+    out, ch = run(e, item=make_item("2", name="HackX Open"), text=neg, rule="hack_in_name")
+    assert out.is_hackathon.value is False and not ch

@@ -786,3 +786,25 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Protocolo** (igual ao da D54): o Opus 5.5 (esforço máximo) e o Sonnet 5.5 marcam de novo os 150 itens às cegas, com o guia v3. Mede-se o kappa Opus × Sonnet. Os desacordos vão ao Miguel. O rótulo final é o dos dois juízes quando concordam, senão a decisão do Miguel. As marcações v2 de `format` e `open_to_portugal` deixam de servir, porque esses campos mudaram de significado.
 - **Depois:** a camada pós-LLM segue as convenções novas. Será a pp6: sai a regra `open_pt_online_unrestricted` e a regra de formato inverte-se. Afina-se no dev contra o gold v3, e a seguir faz-se a medição única no teste.
 - **Ranking e Sheet:** "pode participar" passa a ser regras não excluem **e** (formato `remote`, ou local presencial em Portugal). Um evento `remote` com a final presencial fora de Portugal entra no ranking com a nota "final presencial em X".
+- **Resultado (guia v3, 12 dez) [M]:**
+  - **Opus × Sonnet, 126 itens:** `is_hackathon` 99% (AC1 0,99); `students_ok` κ 0,87; `open_to_portugal` κ 1,00; `format` κ 0,88. Os 4 passam.
+  - **Cada juiz × Miguel nos 24:** `format` 50–58% e `open_to_portugal` 71%. Era esperado: as marcações do Miguel são do significado antigo (a final decide; Portugal com deduções). Nesses 24, os juízes reescreveram só esses 2 campos (`--reviewed-fields`).
+  - **14 desacordos:** 9 resolvidos pelas regras que o Miguel já tinha decidido (todos os níveis → `students_ok` true; triagem com modo por dizer → `format` null; "online for non-MUJ" → hybrid; "HACK" no nome). 5 decididos por ele em 2 perguntas: uma submissão feita à distância conta como `remote`; o local do evento, sozinho, conta como `in_person`. As decisões estão em `dados/gold/decisoes_miguel_d54.json`.
+  - **Gold v3:** 150 itens. 536 campos com os dois juízes de acordo, 14 decididos pelo Miguel, 2 desempatados pelo Opus, 0 falhas de citação. Com a regra "o local do evento conta" aplicada pelo texto a todo o gold (sem olhar para o Gemini), só o TecStorm muda.
+- **A camada no dev, contra o gold v3 (50 itens) [M]:**
+
+| Camada | `is_hackathon` ⭐ | `eligibility` ⭐ | `open_to_portugal` | `students_ok` | `format` |
+|---|---|---|---|---|---|
+| pp2 | 94% | 86% | 100% | 86% | 60% |
+| pp5 | 94% | 82% | 96% | 86% | 58% |
+| pp6 | 94% | 86% | 100% | 86% | 90% |
+| **pp7** | **98%** | **92% [81–97]** | 100% | 92% | **92%** |
+
+  - A pp7 é a pp6 com 3 regras: `format_entry_round_remote_v2` ("Mode: Online" e uma ronda de submissão também contam como entrada online), `students_ok_implied` ("beginner", "anyone", "all skill levels", "students" → true) e `hack_in_name`. Ganha +6 itens à pp6 e não estraga nenhum. **É a versão por omissão.**
+
+## D56. Pré-registo: a medição final no teste (12 dez 2026)
+
+- **O quê:** `radar-py finalize --db ../out/fase3.db --write --count-validated`. São o Gemini `gemini-3.5-flash-lite`, o prompt x3 e a pp7, offline (0 chamadas), na divisão de teste (100 itens), contra o gold v3.
+- **Regra:** a D30, tal como está. `is_hackathon` e `eligibility` com exatidão ≥ 90% e Wilson inferior ≥ 80%; citações válidas ≥ 95%; inválidas ≤ 5%; p95 ≤ 15 s; cobertura ≥ 95%. Para o mínimo de itens revistos, contam os 24 do Miguel mais os 126 dos juízes (D54).
+- **Uso do teste:** é a 3.ª vez que se olha para estes 100 itens (D44, D45), mas a 1.ª contra o gold v3, que tem rótulos novos. As regras da pp7 saíram só de erros do dev. As convenções do guia foram decididas a olhar para textos de itens do teste (desacordos entre juízes), mas nunca para as respostas do Gemini.
+- **Se passar:** o `adopted.json` fica com gemini, x3 e pp7, e o ranking, a página e a Sheet passam a usar as extrações. **Se falhar:** regista-se o número, e o teste não volta a ser usado para afinar.

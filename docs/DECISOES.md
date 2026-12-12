@@ -722,3 +722,14 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - **No dev (x3, 50 itens), contra o gold novo:** `format` 84% → **98%** (+7), `open_to_portugal` 92% → 96% (+2), `eligibility` 84% → 88% (+2), 0 itens estragados **[M]**. Passa o limiar de 3: **a pp5 é a versão por omissão** (`PP_VERSION`, `finalize`). O teste mede-se uma vez, no fecho.
 - **Base do outro PC (T10):** a pen tinha só a cópia de 9 dez às 15:06 (antes da T9). As 16 extrações x3 do teste que faltam aqui fazem-se com a quota do Gemini, que estava esgotada a 10 dez às 00:20 (`Retry-After` de 7 h 24 min).
 - **Falta para a D30:** ≥100 itens revistos por um humano. Há 21 (12 no teste). Para isso há a revisão rápida: `radar-py review --split test --fast` mostra só os 88 itens do teste por rever e só `is_hackathon`, `eligibility` e `format` (~30 s cada). Os outros campos guardam-se como estavam.
+
+## D52. Pré-registo: o Opus marca os campos críticos do teste, validado pelo kappa contra o Miguel (12 dez 2026)
+
+- **Porquê:** a D30 pede ≥100 itens revistos por um humano e há 24. O Miguel propôs que um modelo de fronteira marque o resto, desde que se meça antes o alinhamento com ele. Escrito **antes** de qualquer marcação do Opus e sem olhar para os números do teste.
+- **Convenções** (respostas do Miguel a 12 dez, em `docs/GUIA_MARCACAO.md`): a palavra "hackathon" decide, salvo se o texto a negar ou se a entrega for só PPT ou ideia; "Open to students across India" é restrição (`false`); um evento presencial sem restrição escrita tem `open_to_portugal = null`; `students_ok = true` se o texto fala de estudantes ou diz "todos".
+- **Marcador:** Claude Opus 5.5 (subagentes, esforço máximo pedido pelo Miguel), **às cegas**: lê só o guia, o nome e o texto limpo de cada página. Não vê o gold, as respostas do Gemini nem as do Miguel.
+- **Calibração:** os 24 itens já revistos pelo Miguel (15 do teste, 9 do dev). Campos: `is_hackathon.value`, `eligibility.students_ok`, `eligibility.open_to_portugal` e `format.value`, com `null` como uma categoria. Métricas: % de acordo, kappa de Cohen e AC1 de Gwet. As marcações do Miguel comparam-se **como estão**; se alguma for corrigida depois, reportam-se os dois valores.
+- **Critério, por campo:** kappa ≥ 0,8. Num campo em que uma categoria passe dos 85% nos 24 itens, o kappa é instável (o "paradoxo do kappa"), e conta o AC1 ≥ 0,8.
+- **Se passar:** o Opus marca esses campos nos 85 itens do teste ainda não revistos (`adjudicated_by = "opus-5.5:guia-d52"`). Os outros campos do gold ficam como estão. A exigência da D30 passa a ser: os 100 itens do teste com os campos críticos marcados por um humano ou por um marcador validado.
+- **Se um campo falhar:** o Miguel marca só esse campo nos itens que faltam.
+- **Depois:** uma única medição no teste (`radar-py finalize --write`, x3 + pp5).

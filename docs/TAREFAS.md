@@ -122,3 +122,10 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Para o Miguel:** `cd py; uv run radar-py review --db ../out/fase3.db --split test --fast`, abrir `http://127.0.0.1:8765` e, em cada item, ver só `is_hackathon`, `eligibility` e `format` contra o texto, com as convenções da D51. Grava com Ctrl+Enter. Pode parar e continuar quando quiser.
 - **Feito quando:** os 100 itens do teste estão revistos (mais os 9 do dev, são 109 ≥ 100, o mínimo da D30).
 - **Depois:** com a quota do Gemini, `radar-py bakeoff --db ../out/fase3.db --providers gemini --split all` completa o x3. A seguir, `radar-py finalize --db ../out/fase3.db --write` (pp5) mede no teste e adota.
+
+## T13. Passar a D30 com um teste novo (depois da D56)
+
+- **Onde estamos:** o Gemini x3 + pp7 dá `eligibility` 88% no teste (faltam 2 itens para os 90%) e `is_hackathon` 100% (D56). Esses 100 itens já não servem para medir.
+- **1. Afinar com 150 itens:** o dev (50) e o teste antigo (100), que agora pode ser usado para afinar. Um prompt **x4** que diz ao Gemini as regras do guia v3 (formato = como se entra; Portugal só pelas regras; estudantes pressupostos), em vez de as corrigir depois com regex. Re-extrai ~170 itens, ~1 M tokens, 0 € (2 dias de quota).
+- **2. Teste novo:** os eventos novos do ingest diário (~8 por dia) que ainda não estão no gold. Hoje há 31. Quando houver ≥ 100, os dois juízes (Opus e Sonnet, guia v3) marcam-nos, o Miguel decide os desacordos por pergunta e mede-se **uma vez** (pré-registo antes).
+- **3. Ranking:** "pode participar" = regras não excluem **e** (`remote`, ou local presencial em Portugal), com a nota "final presencial em X" na Sheet (D55).

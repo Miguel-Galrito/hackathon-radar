@@ -169,3 +169,11 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - Com a quota de volta: 16 chamadas (13 ok, 3 com 503) e depois 3 (ok). O x3 cobre os 150 itens do gold, 0 € **[M]**. A base do outro PC já não é precisa.
 - O bake-off `--split all` usado para preencher também escreve números do teste no relatório; **não foram lidos** (só a linha da cobertura), para o teste continuar com uma só medição pendente, a do fecho.
 - Falta só a T12 (revisão rápida dos 88 itens do teste, do Miguel) e depois o `finalize --write`.
+
+## 12 dez 2026: gold por juízes LLM (D52–D56) e a medição final
+
+- O Miguel não quis marcar mais à mão. A opinião dele entrou por perguntas com contexto (cerca de 20), que deram o **guia de marcação v3** (`docs/GUIA_MARCACAO.md`): `format` = como se entra, `location` = onde se tem de estar, `open_to_portugal` = só as regras.
+- **Juízes:** Opus 5.5 (esforço máximo) e Sonnet 5.5, às cegas. A calibração contra o Miguel falhou com o guia v1 e passou entre juízes com o v2 e o v3 (κ ≥ 0,87 nos 4 campos com o v3) **[M]**. Os pré-registos foram feitos antes de cada passo (D52–D56).
+- **pp7** (afinada só no dev): `format` 60% → 92% e `eligibility` 86% → 92% no dev **[M]**.
+- **Teste (uma vez):** `is_hackathon` 100%, `eligibility` **88%** (< 90%: não passa a D30), `format` 89%, citações 99%, p95 8,3 s **[M]**. Nada adotado. Próximo: T13.
+- **Incidente evitado:** o servidor de revisão ficou aberto enquanto o gold era reescrito, e uma gravação na página teria apagado o gold novo. Parei-o antes de alguém gravar.

@@ -472,3 +472,31 @@ def test_online_and_unrestricted_is_open_to_portugal() -> None:
 def test_portugal_not_set_when_in_person_or_place_restricted(kw) -> None:
     out, _ = run(ex(**kw), rule="open_pt_online_unrestricted")
     assert out.eligibility.open_to_portugal is not True
+
+
+# ── pp6 (D55): format = como se entra ─────────────────────────────────────────
+
+
+def test_online_prelims_with_offline_final_is_remote() -> None:
+    text = (
+        "Round 1: Online Idea Screening. Round 2: 24-Hour Offline Finale on Campus at VIT Chennai."
+    )
+    e = ex(format={"value": "hybrid", "location": "VIT Chennai", "quote": "Round 1"})
+    out, _ = run(e, text=text, rule="format_entry_round_remote")
+    assert out.format.value == "remote" and out.format.location == "VIT Chennai"
+    assert "Online Idea Screening" in out.format.quote
+
+
+def test_fully_in_person_stays() -> None:
+    text = "A 24-hour offline hackathon on campus. The grand finale is held at the auditorium."
+    e = ex(format={"value": "in_person", "location": "x", "quote": "x"})
+    out, ch = run(e, text=text, rule="format_entry_round_remote")
+    assert out.format.value == "in_person" and not ch
+
+
+def test_format_from_platform_when_text_is_silent() -> None:
+    e = ex(is_hackathon={"value": True, "kind": "hackathon", "quote": "A national hackathon"})
+    out, _ = run(e, item=make_item("1", format="remote"), rule="format_from_platform")
+    assert out.format.value == "remote" and out.format.quote == "A national hackathon"
+    out, ch = run(e, item=make_item("1", format="hybrid"), rule="format_from_platform")
+    assert out.format.value is None and not ch

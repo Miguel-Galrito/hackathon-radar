@@ -170,6 +170,16 @@ _ONLINE_FINAL = re.compile(
 )
 
 
+# pp6: a 1.ª ronda é online ("Round 1: online screening", "Online Prelims", "virtual round").
+_ONLINE_FIRST = re.compile(
+    r"[^.\n]*(?:(?:round\s*1|round one|first round|preliminary|prelims?|screening|qualifier|"
+    r"qualifying round|stage\s*1|phase\s*1|idea submission|ppt submission)[^.\n]{0,60}"
+    r"\b(?:online|virtual)\b|\b(?:online|virtual)\b[^.\n]{0,30}(?:round|prelim\w*|screening|"
+    r"qualifier|phase|stage))[^.\n]*",
+    re.I,
+)
+
+
 # ── Horas ─────────────────────────────────────────────────────────────────────
 
 HOURS_CALENDAR_LIMIT = 72  # acima disto, o número é uma janela de calendário
@@ -300,6 +310,12 @@ RULESETS["pp5"] = RULESETS["pp2"] + (
     "format_offline_final_in_person",
     "open_pt_online_unrestricted",
 )
+# pp6 (D55): guia v3. format = como se entra (a 1.ª ronda), e open_to_portugal só pelas
+# regras; sai a dedução "online → aberto a Portugal" da pp5. Parte da pp2.
+RULESETS["pp6"] = RULESETS["pp2"] + (
+    "format_entry_round_remote",
+    "format_from_platform",
+)
 RULES = RULESETS[PP_VERSION]
 
 
@@ -418,6 +434,31 @@ def apply(
         if not el.get("quote"):
             set_("open_pt_online_unrestricted", "eligibility.quote", fm["quote"])
         set_("open_pt_online_unrestricted", "eligibility.open_to_portugal", True)
+
+    if (
+        "format_entry_round_remote" in on
+        and fm.get("value") in ("hybrid", "in_person")
+        and text
+        and not _ONLINE_FINAL.search(text)
+        and _OFFLINE_FINAL.search(text)
+    ):
+        # Guia v3: conta a ronda em que se entra. Online antes de uma final presencial
+        # é remote; o local da final fica em `location`.
+        m = _ONLINE_FIRST.search(text)
+        if m:
+            set_("format_entry_round_remote", "format.value", "remote")
+            set_("format_entry_round_remote", "format.quote", m.group(0).strip()[:200])
+
+    if (
+        "format_from_platform" in on
+        and fm.get("value") is None
+        and item is not None
+        and item.format == "remote"
+        and ih.get("quote")
+    ):
+        # O texto não diz como se entra e a plataforma diz online (guia v3).
+        set_("format_from_platform", "format.value", "remote")
+        set_("format_from_platform", "format.quote", ih["quote"])
 
     names = list(data["sponsors"].get("names") or [])
     if names:

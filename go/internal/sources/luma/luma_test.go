@@ -31,6 +31,13 @@ var routes = map[string]string{
 	"/w3g9utv9":  "testdata/event_w3g9utv9.html",
 	"/awup45hs":  "testdata/event_awup45hs.html",
 	"/lis-jan27": "testdata/event_lis-jan27.html",
+	// Pesquisa global (12/12/2026): 4 das 50 entradas reais de "hackathon" sem
+	// cidade, cortadas aos campos usados. A 1.ª (Nova AI Night) também está na
+	// pesquisa de Lisboa.
+	"/discover/get-paginated-events?pagination_limit=100&query=hackathon": "testdata/discover_global_hackathon.json",
+	"/9j6zoc6n": "testdata/event_9j6zoc6n.html",
+	"/2iwa7ioo": "testdata/event_2iwa7ioo.html",
+	"/et79hqx3": "testdata/event_et79hqx3.html",
 }
 
 const (
@@ -244,4 +251,42 @@ func fixtureRaws(t *testing.T) map[string]sources.Raw {
 		out[it.ID] = sources.Raw{SourceID: it.ID, URL: "https://luma.com/" + it.Slug, Body: body, Volatile: vol}
 	}
 	return out
+}
+
+// TestListGlobal: a pesquisa de Lisboa e uma global. O Nova AI Night aparece nas
+// duas e só se lê uma vez (sem pedir a página de novo); os outros 3 são novos.
+func TestListGlobal(t *testing.T) {
+	srv := sourcetest.Server(t, routes)
+	s := &Source{APIURL: srv.URL, EventURL: srv.URL, PlaceID: "discplace-mgGFFo5EDdyekyE",
+		Query: "hackathon", Global: []string{"hackathon"}, PageSize: 100, MaxPages: 3,
+		Now: func() time.Time { return time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC) }}
+	c := sourcetest.Client()
+	raws, err := s.List(context.Background(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, r := range raws {
+		ids = append(ids, r.SourceID)
+	}
+	want := []string{novaAINight, aiBuildersJan27,
+		"evt-8N9NKfEpC6pLNNN", "evt-Y1YqlFj9k7O7wkR", "evt-SNobK27K72BUWEC"}
+	if !reflect.DeepEqual(ids, want) {
+		t.Errorf("ids = %q, want %q", ids, want)
+	}
+	// robots + 2 pesquisas + 4 páginas de Lisboa + 3 páginas novas (o repetido não).
+	if got := c.Stats().Requests; got != 1+2+4+3 {
+		t.Errorf("pedidos = %d, want %d", got, 1+2+4+3)
+	}
+	byID := map[string]sources.Raw{}
+	for _, r := range raws {
+		byID[r.SourceID] = r
+	}
+	h, err := s.Normalize(byID["evt-Y1YqlFj9k7O7wkR"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Name != "Kaoly Hackathon" || h.CountryCode != "FR" || h.Format != model.FormatInPerson {
+		t.Errorf("Kaoly: %+v", h)
+	}
 }

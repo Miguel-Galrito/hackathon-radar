@@ -1,0 +1,74 @@
+{
+ "entries": [
+  {
+   "guest_count": 0,
+   "event": {
+    "api_id": "evt-qAg545PPVHpnlaH",
+    "name": "Nova AI Night: Build & Break",
+    "url": "w3g9utv9",
+    "start_at": "2026-12-14T12:00:00.000Z",
+    "end_at": "2026-12-14T22:00:00.000Z",
+    "timezone": "Europe/Lisbon",
+    "location_type": "offline",
+    "show_guest_list": false,
+    "geo_address_info": {
+     "city_state": "Carcavelos, Portugal",
+     "country_code": "PT"
+    }
+   }
+  },
+  {
+   "guest_count": 347,
+   "event": {
+    "api_id": "evt-8N9NKfEpC6pLNNN",
+    "name": "Hack-Nation 8th Global AI Hackathon",
+    "url": "9j6zoc6n",
+    "start_at": "2027-02-27T17:00:00.000Z",
+    "end_at": "2027-02-28T21:30:00.000Z",
+    "timezone": "America/New_York",
+    "location_type": "offline",
+    "show_guest_list": true,
+    "geo_address_info": {
+     "city_state": null,
+     "country_code": null
+    }
+   }
+  },
+  {
+   "guest_count": 0,
+   "event": {
+    "api_id": "evt-Y1YqlFj9k7O7wkR",
+    "name": "Kaoly Hackathon",
+    "url": "2iwa7ioo",
+    "start_at": "2026-12-19T08:00:00.000Z",
+    "end_at": "2026-12-19T20:00:00.000Z",
+    "timezone": "Europe/Paris",
+    "location_type": "offline",
+    "show_guest_list": false,
+    "geo_address_info": {
+     "city_state": "Paris, France",
+     "country_code": "FR"
+    }
+   }
+  },
+  {
+   "guest_count": 489,
+   "event": {
+    "api_id": "evt-SNobK27K72BUWEC",
+    "name": "HackerRank Orchestrate: December Edition",
+    "url": "et79hqx3",
+    "start_at": "2026-12-12T12:00:00.000Z",
+    "end_at": "2026-12-13T12:30:00.000Z",
+    "timezone": "Asia/Kolkata",
+    "location_type": "offline",
+    "show_guest_list": true,
+    "geo_address_info": {
+     "city_state": "Bengaluru, India",
+     "country_code": "IN"
+    }
+   }
+  }
+ ],
+ "has_more": false,
+ "next_cursor": null
+}

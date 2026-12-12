@@ -67,7 +67,14 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 - `format` ← `hybrid`/`virtual`; `location` ← `city, state, country`; `country_code` ← `countryCode`.
 - `starts_at`, `ends_at` ← `start`, `end`; `eligibility` = "high school" (o site é de hackathons do secundário).
 
-**luma** (`kind=hackathon`; pesquisa de Lisboa + JSON-LD de cada evento; filtro por regras)
+**devevents** (`kind=hackathon`; JSON-LD de cada cartão em `dev.events/hackathons?page=N`; desde 12/12/2026)
+- `source_id` ← o último segmento do `url` (ex.: `grain-zap-global-innovation-challenge-2026-4xlavo1f`); `name` ← `name`; `url` ← `url` (a página do evento no dev.events).
+- `format` ← `eventAttendanceMode` (Offline → in_person, Online → remote, Mixed → hybrid); `location` ← `location.name` ("Mountain View, United States"); `country_code` ← `location.address.addressRegion` traduzido (só os países mais comuns; os outros ficam vazios).
+- `starts_at`, `ends_at` ← `startDate`, `endDate`, só o dia (AAAA-MM-DD): a fonte dá a meia-noite UTC. Um evento acaba no fim do seu dia.
+- `organizers` ← `performer.name`, se for uma Organization e diferente do nome do evento.
+- Sem prémio, inscritos, equipa nem prazo de inscrição (a fonte não os dá). Filtro: a `description` diz "hackathon" (o tipo que o dev.events atribui) ou o nome parece um hackathon.
+
+**luma** (`kind=hackathon`; pesquisa de Lisboa + 6 pesquisas globais sem cidade (12/12/2026) + JSON-LD de cada evento; um evento visto em várias pesquisas lê-se uma vez; filtro por regras)
 - `source_id` ← `event.api_id`; `name` ← `event.name`; `url` ← `https://luma.com/` + `event.url`.
 - `organizers` ← JSON-LD `organizer`, só as organizações.
 - `format` ← JSON-LD `eventAttendanceMode` ou `event.location_type`.

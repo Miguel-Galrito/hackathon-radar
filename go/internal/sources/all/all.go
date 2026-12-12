@@ -2,6 +2,7 @@
 package all
 
 import (
+	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/devevents"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/devfolio"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/drivendata"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/eventbrite"

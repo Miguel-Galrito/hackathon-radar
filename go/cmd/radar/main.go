@@ -96,8 +96,16 @@ func runIngest(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("ingest", flag.ContinueOnError)
 	dbPath := fs.String("db", "out/radar.db", "caminho da base SQLite")
 	only := fs.String("source", "", "fontes separadas por vírgulas (por omissão, todas)")
+	grow := fs.String("accept-growth", "", "fontes em que se aceita, só nesta corrida, crescer "+
+		"mais do que a guarda do triplo deixa (ex.: depois de alargar o adaptador)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	accept := map[string]bool{}
+	for _, n := range strings.Split(*grow, ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			accept[n] = true
+		}
 	}
 	srcs, err := pick(*only)
 	if err != nil {
@@ -117,7 +125,13 @@ func runIngest(ctx context.Context, args []string) error {
 	// As fontes correm uma de cada vez: cada uma tem o seu cliente (e as suas
 	// estatísticas), e assim duas fontes no mesmo host nunca passam de 1 pedido/s.
 	for _, s := range srcs {
-		res, err := ingest.Run(ctx, db, s, httpx.New(httpx.Options{}), runID, ingest.Config{})
+		cfg := ingest.Config{}
+		if accept[s.Name()] {
+			// Uma decisão humana e explícita, que fica no log: a guarda não dispara.
+			cfg.GuardFactor = 1 << 30
+			slog.Warn("guarda do triplo desligada nesta corrida", "source", s.Name())
+		}
+		res, err := ingest.Run(ctx, db, s, httpx.New(httpx.Options{}), runID, cfg)
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.Name(), err)
 		}

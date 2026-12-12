@@ -191,3 +191,16 @@ Os pedidos foram feitos por HTTP direto (sem browser), com o User-Agent do proje
 | AngelHack, Agorize | HTML sem JSON-LD de eventos nem dados no HTML |
 | hackathons.space | Agregador que reutiliza o CDN do Unstop: duplicaria fontes que já temos |
 | Tianchi, Signate, Bitgrit, Solafune | Mercados locais (China, Japão) ou páginas pequenas; Solafune dá 404 |
+
+### Implementadas a 12 dez 2026 [M]
+
+Ingest real numa cópia da base (`out/fontes-novas.db`), com o User-Agent do projeto e 1 pedido/s:
+
+| Fonte | Hackathons | Pedidos | p95 | Duração | Erros | Notas |
+|---|---|---|---|---|---|---|
+| **Luma** (Lisboa + 6 pesquisas globais) | **175** (antes 3) | 268 | 773 ms | 4 min 25 s | 0 | 323 vistos, 64 repetidos entre pesquisas, 84 fora do filtro. Todos presenciais (EUA 37, Índia 36, Reino Unido 9, França 7, **Portugal 4**). A pesquisa do Luma não devolve eventos online. A 1.ª corrida usou `-accept-growth luma` (a guarda do triplo dispararia: de 3 para 175) |
+| **dev.events** | **46** | 4 | 541 ms | 3,4 s | 0 | 33 online e 13 presenciais. Sem prémio, inscritos nem prazo de inscrição. Fora da página pública (termos por ler) |
+
+- **Na base:** 255 → 481 eventos; abertos no perfil pessoal ≈ 50 → 68; 10 duplicados entre fontes apanhados pelo `dedup.py`.
+- **Novo em Lisboa:** "Build & Pitch: No-Code Hackathon" (Luma), que o radar não apanhava.
+- **Idempotência:** a 2.ª corrida deu 0 novos e 0 mudados nas duas fontes (175 e 46 iguais), e a guarda passou sem exceção.

@@ -22,8 +22,8 @@ Os termos mudam. Volta a lê-los antes da primeira publicação e sempre que ent
 | Hackster | [termos](https://www.hackster.io/terms), 11 ago 2023 | permite `/contests` | cinzento, a favor | cinzento, a favor | adaptador feito |
 | Topcoder | [termos](https://www.topcoder.com/policy/terms-and-conditions/), 11 mai 2022 | `api.topcoder.com` sem robots (404) | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito (0 ativos sem login) |
 | Páginas vigiadas | ver "watch" abaixo | — | cinzento, a favor | depende da página | 5 de 6 a responder |
-| Luma (pesquisa global) | os mesmos termos do Luma | `api.lu.ma` só proíbe `/insights/` | cinzento, a favor | cinzento, a favor | medido a 12 dez; falta estender o adaptador |
-| dev.events | sem página de termos (só /about, FAQ) | permite `*`; proíbe só os bots da Meta | cinzento, a favor | **por ler** (não há termos) | medido a 12 dez |
+| Luma (pesquisa global) | os mesmos termos do Luma | `api.lu.ma` só proíbe `/insights/` | cinzento, a favor | cinzento, a favor | adaptador estendido a 12 dez (6 pesquisas globais) |
+| dev.events | sem página de termos (só /about, FAQ) | permite `*`; proíbe só os bots da Meta | cinzento, a favor | **por ler** (não há termos) | adaptador feito a 12 dez; **fora da página pública** (não está em `PUBLISHABLE`) |
 | HackQuest | **por ler** | proíbe `/api/`, `/auth/`; permite `/hackathons/` | por ler | **por ler** | medido a 12 dez |
 | Kaggle | [termos](https://www.kaggle.com/terms) e a API oficial | — | permitido com chave pessoal | por ler | precisa da chave do Miguel |
 | Meetup | [termos](https://help.meetup.com/hc/en-us/articles/360027447252), 1 out 2026 | **proíbe o URL de pesquisa** (`/*?keywords=*`) | cinzento, contra | **proibido** | fora |

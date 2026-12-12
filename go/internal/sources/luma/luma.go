@@ -18,16 +18,25 @@ import (
 
 const sourceName = "luma"
 
-// Source lê a pesquisa do Luma numa cidade e as páginas dos eventos.
+// Source lê a pesquisa do Luma (numa cidade e no mundo todo) e as páginas dos eventos.
 type Source struct {
 	APIURL   string // https://api.lu.ma
 	EventURL string // https://luma.com
 	PlaceID  string // discover_place_api_id da cidade (Lisboa)
-	Query    string // texto da pesquisa; "" lista a cidade toda
+	Query    string // texto da pesquisa na cidade; "" lista a cidade toda
+	// Global são pesquisas sem cidade (o mundo todo). Cada uma traz no máximo
+	// 50 eventos, numa página (medido a 12/12/2026). Um evento que aparece em
+	// várias pesquisas só se lê uma vez.
+	Global   []string
 	PageSize int
-	MaxPages int
+	MaxPages int // por pesquisa
 	Now      func() time.Time
 }
+
+// globalQueries são as pesquisas sem cidade. Medido a 12/12/2026: estas 6
+// deram 238 eventos únicos, 154 com hack, buildathon ou jam no nome; mais 8
+// ("AI hackathon", "hack night", "codefest"…) só juntavam 38 (docs/FONTES.md).
+var globalQueries = []string{"hackathon", "hack", "buildathon", "game jam", "datathon", "ideathon"}
 
 // New devolve a fonte com os URLs reais, para Lisboa.
 func New() *Source {
@@ -36,6 +45,7 @@ func New() *Source {
 		EventURL: "https://luma.com",
 		PlaceID:  "discplace-mgGFFo5EDdyekyE",
 		Query:    "hackathon",
+		Global:   globalQueries,
 		PageSize: 100,
 		MaxPages: 3,
 		Now:      time.Now,
@@ -118,26 +128,58 @@ type item struct {
 	Description    string   `json:"description,omitempty"`
 }
 
-// List faz a pesquisa, vai à página de cada evento futuro e devolve os que
-// parecem hackathons.
+type search struct{ place, query string }
+
+// List faz as pesquisas (a da cidade e as globais), vai à página de cada evento
+// futuro ainda não visto e devolve os que parecem hackathons.
 func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, error) {
 	now := s.Now()
+	searches := []search{{s.PlaceID, s.Query}}
+	for _, q := range s.Global {
+		searches = append(searches, search{"", q})
+	}
 	var out []sources.Raw
-	seen, past, dropped := 0, 0, 0
+	seen, past, dropped, dups := 0, 0, 0, 0
+	done := map[string]bool{}
+	for _, sr := range searches {
+		got, err := s.listSearch(ctx, c, sr, now, done, &seen, &past, &dropped, &dups)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, got...)
+	}
+	if seen == 0 {
+		return nil, fmt.Errorf("%s: as pesquisas não devolveram eventos", sourceName)
+	}
+	slog.Info("filtro de hackathons", "source", sourceName, "pesquisas", len(searches),
+		"vistos", seen, "repetidos", dups, "passados", past, "fora_do_filtro", dropped, "ficaram", len(out))
+	return out, nil
+}
+
+// listSearch percorre as páginas de uma pesquisa. done guarda os api_id já
+// tratados (noutra pesquisa ou nesta), para não pedir a mesma página duas vezes.
+func (s *Source) listSearch(ctx context.Context, c *httpx.Client, sr search, now time.Time,
+	done map[string]bool, seen, past, dropped, dups *int) ([]sources.Raw, error) {
+	var out []sources.Raw
 	cursor := ""
 	for n := 1; ; n++ {
 		if n > s.MaxPages {
-			slog.Warn("limite de páginas atingido", "source", sourceName, "max_pages", s.MaxPages)
+			slog.Warn("limite de páginas atingido", "source", sourceName, "query", sr.query, "max_pages", s.MaxPages)
 			break
 		}
 		var pg discoverPage
-		if err := c.GetJSON(ctx, s.discoverURL(cursor), &pg); err != nil {
-			return nil, fmt.Errorf("%s: pesquisa, página %d: %w", sourceName, n, err)
+		if err := c.GetJSON(ctx, s.discoverURL(sr, cursor), &pg); err != nil {
+			return nil, fmt.Errorf("%s: pesquisa %q, página %d: %w", sourceName, sr.query, n, err)
 		}
 		for _, e := range pg.Entries {
-			seen++
+			*seen++
+			if done[e.Event.APIID] {
+				*dups++
+				continue
+			}
+			done[e.Event.APIID] = true
 			if ended(e, now) {
-				past++
+				*past++
 				continue
 			}
 			resp, err := c.Get(ctx, s.eventPageURL(e.Event.Slug), nil)
@@ -149,7 +191,7 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 				return nil, err
 			}
 			if !extract.LooksLikeHackathon(it.Name, it.Description) {
-				dropped++
+				*dropped++
 				continue
 			}
 			body, err := json.Marshal(it)
@@ -167,19 +209,18 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 		}
 		cursor = pg.NextCursor
 	}
-	if seen == 0 {
-		return nil, fmt.Errorf("%s: a pesquisa %q não devolveu eventos", sourceName, s.Query)
-	}
-	slog.Info("filtro de hackathons", "source", sourceName, "vistos", seen,
-		"passados", past, "fora_do_filtro", dropped, "ficaram", len(out))
 	return out, nil
 }
 
-func (s *Source) discoverURL(cursor string) string {
-	u := fmt.Sprintf("%s/discover/get-paginated-events?discover_place_api_id=%s&pagination_limit=%d",
-		s.APIURL, url.QueryEscape(s.PlaceID), s.PageSize)
-	if s.Query != "" {
-		u += "&query=" + url.QueryEscape(s.Query)
+// discoverURL monta o pedido da pesquisa; sem place, a pesquisa é global.
+func (s *Source) discoverURL(sr search, cursor string) string {
+	u := s.APIURL + "/discover/get-paginated-events?"
+	if sr.place != "" {
+		u += "discover_place_api_id=" + url.QueryEscape(sr.place) + "&"
+	}
+	u += fmt.Sprintf("pagination_limit=%d", s.PageSize)
+	if sr.query != "" {
+		u += "&query=" + url.QueryEscape(sr.query)
 	}
 	if cursor != "" {
 		u += "&pagination_cursor=" + url.QueryEscape(cursor)

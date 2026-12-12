@@ -178,3 +178,10 @@ uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   #
 - **Teste (uma vez):** `is_hackathon` 100%, `eligibility` **88%** (< 90%: não passa a D30), `format` 89%, citações 99%, p95 8,3 s **[M]**. Nada adotado. Próximo: T13.
 - **Incidente evitado:** o servidor de revisão ficou aberto enquanto o gold era reescrito, e uma gravação na página teria apagado o gold novo. Parei-o antes de alguém gravar.
 - **12 dez (noite), D57:** x4 extraído nos 150 itens (0 €). O x4+pp8 dá `is_hackathon` 99%, `eligibility` 92%, `format` 94% e p95 3,2 s nos 150 de afinação **[M]**. É o candidato para o teste novo; nada adotado. Descoberta: o x4 citava o nome do evento em vez do texto (8 itens), e a pp8 corrige-o.
+
+## 12 dez 2026 (noite): fontes novas
+
+- Sem Chrome (a extensão não estava ligada), a medição fez-se por HTTP direto, como o ingest: 20 candidatas, 4 boas (docs/FONTES.md).
+- **Implementadas:** o Luma com 6 pesquisas globais (3 → **175** hackathons) e o adaptador novo `devevents` (**46**, 33 online). 0 erros, idempotentes (0 mudanças na 2.ª corrida) **[M]**. A base passou de 255 para 481 eventos.
+- `radar ingest -accept-growth <fonte>`: desliga a guarda do triplo numa só corrida, como decisão explícita que fica no log. No Actions não é precisa, porque a base começa vazia até à Fase 5.
+- **Por fazer:** o Kaggle (precisa da chave do Miguel); o HackQuest (ler os termos; dados em RSC); os termos do dev.events, para o poder publicar.

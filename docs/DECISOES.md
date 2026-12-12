@@ -901,3 +901,9 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - **Gold:** 196 itens novos com `split = "test2"`; 1 141 campos com os dois juízes de acordo, 35 decididos pelo Miguel, 0 desempates do Opus, 0 falhas. Os 150 itens de afinação ficaram iguais, e o bake-off de afinação repete os números da D57 (x4+pp8: 99%, 92%, 94%). Cópia antes em `dados/gold/gold.antes-teste2.jsonl`.
   - **Extração x4 do teste 2 (1.ª corrida):** 157 chamadas, 157 ok, 0 inválidas, 0 erros, p95 3,4 s; a quota grátis acabou com 39 por fazer (`Retry-After` de 30 896 s). A medição espera pelo resto, como pré-registado.
 
+## D59. Termos do dev.events, do HackQuest e do Kaggle (12 dez 2026)
+
+- **Como se leu:** robots e páginas por HTTP, com o User-Agent do projeto e ≥ 1,2 s entre pedidos. Os termos do Kaggle só têm texto com JavaScript; foram lidos no browser da app, à mão, sem automação. Citações e detalhes em `docs/TERMOS.md`.
+- **dev.events:** não há termos (`/terms` e `/privacy` redirecionam para a página inicial). O FAQ convida a seguir o RSS, e o robots permite tudo menos os bots da Meta. **Publicar = cinzento, a favor**, com o crédito "via dev.events" e link. **Entrou no `PUBLISHABLE`** (`py/radar/publish/site.py`), com teste.
+- **HackQuest:** termos de 13 jul 2026, com licença "solely for personal, educational, and non-commercial" e uma proibição de scraping "to artificially inflate participation metrics". **Ler = cinzento, a favor** (uso pessoal, pelo sitemap e pelas páginas, nunca pelo `/api/`); **publicar = cinzento, contra**. Fica fora da página pública. O adaptador (sitemap + RSC) está proposto, mas não se implementa sem o OK do Miguel.
+- **Kaggle:** termos e AUP de 22 jun 2025: uso "internal, personal, non-commercial"; proíbem "crawls, scrapes or spiders" e publicar conteúdo sem o consentimento do dono. **Ler = cinzento, a favor**, só pela API oficial e com a chave pessoal; **publicar = proibido**. Sem chave, a API dá 401 [M].

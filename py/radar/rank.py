@@ -172,7 +172,14 @@ def _evaluate(
     end = parse_when(it.ends_at, end=True) or parse_when(it.submission_deadline, end=True)
     reg = parse_when(it.registration_deadline, end=True)
     sub = parse_when(it.submission_deadline, end=True)
-    physical = it.format in ("in_person", "hybrid")
+    # Guia v3 (D55): o formato da extração adotada é "como se entra" e manda sobre o do
+    # ingest; o local dela é onde se tem de estar (a final, num evento remote).
+    llm_fmt = ex.format.value if ex is not None else None
+    llm_loc = ex.format.location if ex is not None else None
+    fmt = llm_fmt or it.format
+    physical = fmt in ("in_person", "hybrid")
+    if fmt == "remote" and llm_loc:
+        r.notes.append(f"Final presencial em {llm_loc}.")
 
     # O prazo que interessa: inscrições, senão submissão, senão o início
     # (presencial) ou o fim (remoto).
@@ -207,7 +214,7 @@ def _evaluate(
 
     # 4. elegibilidade
     found = (
-        _ineligible(it, p)
+        _ineligible(it, p, fmt, llm_loc)
         or _restricted_by_text(ctx.texts.get(it.key, ""))
         or (_ineligible_by_extraction(ex) if ex is not None else None)
     )
@@ -326,7 +333,9 @@ def _score(
     r.score = round(prize / r.participants_eff / r.hours * cv_mult * mult, 6)
 
 
-def _ineligible(it: Item, p: Profile) -> tuple[str, str] | None:
+def _ineligible(
+    it: Item, p: Profile, fmt: str | None = None, extra_loc: str | None = None
+) -> tuple[str, str] | None:
     hay_name = fold(it.name)
     hay_org = " | ".join(fold(o) for o in it.organizers)
     elig = fold(it.eligibility)
@@ -342,10 +351,10 @@ def _ineligible(it: Item, p: Profile) -> tuple[str, str] | None:
     if elig in ("high school", "school students") and level not in ("secundario", "high school"):
         return ("level", "só para o secundário")
 
-    fmt = it.format
+    fmt = fmt or it.format
     if fmt is not None and fmt not in p.formats:
         return ("format", f"formato {fmt} fora do perfil")
-    if fmt in ("in_person", "hybrid") and p.places and not _near(it, p):
+    if fmt in ("in_person", "hybrid") and p.places and not _near(it, p, extra_loc):
         what = "híbrido" if fmt == "hybrid" else "presencial"
         return ("distance", f"{what} fora de {p.places[0]}")
     return None
@@ -369,8 +378,8 @@ def _restricted_by_text(raw_text: str) -> tuple[str, str] | None:
     return None
 
 
-def _near(it: Item, p: Profile) -> bool:
-    loc = fold(it.location)
+def _near(it: Item, p: Profile, extra_loc: str | None = None) -> bool:
+    loc = " ".join(x for x in (fold(it.location), fold(extra_loc)) if x)
     if not loc:
         # Sem local: só aceita se o país for o de casa (fica a confirmar).
         return (it.country_code or "").upper() == "PT"

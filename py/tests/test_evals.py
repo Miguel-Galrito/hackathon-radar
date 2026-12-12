@@ -185,6 +185,23 @@ def test_extraction_removes_non_hackathons_and_restricted(personal, rates) -> No
     assert rs["ok"].llm_summary == "Entrega um modelo."
 
 
+def test_extraction_format_is_how_you_enter(personal, rates) -> None:
+    # Ingest diz presencial na Índia; o texto diz "Online Prelims + Offline Finale" (guia v3):
+    # entra no ranking como remote, com a nota da final.
+    far = make_item("far", format="in_person", location="Chennai, India", country_code="IN")
+    exs = {
+        ("devfolio", "far"): ex(
+            format={"value": "remote", "location": "VIT Chennai", "quote": "Online Prelims"}
+        )
+    }
+    [r] = rank.rank_items([far], ctx(personal, rates, exs))
+    assert r.status == "open"
+    assert "Final presencial em VIT Chennai." in r.notes
+    # Sem extração, o mesmo item sai por distância.
+    [r] = rank.rank_items([far], ctx(personal, rates, {}))
+    assert (r.status, r.reason_kind) == ("ineligible", "distance")
+
+
 def test_without_extractions_ranking_is_unchanged(personal, rates) -> None:
     [r] = rank.rank_items([make_item("a")], ctx(personal, rates, {}))
     assert r.status == "open" and r.hours_basis == "regra para remotos"

@@ -105,6 +105,9 @@ def cmd_review(args: argparse.Namespace) -> int:
         dev, test = gold.split(current)
         chosen = dev if args.split == "dev" else test
         only = {f"{k[0]}:{k[1]}" for k in (getattr(x, "key", x) for x in chosen)}
+    if args.ids:
+        wanted = set(Path(args.ids).read_text(encoding="utf-8").split())
+        only = wanted if only is None else only & wanted
     fields = ("is_hackathon", "eligibility", "format") if args.fast else None
     review.serve(review.Store(GOLD_PATH, texts, only, fields), port=args.port)
     return 0
@@ -752,7 +755,8 @@ def cmd_opus_agreement(args: argparse.Namespace) -> int:
     from radar.evals import gold
 
     texts = {f"{st.source}:{st.source_id}": st.text for st in source_text.load(db.connect(args.db))}
-    opus = _opus_outputs(Path(args.dir), "c")
+    opus = _opus_outputs(Path(args.dir), args.prefix)
+    fields = [f for f in (args.fields or ",".join(ag.FIELDS)).split(",") if f]
     human = {f"{g.source}:{g.source_id}": g for g in gold.load(GOLD_PATH) if g.reviewed}
     keys = sorted(k for k in opus if k in human)
     bad = {k: _quote_problems(_opus_labels(opus[k]), texts.get(k, "")) for k in keys}
@@ -762,13 +766,13 @@ def cmd_opus_agreement(args: argparse.Namespace) -> int:
     print("| Campo | n | acordo | kappa | AC1 | conta | passa (≥ 0,8) |")
     print("|---|---|---|---|---|---|---|")
     fmt = lambda x: "—" if x is None else f"{x:.2f}"  # noqa: E731
-    for f in ag.FIELDS:
+    for f in fields:
         r = ag.compare(pairs, f)
         print(f"| {f} | {r.n} | {r.agree}/{r.n} ({r.percent:.0%}) | {fmt(r.kappa)} | "
               f"{fmt(r.ac1)} | {r.metric} | {'sim' if r.passes else 'NÃO'} |")  # fmt: skip
     print("\nDesacordos (Miguel → Opus):")
     for k in keys:
-        for f in ag.FIELDS:
+        for f in fields:
             a, b = ag.get(human[k].labels, f), ag.get(_opus_labels(opus[k]), f)
             if a != b:
                 top = f.split(".")[0]
@@ -840,6 +844,7 @@ def register(sub, common) -> None:
     common(p, perfil=False)
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--split", choices=("all", "dev", "test"), default="all")
+    p.add_argument("--ids", default=None, help="ficheiro com os ids a mostrar, um por linha")
     p.add_argument(
         "--fast",
         action="store_true",
@@ -921,7 +926,9 @@ def register(sub, common) -> None:
 
     p = sub.add_parser("opus-agreement", help="Opus × Miguel nos itens revistos (D52)")
     common(p, perfil=False)
-    p.add_argument("--dir", required=True, help="pasta com os c*.out.jsonl do Opus")
+    p.add_argument("--dir", required=True, help="pasta com os <prefixo>*.out.jsonl do Opus")
+    p.add_argument("--prefix", default="c", help="c (D52) ou k (D53)")
+    p.add_argument("--fields", default=None, help="por omissão, os 4 campos críticos")
     p.set_defaults(func=cmd_opus_agreement)
 
     p = sub.add_parser("opus-merge", help="grava no gold os campos validados do Opus (D52)")

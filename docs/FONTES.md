@@ -161,3 +161,33 @@ Serve para quem escrever os adaptadores (Fase 1) não ter de medir tudo outra ve
 - EU Datathon: 404.
 - Copernicus: só eventos passados.
 - AIcrowd: `Crawl-delay: 10`, e o GPTBot e o ClaudeBot estão proibidos.
+
+## Fontes novas: medição de 12 dez 2026 [M]
+
+Os pedidos foram feitos por HTTP direto (sem browser), com o User-Agent do projeto e no máximo 1 pedido por segundo por host, como o ingest. Para comparar, o ingest de 9 dez deu: Unstop 152, MLH 51, Devfolio 23, Hack Club 14, Zindi 10, Hackster 5, **Luma 3**.
+
+### Para implementar, por ordem de fluxo
+
+| # | Fonte | Como ler | Fluxo medido | Notas |
+|---|---|---|---|---|
+| 1 | **Luma, pesquisa global** | `GET api.lu.ma/discover/get-paginated-events?pagination_limit=100&query=<q>` **sem** `discover_place_api_id`. 6 pesquisas: hackathon, hack, buildathon, game jam, datathon, ideathon | **238 eventos únicos, 154 com hack, buildathon ou jam no nome** (EUA 46, Índia 14, Reino Unido 9, Portugal 5…). Cada pesquisa traz no máximo 50, numa página | É o adaptador que já existe (hoje só pesquisa Lisboa). Os termos e o robots já foram vistos (cinzento, a favor). Mais 8 pesquisas ("AI hackathon", "hack night", "codefest"…) só trazem 38 com hack no nome: não compensa |
+| 2 | **dev.events** | JSON-LD Event em `/hackathons` e `/hackathons?page=2` (e páginas por região, ex.: `/hackathons/EU`) | **~48 hackathons** (31 + 17 em JSON-LD; 30 e 16 com hack no nome) | O robots permite tudo menos os bots da Meta. Não há página de termos, só um FAQ ("over 750K monthly visitors"). É um agregador, por isso é preciso deduplicar contra as outras fontes |
+| 3 | **Kaggle** | `kaggle competitions list --format json` (API oficial) | ~20–30 competições de ML abertas, com prémios altos | Precisa de uma **chave pessoal grátis** do Miguel (conta Kaggle). Sem chave, a página é só JS com reCAPTCHA (medido a 8 dez) |
+| 4 | **HackQuest** (Web3) | O sitemap (`hackquest.io/sitemap.xml`) tem **115** URLs `/hackathons/<alias>`; cada página traz em RSC o `registrationClose` e o prémio total | A lista mostra 5 abertos; os outros já passaram | O robots só proíbe `/api/`, `/auth/` e alguns caminhos de conta. O RSC é frágil (muda com o site) |
+
+### Medidas e de fora (12 dez)
+
+| Fonte | Porquê |
+|---|---|
+| Superteam Earn | `api/listings` responde em JSON (prémio em USDC, prazo, número de submissões), mas devolve sempre 8, e são sobretudo bounties de escrita e vídeo |
+| Codabench | `api/competitions/public/` em JSON com 1 664 competições, mas são benchmarks de investigação (quase todos com 1–14 participantes e sem prémio). Só valeria filtrado (participantes ≥ 50) |
+| CodaLab (LISN) | 1 255 competições numa página HTML, académicas, 6 "ongoing" |
+| itch.io (game jams) | 429 logo ao primeiro pedido, sem `Retry-After` útil |
+| Luma `/search/get-results` | 401 (pede login). O `/discover/get-paginated-events` serve |
+| Challenge.gov | `/api/challenges(.json)` dá 404 |
+| HeroX | 12 links de desafios no HTML, sem dados estruturados |
+| Akindo | `__NEXT_DATA__` vazio (carrega tudo no browser) |
+| Hack2Skill | SPA sem API visível; o robots tem 493 regras `Disallow` |
+| AngelHack, Agorize | HTML sem JSON-LD de eventos nem dados no HTML |
+| hackathons.space | Agregador que reutiliza o CDN do Unstop: duplicaria fontes que já temos |
+| Tianchi, Signate, Bitgrit, Solafune | Mercados locais (China, Japão) ou páginas pequenas; Solafune dá 404 |

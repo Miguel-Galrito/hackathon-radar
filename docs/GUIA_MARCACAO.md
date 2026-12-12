@@ -62,3 +62,11 @@ Conta **a ronda em que te inscreves e competes primeiro**, não a final.
 - O local **exato** de qualquer parte presencial obrigatória para quem passa, incluindo a final: cidade e país, ou o nome do sítio ("IIIT Bhubaneswar, Índia"; "Hovione Hall, Nova SBE, Carcavelos").
 - Num evento `remote` com a final presencial, é o local da final. Num evento todo online, é `null`.
 - Se o texto diz que há uma final presencial mas não diz onde, `location` fica `null`.
+
+## `eligibility.min_age` e `eligibility.partners_only` (v3.1, 12 dez, D58)
+
+Estes dois campos já estavam no esquema e no prompt (x4, regra 6), mas os juízes da D54/D55 não os marcavam: vinham do pré-preenchimento. No teste novo não há pré-preenchimento, por isso passam a fazer parte do guia, com a mesma regra que o prompt dá ao modelo.
+
+- `min_age`: a idade mínima que **as regras** pedem, como número ("18+", "must be at least 18 years old" → 18). `null` se o texto não dá uma idade mínima. "Open to adults" sem número é `null`.
+- `partners_only`: `true` só se o evento é só para empregados ou clientes de empresas parceiras ("only for employees of AWS Partners"). Em todos os outros casos é `null`, **nunca** `false`.
+- A citação de `eligibility` continua a ser uma só: a frase que prova o valor mais restritivo (de preferência, a de `open_to_portugal` quando é `false`).

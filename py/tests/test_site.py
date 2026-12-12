@@ -30,6 +30,13 @@ def test_attribution_on_rows_that_need_it(rates) -> None:
     assert "via hackathonmaxxing.com" in html
 
 
+def test_devevents_is_published_with_credit(rates) -> None:
+    # D59: sem termos, o FAQ convida a seguir o RSS; entra com crédito e link.
+    html = render([make_item("dv", source="devevents", name="Global AI Hack")], rates)
+    assert "Global AI Hack" in html
+    assert 'href="https://dev.events/"' in html and "via dev.events" in html
+
+
 def test_escapes_source_text(rates) -> None:
     html = render([make_item("x", name="<script>alert(1)</script>")], rates)
     assert "<script>alert" not in html and "&lt;script&gt;" in html
@@ -45,5 +52,6 @@ def test_closed_and_past_are_not_listed(rates) -> None:
 
 
 def test_mlh_zindi_topcoder_never_publishable() -> None:
-    for source in ("mlh", "zindi", "topcoder", "watch", "devpost", "eventbrite", "meetup"):
+    for source in ("mlh", "zindi", "topcoder", "watch", "devpost", "eventbrite", "meetup",
+                   "hackquest", "kaggle"):  # fmt: skip
         assert source not in site.PUBLISHABLE

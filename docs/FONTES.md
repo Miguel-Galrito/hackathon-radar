@@ -172,8 +172,8 @@ Os pedidos foram feitos por HTTP direto (sem browser), com o User-Agent do proje
 |---|---|---|---|---|
 | 1 | **Luma, pesquisa global** | `GET api.lu.ma/discover/get-paginated-events?pagination_limit=100&query=<q>` **sem** `discover_place_api_id`. 6 pesquisas: hackathon, hack, buildathon, game jam, datathon, ideathon | **238 eventos únicos, 154 com hack, buildathon ou jam no nome** (EUA 46, Índia 14, Reino Unido 9, Portugal 5…). Cada pesquisa traz no máximo 50, numa página | É o adaptador que já existe (hoje só pesquisa Lisboa). Os termos e o robots já foram vistos (cinzento, a favor). Mais 8 pesquisas ("AI hackathon", "hack night", "codefest"…) só trazem 38 com hack no nome: não compensa |
 | 2 | **dev.events** | JSON-LD Event em `/hackathons` e `/hackathons?page=2` (e páginas por região, ex.: `/hackathons/EU`) | **~48 hackathons** (31 + 17 em JSON-LD; 30 e 16 com hack no nome) | O robots permite tudo menos os bots da Meta. Não há página de termos, só um FAQ ("over 750K monthly visitors"). É um agregador, por isso é preciso deduplicar contra as outras fontes |
-| 3 | **Kaggle** | `kaggle competitions list --format json` (API oficial) | ~20–30 competições de ML abertas, com prémios altos | Precisa de uma **chave pessoal grátis** do Miguel (conta Kaggle). Sem chave, a página é só JS com reCAPTCHA (medido a 8 dez) |
-| 4 | **HackQuest** (Web3) | O sitemap (`hackquest.io/sitemap.xml`) tem **115** URLs `/hackathons/<alias>`; cada página traz em RSC o `registrationClose` e o prémio total | A lista mostra 5 abertos; os outros já passaram | O robots só proíbe `/api/`, `/auth/` e alguns caminhos de conta. O RSC é frágil (muda com o site) |
+| 3 | **Kaggle** | `kaggle competitions list --format json` (API oficial) | ~20–30 competições de ML abertas, com prémios altos | Precisa de uma **chave pessoal grátis** do Miguel (conta Kaggle). Sem chave, a página é só JS com reCAPTCHA (medido a 8 dez); a API dá 401 sem chave (12 dez). Termos de 22 jun 2025: uso pessoal, publicar proibido (D59). Adaptador `kaggle` escrito, à espera da chave |
+| 4 | **HackQuest** (Web3) | O sitemap (`hackquest.io/sitemap.xml`) tem **115** URLs `/hackathons/<alias>`; cada página traz em RSC o `registrationClose` e o prémio total | A lista mostra 5 abertos; os outros já passaram | O robots só proíbe `/api/`, `/auth/` e alguns caminhos de conta. O RSC é frágil (muda com o site). Termos de 13 jul 2026: licença só para uso pessoal; ler = cinzento a favor, publicar = cinzento contra (D59). Adaptador proposto, à espera do OK do Miguel |
 
 ### Medidas e de fora (12 dez)
 
@@ -199,7 +199,7 @@ Ingest real numa cópia da base (`out/fontes-novas.db`), com o User-Agent do pro
 | Fonte | Hackathons | Pedidos | p95 | Duração | Erros | Notas |
 |---|---|---|---|---|---|---|
 | **Luma** (Lisboa + 6 pesquisas globais) | **175** (antes 3) | 268 | 773 ms | 4 min 25 s | 0 | 323 vistos, 64 repetidos entre pesquisas, 84 fora do filtro. Todos presenciais (EUA 37, Índia 36, Reino Unido 9, França 7, **Portugal 4**). A pesquisa do Luma não devolve eventos online. A 1.ª corrida usou `-accept-growth luma` (a guarda do triplo dispararia: de 3 para 175) |
-| **dev.events** | **46** | 4 | 541 ms | 3,4 s | 0 | 33 online e 13 presenciais. Sem prémio, inscritos nem prazo de inscrição. Fora da página pública (termos por ler) |
+| **dev.events** | **46** | 4 | 541 ms | 3,4 s | 0 | 33 online e 13 presenciais. Sem prémio, inscritos nem prazo de inscrição. Na página pública desde 12 dez, com o crédito "via dev.events" (termos lidos, D59) |
 
 - **Na base:** 255 → 481 eventos; abertos no perfil pessoal ≈ 50 → 68; 10 duplicados entre fontes apanhados pelo `dedup.py`.
 - **Novo em Lisboa:** "Build & Pitch: No-Code Hackathon" (Luma), que o radar não apanhava.

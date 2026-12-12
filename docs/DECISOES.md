@@ -853,3 +853,57 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - **Trocas:** em relação ao x3+pp7, o x4+pp8 ganha nos campos críticos e no `trains_models`, e é 2,6× mais rápido no p95. Perde um pouco no `how_it_works` (95% → 88%) e nos `sponsors` (91% → 87%).
 - **Decisão:** **x4 + pp8** é o candidato para a medição única no teste novo (T13, passo 2; `radar-py new-test`). `PP_VERSION = "pp8"`; o `finalize` passa a usar x4 e pp8 por omissão. **Nada adotado** (`adopted.json` igual): só o teste novo decide.
 - **Ressalva:** estes números são do conjunto onde as regras foram afinadas (a pp8 viu estes 150 itens), por isso tendem a ser otimistas. O teste novo é que mede.
+
+## D58. Pré-registo: o teste novo (T13) e a medição única do x4 + pp8 (12 dez 2026)
+
+- **Escrito antes** de os juízes verem os itens, antes de extrair o x4 nesses itens e antes de qualquer número do teste novo. O commit deste texto é a prova.
+- **Itens (o "teste 2"):** os 196 eventos com texto da `out/fontes-novas.db` (ingest de 12 dez) que não estão no gold: Luma 165, Unstop 30, Devfolio 1 **[M]**. A lista fica em `dados/gold/teste2.txt` (privado).
+  - Entram todos, por ordem de chave, sem sorteio, e nenhum sai depois de ver respostas.
+  - Só sai um item que não possa ser gravado no gold por uma razão mecânica (uma citação de um juiz que não se encontra no texto, mesmo depois de lhe pedir a correção). Conta-se e reporta-se.
+- **Ressalva (distribuição):** o teste 2 é 84% Luma (eventos de todo o mundo, quase todos presenciais), e o gold de afinação é quase todo Unstop. Mede a generalização para as fontes novas, que é o que a produção passa a ler.
+- **Campos marcados:**
+  - `is_hackathon`: `value` e `kind`;
+  - `eligibility`: `students_ok`, `open_to_portugal`, `min_age`, `partners_only` e `restricted_to`;
+  - `format`: `value` e `location`.
+
+  Os outros campos ficam vazios no teste 2 e **não se medem** nele.
+- **Guia:** o v3 (D55) mais a secção v3.1 sobre `min_age` e `partners_only`, com a mesma regra que o prompt x4 já dá ao modelo, escrita antes de marcar. A D30 conta estes dois campos na `eligibility`, e no gold antigo vinham do pré-preenchimento, que aqui não existe.
+- **Juízes:** Claude Opus 5.5 (esforço máximo) e Claude Sonnet 5.5, às cegas, em lotes de 25 com ids opacos (`n001`…). Cada um vê só o guia, o nome, o texto e o formato da plataforma. Não vê o gold, as respostas do Gemini nem o outro juiz. O prompt é o de `docs/PROMPT_JUIZES.md`.
+- **Fiabilidade:** Opus × Sonnet nos 4 campos da D52 (kappa, ou AC1 se uma categoria passar dos 85%), com o alvo ≥ 0,8. Mede-se também o acordo em `min_age` e `partners_only`. Um campo abaixo do alvo reporta-se como "guia pouco fiável nesse campo"; os desacordos vão na mesma todos ao Miguel.
+- **Rótulo final:**
+  - onde os juízes concordam, fica o valor deles, com a citação do Opus;
+  - onde discordam, decide o Miguel por pergunta (AskUserQuestion), com o nome do evento, o campo e a citação e a dúvida de cada juiz. Não vê o Gemini;
+  - as perguntas agrupam os desacordos do mesmo padrão. Quando o guia já decide, a pergunta diz o que o guia diria, mas quem decide é o Miguel;
+  - sem resposta, decide o Opus, e fica escrito em `adjudicated_by`.
+- **Gold:** os itens entram em `dados/gold/gold.jsonl` com `split = "test2"` e `adjudicated_by = "juizes-d58:opus+sonnet"` (mais `+miguel` ou `+opus-desempata`). A divisão antiga (dev 50, teste 100) não muda: calcula-se só sobre os itens sem `split`, e `--split all` continua a ser os 150 de afinação.
+- **Extração:** Gemini `gemini-3.5-flash-lite`, prompt x4, só nos itens do teste 2 (`radar-py extract --ids`), na `out/fontes-novas.db`. Pode correr em paralelo com os juízes, porque ninguém olha para as respostas antes da medição. Os 503 e a quota repetem-se no run seguinte (D33). A medição espera que o `extract` dê 0 chamadas.
+- **A medição (uma só):** `radar-py finalize --db ../out/fontes-novas.db --split test2 --write --count-validated`, com o x4 + pp8, offline, contra o teste 2.
+  - Regra: a D30, tal como está. `is_hackathon` e `eligibility` com exatidão ≥ 90% e Wilson inferior ≥ 80%; citações válidas ≥ 95%; inválidas ≤ 5%; p95 ≤ 15 s; cobertura ≥ 95%.
+  - Para o mínimo de 100 itens, contam os itens do teste 2 marcados pelos juízes com os desacordos decididos pelo Miguel (como na D54).
+- **Se passar:** o `adopted.json` fica com gemini, x4 e pp8, e o ranking, a página e a Sheet passam a usar as extrações.
+- **Se falhar:** regista-se o número tal como sair, nada se adota, e não se afina nada a olhar para o teste 2.
+- **Resultado dos juízes (12 dez, 196 itens, guia v3.1) [M]:**
+
+| Campo | acordo | kappa | AC1 | conta | ≥ 0,8 |
+|---|---|---|---|---|---|
+| `is_hackathon.value` | 196/196 (100%) | 1,00 | 1,00 | AC1 | sim |
+| `eligibility.students_ok` | 186/196 (95%) | 0,89 | 0,93 | kappa | sim |
+| `eligibility.open_to_portugal` | 187/196 (95%) | 0,78 | 0,95 | AC1 (88% numa categoria) | sim |
+| `format.value` | 180/196 (92%) | 0,87 | 0,90 | kappa | sim |
+| `eligibility.min_age` | 196/196 (100%) | — | — | acordo | — |
+| `eligibility.partners_only` | 196/196 (100%) | — | — | acordo | — |
+
+  - 0 citações inválidas nas 392 marcações. Relatório em `out/juizes-d58.md` (privado).
+  - **35 desacordos em 29 itens**, em 7 padrões, decididos pelo Miguel em 7 perguntas. Decisões e porquês em `dados/gold/decisoes_miguel_d58.json`.
+    - `open_to_portugal` (9): uma regra de quem pode participar conta ("who this is for: Chicago creators" e "engineers at Stanford and Berkeley" → false). "Open to all UC Berkeley students" e "100 selected IIT Patna students" → null. "Online, Worldwide", "from anywhere" e "Global" no nome → true; "a multidão vem de todo o mundo" → null; a sessão de Bangalore do HackerRank → false.
+    - `students_ok` (10): "todos os níveis" e eventos universitários → true (o guia).
+    - `format` (16): indícios soltos sem local nem modo ("bring your laptop", "snacks provided") → null (o guia). Um sítio que é o local do evento ("in the San Francisco Bay Area", "Set in Goa") → in_person; "IIT Patna" num título e "at Northeastern" → null. Uma 1.ª ronda de submissão à distância e "Mode: Online" → remote.
+  - **Gold:** 196 itens novos com `split = "test2"`; 1 141 campos com os dois juízes de acordo, 35 decididos pelo Miguel, 0 desempates do Opus, 0 falhas. Os 150 itens de afinação ficaram iguais, e o bake-off de afinação repete os números da D57 (x4+pp8: 99%, 92%, 94%). Cópia antes em `dados/gold/gold.antes-teste2.jsonl`.
+  - **Extração x4 do teste 2 (1.ª corrida):** 157 chamadas, 157 ok, 0 inválidas, 0 erros, p95 3,4 s; a quota grátis acabou com 39 por fazer (`Retry-After` de 30 896 s). A medição espera pelo resto, como pré-registado.
+
+## D59. Termos do dev.events, do HackQuest e do Kaggle (12 dez 2026)
+
+- **Como se leu:** robots e páginas por HTTP, com o User-Agent do projeto e ≥ 1,2 s entre pedidos. Os termos do Kaggle só têm texto com JavaScript; foram lidos no browser da app, à mão, sem automação. Citações e detalhes em `docs/TERMOS.md`.
+- **dev.events:** não há termos (`/terms` e `/privacy` redirecionam para a página inicial). O FAQ convida a seguir o RSS, e o robots permite tudo menos os bots da Meta. **Publicar = cinzento, a favor**, com o crédito "via dev.events" e link. **Entrou no `PUBLISHABLE`** (`py/radar/publish/site.py`), com teste.
+- **HackQuest:** termos de 13 jul 2026, com licença "solely for personal, educational, and non-commercial" e uma proibição de scraping "to artificially inflate participation metrics". **Ler = cinzento, a favor** (uso pessoal, pelo sitemap e pelas páginas, nunca pelo `/api/`); **publicar = cinzento, contra**. Fica fora da página pública. O adaptador (sitemap + RSC) está proposto, mas não se implementa sem o OK do Miguel.
+- **Kaggle:** termos e AUP de 22 jun 2025: uso "internal, personal, non-commercial"; proíbem "crawls, scrapes or spiders" e publicar conteúdo sem o consentimento do dono. **Ler = cinzento, a favor**, só pela API oficial e com a chave pessoal; **publicar = proibido**. Sem chave, a API dá 401 [M].

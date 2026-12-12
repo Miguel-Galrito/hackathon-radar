@@ -7,8 +7,8 @@ Regras (docs/TERMOS.md):
   (HackUPC, NASA) não entram sem autorização;
 - só factos: nome, datas, formato e local, prémio, prazo e link para a página
   original. Nada de descrições, logótipos ou imagens;
-- as fontes que pedem crédito (Hack Club, hackathonmaxxing) levam-no em cada
-  linha e no rodapé;
+- as fontes que pedem crédito (Hack Club, hackathonmaxxing) e os agregadores
+  (dev.events) levam-no em cada linha e no rodapé;
 - o ranking usa o perfil genérico (perfil.example.yaml), sem dados pessoais.
 """
 
@@ -42,6 +42,9 @@ PUBLISHABLE: dict[str, Attribution] = {
     "hackathonmaxxing": Attribution(
         "hackathonmaxxing", "via hackathonmaxxing.com", "https://www.hackathonmaxxing.com/"
     ),
+    # dev.events: sem página de termos; o FAQ convida a seguir o RSS. Cinzento a favor,
+    # com crédito, porque é um agregador e os factos vêm da curadoria deles (D59).
+    "devevents": Attribution("dev.events", "via dev.events", "https://dev.events/"),
 }
 
 _FORMAT_PT = {"remote": "Online", "in_person": "Presencial", "hybrid": "Híbrido"}

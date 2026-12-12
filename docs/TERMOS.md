@@ -23,9 +23,9 @@ Os termos mudam. Volta a lê-los antes da primeira publicação e sempre que ent
 | Topcoder | [termos](https://www.topcoder.com/policy/terms-and-conditions/), 11 mai 2022 | `api.topcoder.com` sem robots (404) | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito (0 ativos sem login) |
 | Páginas vigiadas | ver "watch" abaixo | — | cinzento, a favor | depende da página | 5 de 6 a responder |
 | Luma (pesquisa global) | os mesmos termos do Luma | `api.lu.ma` só proíbe `/insights/` | cinzento, a favor | cinzento, a favor | adaptador estendido a 12 dez (6 pesquisas globais) |
-| dev.events | sem página de termos (só /about, FAQ) | permite `*`; proíbe só os bots da Meta | cinzento, a favor | **por ler** (não há termos) | adaptador feito a 12 dez; **fora da página pública** (não está em `PUBLISHABLE`) |
-| HackQuest | **por ler** | proíbe `/api/`, `/auth/`; permite `/hackathons/` | por ler | **por ler** | medido a 12 dez |
-| Kaggle | [termos](https://www.kaggle.com/terms) e a API oficial | — | permitido com chave pessoal | por ler | precisa da chave do Miguel |
+| dev.events | sem página de termos (`/terms` redireciona); FAQ em `/about`, lido a 12 dez | permite `*`; proíbe só os bots da Meta | cinzento, a favor | cinzento, a favor, **com crédito** | adaptador feito; **na página pública** desde 12 dez (D59) |
+| HackQuest | [termos](https://www.hackquest.io/terms-of-service), 13 jul 2026 | proíbe `/api/`, `/auth/`; permite `/hackathons/` | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador proposto, por decidir (D59) |
+| Kaggle | [termos](https://www.kaggle.com/terms) e [AUP](https://www.kaggle.com/aup), 22 jun 2025 | sem robots (404) | cinzento, a favor (API oficial, chave pessoal, uso pessoal) | **proibido** | adaptador com a API oficial (D59); só no ranking e na Sheet pessoal |
 | Meetup | [termos](https://help.meetup.com/hc/en-us/articles/360027447252), 1 out 2026 | **proíbe o URL de pesquisa** (`/*?keywords=*`) | cinzento, contra | **proibido** | fora |
 | Eventbrite | Terms of Service §13.1, 20 ago 2025 | permite a página de pesquisa | **proibido** | **proibido** | fora |
 | Starfield Labs (ex-lablab.ai) | [termos](https://starfieldlabs.ai/terms), sem data | permite as páginas; proíbe `/api/` | **proibido** fora do servidor MCP (pede conta) | **proibido** | fora |
@@ -169,10 +169,38 @@ Legenda:
 - **Os termos (secção 8)** proíbem "automated means beyond the MCP server and the access you granted to an agent". O único acesso automático permitido é pelo servidor MCP, ligado a uma conta.
 - **Conclusão:** fica de fora, porque a regra 3 não deixa usar login. Os eventos que interessarem (por exemplo, o Dark Factory) entram à mão no Sheet.
 
+## dev.events (lido a 12 dez 2026)
+
+- **Não há termos:** `/terms` e `/privacy` redirecionam para a página inicial (302). O único texto é o FAQ em `/about` (DevEvents LLC, Delaware).
+- **O que o FAQ diz:**
+  - os eventos vêm dos organizadores, da comunidade e de voluntários, e também de fontes vigiadas automaticamente: "a good mix of automation (20%) and manual work (80%)";
+  - convida a seguir o feed: "subscribe to the RSS feed, which includes 100 recently added events".
+- **robots.txt:** `Allow: /` para todos; só proíbe `meta-externalagent` e `meta-webindexer`.
+- **O feed RSS** diz "All rights reserved 2020-2026, dev.events". Isso cobre o texto e as imagens; o radar só guarda e mostra factos (nome, datas, local, link).
+- **Atenção:** o dev.events também importa meetups do Meetup.com, cujos termos proíbem publicar. O adaptador só lê `/hackathons`, por isso não traz meetups.
+- **Conclusão:** ler = cinzento, a favor; publicar factos = cinzento, a favor, com o crédito "via dev.events" e link para `https://dev.events/`, porque é um agregador e a curadoria é deles. Entrou no `PUBLISHABLE` a 12 dez (D59).
+
+## HackQuest (lido a 12 dez 2026)
+
+- **Termos de 13 jul 2026** (D'INTELLIGENCE LAB PTE. LTD., Singapura). Aplicam-se a quem acede ao site, mesmo sem conta.
+- **Licença de uso:** "solely for personal, educational, and non-commercial developmental purposes".
+- **Scraping:** proíbe "automated scraping, data mining, or sybil account creation to artificially inflate participation metrics or manipulate campaign outcomes". A frase liga o scraping a um fim (inflacionar métricas); ler 1 página por segundo para um radar pessoal não é esse fim, mas a palavra está lá.
+- **robots.txt:** proíbe `/api/`, `/auth/`, `/welcome/`, `/complete-profile/` e `/survey/`; o sitemap é público (`https://hackquest.io/sitemap.xml`).
+- **Conclusão:** ler = cinzento, a favor, só para uso pessoal (ranking e Sheet do Miguel), pelo sitemap e pelas páginas `/hackathons/<alias>`, nunca pelo `/api/`. Publicar = cinzento, contra: a licença é só para uso pessoal, por isso fica fora do `PUBLISHABLE`.
+
+## Kaggle (lido a 12 dez 2026)
+
+- **Termos e AUP de 22 jun 2025.** As páginas só têm texto com JavaScript; foram lidas no browser da app, sem automação.
+- **Uso:** "You will only use the Services for your own internal, personal, non-commercial use".
+- **Proibido:** fazer "crawls, scrapes or spiders" de qualquer página ou dado, e "Copies or stores any significant portion of the Content". A AUP proíbe também "excessive crawling".
+- **Publicar:** os termos proíbem publicar ou mostrar conteúdo que não é teu sem o consentimento do dono.
+- **A API oficial:** o cliente `kaggle` (Apache 2.0) existe para listar competições com a chave pessoal de cada utilizador. Sem chave, `/api/v1/competitions/list` dá 401 (medido a 12 dez).
+- **Conclusão:** ler = cinzento, a favor, só pela API oficial, com a chave do Miguel e para uso pessoal (o ranking e a Sheet dele); são ~30 competições abertas, longe de uma "significant portion". Publicar = **proibido**: o Kaggle nunca entra no `PUBLISHABLE`.
+
 ## O que a página pública mostra (todas as fontes)
 
 - Só factos: nome, datas, formato e local, prémio total, prazo e o link para a página original.
 - Nada de descrições copiadas, logótipos ou imagens.
 - Cada linha leva o link para a fonte.
 - Se uma fonte pedir para sair, sai no run seguinte.
-- As fontes que pedem atribuição (Hack Club, hackathonmaxxing) levam-na em cada linha.
+- As fontes que pedem atribuição (Hack Club, hackathonmaxxing) e o agregador dev.events levam-na em cada linha.

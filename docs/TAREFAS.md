@@ -125,9 +125,29 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 
 ## T13. Passar a D30 com um teste novo (depois da D56)
 
+- **Estado (12 dez, 23:30, D58):** o teste 2 está construído e marcado. São 196 itens (Luma 165, Unstop 30, Devfolio 1). Os dois juízes passam o alvo nos 4 campos, e os 35 desacordos foram decididos pelo Miguel. O gold tem agora 346 itens: 150 de afinação e 196 com `split = "test2"`. Falta extrair o x4 em 39 itens, porque a quota grátis do Gemini acabou (volta ~08:00).
+- **Para acabar** (o pré-registo está no commit `7edae0a`):
+  ```bash
+  cd py
+  uv run radar-py extract --db ../out/fontes-novas.db --providers gemini --ids ../dados/gold/teste2.txt   # repetir até 0 chamadas
+  uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --count-validated            # UMA vez
+  ```
+
 - **Estado (12 dez, D57):** o passo 1 está feito. O x4 foi extraído e afinado nos 150 itens, e o candidato é **x4 + pp8** (`is_hackathon` 99%, `eligibility` 92%, `format` 94% e p95 3,2 s, nos 150 de afinação). Falta o passo 2 (o teste novo, quando `radar-py new-test` contar ≥ 100; hoje são 31) e o 3 (o ranking já usa o formato da extração; falta confirmá-lo na Sheet).
 
 - **Onde estamos:** o Gemini x3 + pp7 dá `eligibility` 88% no teste (faltam 2 itens para os 90%) e `is_hackathon` 100% (D56). Esses 100 itens já não servem para medir.
 - **1. Feito (D57):** x4 + pp8 é o candidato. Afinar com 150 itens: o dev (50) e o teste antigo (100), que agora pode ser usado para afinar. Um prompt **x4** que diz ao Gemini as regras do guia v3 (formato = como se entra; Portugal só pelas regras; estudantes pressupostos), em vez de as corrigir depois com regex. Re-extrai ~170 itens, ~1 M tokens, 0 € (2 dias de quota).
 - **2. Teste novo:** os eventos que ainda não estão no gold. Hoje há 31 na `dia2.db`, mas **196 na `out/fontes-novas.db`**, com o Luma global e o dev.events (12 dez): já dá para construir. Quando houver ≥ 100, os dois juízes (Opus e Sonnet, guia v3) marcam-nos, o Miguel decide os desacordos por pergunta e mede-se **uma vez** (pré-registo antes).
 - **3. Ranking:** "pode participar" = regras não excluem **e** (`remote`, ou local presencial em Portugal), com a nota "final presencial em X" na Sheet (D55).
+
+## T14. Fonte Kaggle (à espera da decisão do Miguel)
+
+- **Feito:** os termos foram lidos (D59: ler pela API oficial = cinzento a favor; publicar = proibido). O adaptador `go/internal/sources/kaggle` está escrito, num ramo à parte. Lê `/api/v1/competitions/list`, aceita o token novo ou o `kaggle.json` antigo e, sem chave, o ingest salta a fonte em vez de falhar.
+- **Falta:** a chave do Miguel. Depois: gravar as fixtures reais em `testdata/`, escrever os testes em tabela, medir um ingest numa cópia da base (itens, p95, 0 erros, 0 mudanças na 2.ª corrida) e pôr o segredo no `daily.yml`.
+- **Onde guardar a chave:** um `kaggle.json` vai para `C:\Users\mapga\.kaggle\kaggle.json` (no WSL, `KAGGLE_CONFIG_DIR=/mnt/c/Users/mapga/.kaggle`); um token novo vai para a linha `KAGGLE_API_TOKEN=` do `.env`. No Actions usa-se o segredo `KAGGLE_API_TOKEN`.
+
+## T15. Fonte HackQuest (proposta, por decidir)
+
+- **Proposta (D59):** ler o `sitemap.xml` (115 URLs `/hackathons/<alias>`), pedir só as páginas que ainda não estão na base ou que mudaram (1 pedido/s, ~2 min na 1.ª corrida) e tirar do RSC (`self.__next_f`) o nome, as datas, `registrationClose` e o prémio total. Nunca o `/api/`. Só para uso pessoal (ranking e Sheet), fora da página pública.
+- **Riscos:** o RSC muda com o site (é preciso uma guarda de 0 itens e fixtures), e a maior parte dos 115 já passou (a lista mostrava 5 abertos a 12 dez).
+- **Não se implementa sem o OK do Miguel.**

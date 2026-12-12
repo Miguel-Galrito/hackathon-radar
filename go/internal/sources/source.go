@@ -64,6 +64,13 @@ func Partial(out []Raw, errs []error) ([]Raw, error) {
 	return out, &PartialError{Failed: len(errs), Err: errors.Join(errs...)}
 }
 
+// Configured é opcional: uma fonte que precisa de configuração do utilizador (por
+// exemplo, uma chave pessoal de API) diz se a tem e, se não, porquê. Sem ela, o
+// ingest de todas as fontes salta-a com um aviso; pedida com -source, corre e falha.
+type Configured interface {
+	Configured() (ok bool, why string)
+}
+
 // EmptyOK é opcional: uma fonte que pode, com razão, devolver 0 itens (por
 // exemplo, sem competições ativas) implementa-o para a guarda de 0 itens não
 // falhar o run.

@@ -808,3 +808,20 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Regra:** a D30, tal como está. `is_hackathon` e `eligibility` com exatidão ≥ 90% e Wilson inferior ≥ 80%; citações válidas ≥ 95%; inválidas ≤ 5%; p95 ≤ 15 s; cobertura ≥ 95%. Para o mínimo de itens revistos, contam os 24 do Miguel mais os 126 dos juízes (D54).
 - **Uso do teste:** é a 3.ª vez que se olha para estes 100 itens (D44, D45), mas a 1.ª contra o gold v3, que tem rótulos novos. As regras da pp7 saíram só de erros do dev. As convenções do guia foram decididas a olhar para textos de itens do teste (desacordos entre juízes), mas nunca para as respostas do Gemini.
 - **Se passar:** o `adopted.json` fica com gemini, x3 e pp7, e o ranking, a página e a Sheet passam a usar as extrações. **Se falhar:** regista-se o número, e o teste não volta a ser usado para afinar.
+- **Resultado (12 dez, 21:33 UTC; teste, 100 itens, gold v3; relatório em `out/bakeoff.md`) [M]:**
+
+| Campo | regras (Fases 1–2) | Gemini x3 | Gemini x3 + pp7 |
+|---|---|---|---|
+| `is_hackathon` ⭐ | 98% | 99% | **100% [96–100]** |
+| `eligibility` ⭐ | 15% | 77% [68–84] | **88% [80–93]** |
+| `open_to_portugal` | 68% | 81% | 94% |
+| `students_ok` | 17% | 92% | 93% |
+| `format` | 7% | 50% | 89% |
+| `prizes.total` | 63% | 99% | 99% |
+| `sponsors` | 84% | 50% | 88% |
+| citações válidas · p95 | — | 99% · 8,3 s | 99% · 8,3 s |
+
+  - **Não passa a D30**: `eligibility` dá 88% e a regra pede ≥ 90%. Faltam 2 itens; o Wilson inferior (80%) passa à justa. `is_hackathon`, as citações, o p95 e a cobertura passam. **Nada foi adotado** (`adopted.json` ficou igual).
+  - **Ganhos da camada pp7 sobre o Gemini sozinho, no teste:** `eligibility` +11 pp, `format` +39 pp, `sponsors` +38 pp, e "restrito, exclui PT" com precisão de 80% → 91%.
+  - O "juiz × humano 17 de 20" que o `finalize` imprime já não mede o juiz contra o Miguel: nos itens revistos, o formato e o Portugal foram reescritos no significado v3. O número válido é o da D51 (13 de 20, 65%).
+  - Como pré-registado, **estes 100 itens já não servem para afinar**. A próxima medição precisa de um conjunto de teste novo.

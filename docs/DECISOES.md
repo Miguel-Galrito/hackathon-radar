@@ -733,3 +733,14 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Se passar:** o Opus marca esses campos nos 85 itens do teste ainda não revistos (`adjudicated_by = "opus-5.5:guia-d52"`). Os outros campos do gold ficam como estão. A exigência da D30 passa a ser: os 100 itens do teste com os campos críticos marcados por um humano ou por um marcador validado.
 - **Se um campo falhar:** o Miguel marca só esse campo nos itens que faltam.
 - **Depois:** uma única medição no teste (`radar-py finalize --write`, x3 + pp5).
+- **Resultado da calibração (12 dez, 24 itens, Opus 5.5 às cegas, 0 citações inválidas) [M]:**
+
+| Campo | acordo | kappa | AC1 | categoria dominante | conta | passa |
+|---|---|---|---|---|---|---|
+| `is_hackathon.value` | 21/24 (88%) | 0,60 | 0,82 | 81% | kappa | **não** |
+| `eligibility.students_ok` | 23/24 (96%) | 0,89 | 0,95 | 73% | kappa | sim |
+| `eligibility.open_to_portugal` | 17/24 (71%) | 0,56 | 0,56 | 38% | kappa | **não** |
+| `format.value` | 23/24 (96%) | 0,94 | 0,95 | 35% | kappa | sim |
+
+  - Os 12 desacordos concentram-se em casos que o guia não decide: "national level" sem dizer quem pode entrar (2); o texto não diz "online" mas a plataforma sim (2); presencial em Portugal sem restrição (2); "online hackathon" cuja única entrega é um PPT (2); o AI Hacking Lisbon (CTF ou hackathon); uma final offline que é só uma cerimónia. Várias marcações do Miguel são anteriores ao guia.
+  - Pela regra, `students_ok` e `format` passam e `is_hackathon` e `open_to_portugal` não.

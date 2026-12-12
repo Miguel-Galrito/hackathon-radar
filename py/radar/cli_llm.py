@@ -10,6 +10,7 @@ radar-py bakeoff    [--db] [--providers ...] [--limit N] [--write]
 from __future__ import annotations
 
 import argparse
+import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -259,6 +260,8 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     n_reviewed = len(reviewed) + (
         sum(1 for g in current if g.adjudicated_by and not g.reviewed)
         if getattr(args, "count_adjudicated", False)
+        else sum(1 for g in current if g.adjudicated_by == OPUS_LABELER and not g.reviewed)
+        if getattr(args, "count_validated", False)
         else 0
     )
     if args.split != "all":
@@ -703,6 +706,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
         write=args.write, prompt_version=args.prompt_version, offline=True,
         postprocess=True, ablation=False, pp_version=args.pp_version,
         count_adjudicated=args.count_adjudicated,
+        count_validated=args.count_validated,
     )  # fmt: skip
     cmd_bakeoff(ns)
     print("\n== 3. Ranking, página e Sheet com o que ficou adotado")
@@ -712,6 +716,113 @@ def cmd_finalize(args: argparse.Namespace) -> int:
         ["sheet", "--db", str(args.db), "--dry-run"],
     ):
         cli.main(argv)
+    return 0
+
+
+OPUS_LABELER = "opus-5.5:guia-d52"
+OPUS_MAPPING = GOLD_DIR / "opus_mapping.json"
+
+
+def _opus_outputs(folder: Path, prefix: str) -> dict[str, dict]:
+    """As marcações do Opus por id real ("fonte:id"), lidas dos ficheiros <prefix>*.out.jsonl."""
+    mapping = json.loads(OPUS_MAPPING.read_text(encoding="utf-8"))
+    out = {}
+    for f in sorted(folder.glob(f"{prefix}*.out.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                d = json.loads(line)
+                out[mapping[d["id"]]] = d
+    return out
+
+
+def _opus_labels(d: dict) -> dict:
+    return {k: d[k] for k in ("is_hackathon", "eligibility", "format") if k in d}
+
+
+def _quote_problems(labels: dict, text: str) -> list[str]:
+    from radar.evals import gold
+
+    return gold.check(labels, text)
+
+
+def cmd_opus_agreement(args: argparse.Namespace) -> int:
+    """D52: o Opus (às cegas) contra as revisões do Miguel, campo a campo."""
+    from radar.enrich import source_text
+    from radar.evals import agreement as ag
+    from radar.evals import gold
+
+    texts = {f"{st.source}:{st.source_id}": st.text for st in source_text.load(db.connect(args.db))}
+    opus = _opus_outputs(Path(args.dir), "c")
+    human = {f"{g.source}:{g.source_id}": g for g in gold.load(GOLD_PATH) if g.reviewed}
+    keys = sorted(k for k in opus if k in human)
+    bad = {k: _quote_problems(_opus_labels(opus[k]), texts.get(k, "")) for k in keys}
+    print(f"{len(keys)} itens com as duas marcações; citações do Opus inválidas em "
+          f"{sum(bool(v) for v in bad.values())}")  # fmt: skip
+    pairs = [(human[k].labels, _opus_labels(opus[k])) for k in keys]
+    print("| Campo | n | acordo | kappa | AC1 | conta | passa (≥ 0,8) |")
+    print("|---|---|---|---|---|---|---|")
+    fmt = lambda x: "—" if x is None else f"{x:.2f}"  # noqa: E731
+    for f in ag.FIELDS:
+        r = ag.compare(pairs, f)
+        print(f"| {f} | {r.n} | {r.agree}/{r.n} ({r.percent:.0%}) | {fmt(r.kappa)} | "
+              f"{fmt(r.ac1)} | {r.metric} | {'sim' if r.passes else 'NÃO'} |")  # fmt: skip
+    print("\nDesacordos (Miguel → Opus):")
+    for k in keys:
+        for f in ag.FIELDS:
+            a, b = ag.get(human[k].labels, f), ag.get(_opus_labels(opus[k]), f)
+            if a != b:
+                top = f.split(".")[0]
+                print(f"  {k} {f}: {a} → {b}")
+                print(f"     Miguel: {(human[k].labels.get(top) or {}).get('quote')!r}")
+                doubt = f"  (dúvida: {opus[k]['doubt']})" if opus[k].get("doubt") else ""
+                print(f"     Opus:   {(opus[k].get(top) or {}).get('quote')!r}{doubt}")
+    return 0
+
+
+def cmd_opus_merge(args: argparse.Namespace) -> int:
+    """D52: grava no gold os campos validados do Opus nos itens do teste ainda não revistos."""
+    from radar.enrich import source_text
+    from radar.evals import gold
+
+    fields = [f for f in args.fields.split(",") if f]
+    texts = {f"{st.source}:{st.source_id}": st.text for st in source_text.load(db.connect(args.db))}
+    opus = _opus_outputs(Path(args.dir), "r")
+    items = gold.load(GOLD_PATH)
+    backup = GOLD_DIR / "gold.antes-opus.jsonl"
+    if not backup.exists():
+        backup.write_text(GOLD_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    n = skipped = 0
+    for g in items:
+        k = f"{g.source}:{g.source_id}"
+        if k not in opus or g.reviewed:
+            continue
+        o = _opus_labels(opus[k])
+        new = json.loads(json.dumps(g.labels))
+        for f in fields:
+            top, sub = f.split(".")
+            src = o.get(top) or {}
+            new.setdefault(top, {})[sub] = src.get(sub)
+            if top == "is_hackathon":
+                new[top]["kind"] = src.get("kind")
+            if top == "format" and sub == "value":
+                new[top]["location"] = src.get("location")
+            if top == "eligibility" and sub == "open_to_portugal":
+                new[top]["restricted_to"] = src.get("restricted_to")
+            # A citação do Opus, se a dele prova o valor; senão fica a que havia.
+            if src.get("quote") or not any(
+                v is not None for kk, v in new[top].items() if kk != "quote"
+            ):
+                new[top]["quote"] = src.get("quote")
+        probs = gold.check(new, texts.get(k, ""))
+        if probs:
+            skipped += 1
+            print(f"  {k}: não gravado ({probs[0]})")
+            continue
+        g.labels = gold.Extraction.model_validate(new).model_dump()
+        g.adjudicated_by = OPUS_LABELER
+        n += 1
+    gold.save(GOLD_PATH, items)
+    print(f"gravados {n} itens ({', '.join(fields)}); {skipped} com problemas; cópia em {backup}")
     return 0
 
 
@@ -801,7 +912,23 @@ def register(sub, common) -> None:
         action="store_true",
         help="os itens adjudicados pelo LLM-juiz contam como revistos (decisão D41 do Miguel)",
     )
+    p.add_argument(
+        "--count-validated",
+        action="store_true",
+        help="os itens marcados pelo Opus validado (D52) contam para o mínimo da D30",
+    )
     p.set_defaults(func=cmd_bakeoff)
+
+    p = sub.add_parser("opus-agreement", help="Opus × Miguel nos itens revistos (D52)")
+    common(p, perfil=False)
+    p.add_argument("--dir", required=True, help="pasta com os c*.out.jsonl do Opus")
+    p.set_defaults(func=cmd_opus_agreement)
+
+    p = sub.add_parser("opus-merge", help="grava no gold os campos validados do Opus (D52)")
+    common(p, perfil=False)
+    p.add_argument("--dir", required=True, help="pasta com os r*.out.jsonl do Opus")
+    p.add_argument("--fields", required=True, help="ex.: is_hackathon.value,format.value")
+    p.set_defaults(func=cmd_opus_merge)
 
     p = sub.add_parser("judge-agreement", help="concordância juiz × humano nos ★ (T3)")
     p.set_defaults(func=cmd_judge_agreement)
@@ -811,5 +938,10 @@ def register(sub, common) -> None:
     p.add_argument("--prompt-version", default="x3")
     p.add_argument("--pp-version", default="pp5")
     p.add_argument("--count-adjudicated", action="store_true")
+    p.add_argument(
+        "--count-validated",
+        action="store_true",
+        help="os itens marcados pelo Opus validado (D52) contam para o mínimo da D30",
+    )
     p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
     p.set_defaults(func=cmd_finalize)

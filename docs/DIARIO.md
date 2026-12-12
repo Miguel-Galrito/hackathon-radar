@@ -4,40 +4,49 @@ O que se fez, o que se descobriu e como retomar. Escrito para quem pega no proje
 
 Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 
-## Como retomar (estado a 9 dez 2026)
+## Como retomar (estado a 12 dez 2026)
 
-**No git (público):**
-- o código Go (ingest) e Python (ranking, Sheet, página, extração, evals);
-- as migrações 0001–0005;
-- os docs e as taxas do BCE (`py/radar/fx_rates.json`);
-- o modelo adotado (`py/radar/enrich/adopted.json`, ainda vazio);
-- o `Modelfile` do Ollama.
+**Num minuto:** as Fases 0–3 estão feitas, e falta só adotar o modelo da Fase 3.
+- **Candidato:** o prompt **x4** com a camada **pp8** (D57). Nos 150 itens de afinação dá `is_hackathon` 99%, `eligibility` 92%, `format` 94% e p95 3,2 s.
+- **Porque ainda não está adotado:** a D30 exige uma medição única num conjunto de teste que nunca tenha sido usado. O teste antigo ficou gasto na D56, onde o x3+pp7 deu `eligibility` 88% e não passou.
+- **O passo seguinte é a T13** ([TAREFAS.md](TAREFAS.md)): `radar-py new-test` → os juízes marcam → o Miguel decide os desacordos → pré-registo → `finalize --write`. Com as fontes novas (Luma global e dev.events) já há **196 eventos fora do gold**, e o mínimo é 100.
 
-**Fora do git (privado), e por isso não chega a outra máquina com `git pull`:**
+**Onde está cada coisa:**
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D57. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8.
+- **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
+- **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
+- **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).
+- **Diagrama:** [arquitetura.html](arquitetura.html), animado (abre no browser).
+
+**No git (público):** o código Go (ingest, 17 fontes) e Python (ranking, Sheet, página, extração, evals, juízes), as migrações 0001–0005, os docs, o `adopted.json` (ainda vazio) e o `Modelfile` do Ollama.
+
+**Fora do git (privado), que não chega a outra máquina com `git pull`:**
 
 | O quê | Onde | Como se recria |
 |---|---|---|
-| Chaves (Gemini) | `.env` na raiz | copiar `.env.example` e pôr a chave |
+| Chave do Gemini | `.env` na raiz | copiar `.env.example` e pôr a chave |
 | Perfil pessoal | `perfil.yaml` | à mão; o modelo é `perfil.example.yaml` |
-| Bases SQLite | `out/*.db` | `go run ./go/cmd/radar ingest --db out/radar.db` (~2 min) |
-| Gold set, decisões do juiz e prints privados | `dados/gold/`, `dados/prints/` | **não se recria**: copiar à mão ou guardar num repo privado |
-| Modelo local do Ollama | `%USERPROFILE%\.ollama\models` | `ollama pull qwen2.5:3b` e `ollama create radar-qwen2.5-3b -f py/ollama/Modelfile.radar` |
+| Bases SQLite | `out/*.db` (`fase3.db` = avaliação com o gold; `fontes-novas.db` = com o Luma global e o dev.events) | `go run ./go/cmd/radar ingest --db out/radar.db` (~7 min com o Luma global) |
+| Gold v3, juízes, decisões do Miguel | `dados/gold/` (`gold.jsonl`, cópias `gold.antes-*`, `juizes/guia-v1-v2` e `juizes/guia-v3` com os lotes e as marcações do Opus e do Sonnet, `opus_mapping.json`, `decisoes_miguel_d54.json`) | **não se recria**: copiar à mão |
+| Notas de contexto, links e scripts da sessão | `privado/` (ver `privado/NOTAS-PARA-RETOMAR.md`) | não se recria |
 
-**Para voltar a correr tudo numa máquina nova:**
+**Comandos:**
 ```bash
-go run ./go/cmd/radar ingest --db out/radar.db         # no WSL ou em Linux
-cd py && uv sync
+go run ./go/cmd/radar ingest --db out/radar.db [-source luma,devevents] [-accept-growth luma]   # WSL/Linux
+cd py && uv sync && uv run pytest
 uv run radar-py rank --db ../out/radar.db
-uv run radar-py extract --db ../out/radar.db --providers gemini
-uv run radar-py bakeoff --db ../out/radar.db --providers gemini --split test   # precisa do gold
+uv run radar-py extract --db ../out/radar.db --providers gemini          # prompt x4 (PROMPT_VERSION)
+uv run radar-py bakeoff --db ../out/fase3.db --providers gemini --prompt-version x4 --offline --split all --postprocess --pp-version pp8
+uv run radar-py new-test --db ../out/fontes-novas.db [--build <pasta>]  # T13
+uv run radar-py judges-agreement|judges-merge --db ../out/fase3.db --dir <pasta dos lotes>
+uv run radar-py finalize --db ../out/fase3.db --write --count-validated   # só depois do pré-registo
 ```
 
-**Em aberto:**
-1. **Nenhum modelo adotado.** A regra D30 pede 100 itens do gold revistos por um humano. O Miguel pediu um LLM-juiz em vez da revisão humana (D41). Falta decidir se o juiz conta para a regra.
-2. **x2 e x3 completos** (173 de 173 itens com texto). A pp2 já foi medida no teste (D45, T9): o teste está gasto para a pp2. Uma pp3 nova precisa de um pré-registo próprio antes de ir ao teste.
-3. **Não há failover ao vivo:** o Miguel não quer criar conta no Groq. A alternativa sem conta nova é o GitHub Models, com um token fine-grained com a permissão "Models: read".
-4. **Fase 4 (ML):** é a próxima. Inclui uma experiência opcional: LoRA no Qwen 3B com os labels do Gemini, avaliado no gold.
-5. **Tarefas prontas para outros agentes:** [TAREFAS.md](TAREFAS.md) (T1–T8, cada uma com o objetivo, o "feito quando" e as restrições).
+**Cuidados aprendidos:**
+- Fechar o `radar-py review` antes de reescrever o gold: o servidor grava a versão que tem em memória por cima.
+- No Git Bash, `wsl.exe --cd "/mnt/c/..."` precisa de `MSYS_NO_PATHCONV=1`.
+- A quota gratuita do Gemini acaba (o `Retry-After` chegou às 7 h): o runner passa a `QuotaExhausted` e repete no dia seguinte.
+- Um teste só se usa uma vez por pré-registo.
 
 ## 8 dez 2026: Fase 2 (ranking, Sheet e página)
 

@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from radar import db
+from radar.evals import judges
 
 REPO = Path(__file__).resolve().parents[1].parent
 GOLD_DIR = REPO / "dados" / "gold"
@@ -68,6 +69,11 @@ def cmd_extract(args: argparse.Namespace) -> int:
         print("nenhum modelo adotado nem --providers: nada a fazer (DECISOES D30)")
         return 0
     texts = source_text.load(conn)
+    if getattr(args, "ids", None):
+        # Só os itens da lista (ex.: o teste 2, D58), para não gastar a quota no resto.
+        wanted = set(Path(args.ids).read_text(encoding="utf-8").split())
+        texts = [st for st in texts if f"{st.source}:{st.source_id}" in wanted]
+        print(f"--ids: {len(texts)} de {len(wanted)} itens da lista têm texto nesta base")
     stats = run.run(conn, texts, [llm.LLM(p) for p in chain], limit=args.limit)
     print(
         f"extract: {stats.candidates} itens com texto · {stats.skipped} já extraídos · "
@@ -98,10 +104,12 @@ def cmd_review(args: argparse.Namespace) -> int:
     sts = source_text.load(conn)
     texts = {f"{st.source}:{st.source_id}": st for st in sts}
     only = None
-    if args.split != "all":
+    if args.split == "test2":
+        only = {f"{g.source}:{g.source_id}" for g in gold.load(GOLD_PATH) if g.split == "test2"}
+    elif args.split != "all":
         items = gold.load(GOLD_PATH)
         current = [texts[f"{g.source}:{g.source_id}"] for g in items
-                   if f"{g.source}:{g.source_id}" in texts]  # fmt: skip
+                   if f"{g.source}:{g.source_id}" in texts and not g.split]  # fmt: skip
         dev, test = gold.split(current)
         chosen = dev if args.split == "dev" else test
         only = {f"{k[0]}:{k[1]}" for k in (getattr(x, "key", x) for x in chosen)}
@@ -186,8 +194,11 @@ def _fmt_report(
     total: int,
     adopted,
     adjudicated: int = 0,
+    fields: tuple[str, ...] | None = None,
 ) -> str:
     from radar.evals.bakeoff import CRITICAL_FIELDS, FIELDS
+
+    fields = fields or FIELDS
 
     lines = [
         f"# Bake-off ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
@@ -199,7 +210,7 @@ def _fmt_report(
         "| Campo | " + " | ".join(r.name for r in reports) + " |",
         "|---|" + "---|" * len(reports),
     ]
-    for f in FIELDS:
+    for f in fields:
         cells = []
         for r in reports:
             fs = r.fields[f]
@@ -253,6 +264,10 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
         return 2
     texts = {st.key: st for st in source_text.load(conn)}
     current = [g for g in items if g.key in texts and texts[g.key].content_hash == g.content_hash]
+    # O teste 2 (D58) é um conjunto à parte: nunca entra no dev, no teste antigo nem em
+    # "all" (os 150 de afinação), e só se mede com --split test2.
+    test2 = args.split == "test2"
+    current = [g for g in current if (g.split == "test2") == test2]
     reviewed = [g for g in current if g.reviewed]
     # A referência é sempre o gold todo: os itens revistos entram com as correções
     # humanas. (Antes: "só os revistos, se houver", o que com 20 revistos mudava a
@@ -266,13 +281,18 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
         else sum(
             1
             for g in current
-            if (g.adjudicated_by == OPUS_LABELER or g.adjudicated_by.startswith(JUDGES_LABELER))
+            if (
+                g.adjudicated_by == OPUS_LABELER
+                or g.adjudicated_by.startswith(judges.VALIDATED_PREFIXES)
+            )
             and not g.reviewed
         )
         if getattr(args, "count_validated", False)
         else 0
     )
-    if args.split != "all":
+    if test2:
+        print(f"teste 2 (D58): {len(ref)} itens; medem-se só os campos que os juízes marcaram")
+    elif args.split != "all":
         dev, test = gold.split([texts[g.key] for g in current])
         chosen = dev if args.split == "dev" else test
         ref = {k: v for k, v in ref.items() if k in chosen}
@@ -334,6 +354,7 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
         len(current),
         adopted,
         adjudicated=sum(bool(g.adjudicated_by) for g in current),
+        fields=TEST2_REPORT_FIELDS if test2 else None,
     )
     text = text.replace(
         "\n\nGold:",
@@ -360,7 +381,12 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             win,
             adopted[1].partition("+")[0] if adopted[1] else None,
             datetime.now(UTC).strftime("%Y-%m-%d"),
-            f"bake-off com {len(reviewed)} itens revistos por um humano"
+            (
+                f"teste 2 (D58): {len(ref)} itens marcados por dois juízes LLM com os "
+                "desacordos decididos pelo Miguel"
+                if test2
+                else f"bake-off com {len(reviewed)} itens revistos por um humano"
+            )
             + (" + adjudicados pelo LLM-juiz" if getattr(args, "count_adjudicated", False) else "")
             + "; relatório em out/bakeoff.md",
             prompt_version=version,
@@ -706,11 +732,13 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     regra D30 passar → ranking, página e Sheet (dry-run) com o modelo adotado."""
     from radar import cli
 
-    print("== 1. Concordância juiz × humano (T3)")
-    cmd_judge_agreement(args)
+    split = getattr(args, "split", "test")
+    if split != "test2":  # a T3 mede o juiz da D41 contra o Miguel; nada a ver com o teste 2
+        print("== 1. Concordância juiz × humano (T3)")
+        cmd_judge_agreement(args)
     print("\n== 2. Bake-off final no teste")
     ns = argparse.Namespace(
-        db=args.db, providers="gemini", limit=None, sample=None, split="test",
+        db=args.db, providers="gemini", limit=None, sample=None, split=split,
         write=args.write, prompt_version=args.prompt_version, offline=True,
         postprocess=True, ablation=False, pp_version=args.pp_version,
         count_adjudicated=args.count_adjudicated,
@@ -745,11 +773,7 @@ def _opus_outputs(folder: Path, prefix: str, suffix: str = ".out.jsonl") -> dict
 
 
 def _opus_labels(d: dict) -> dict:
-    out = {k: dict(d[k]) for k in ("is_hackathon", "eligibility", "format") if k in d}
-    el = out.get("eligibility") or {}
-    if el.get("restricted_to"):
-        el["restricted_to"] = el["restricted_to"][:120]  # o limite do esquema
-    return out
+    return judges.labels_of(d)
 
 
 def _quote_problems(labels: dict, text: str) -> list[str]:
@@ -840,27 +864,35 @@ def cmd_opus_merge(args: argparse.Namespace) -> int:
     return 0
 
 
-JUDGES_LABELER = "juizes-d54:opus+sonnet"
+JUDGES_LABELER = judges.LABELER_D54
 DISAGREEMENTS_PATH = GOLD_DIR / "desacordos_d54.json"
 DECISIONS_PATH = GOLD_DIR / "decisoes_miguel_d54.json"
+# Teste 2 (D58): lotes n1…n8, desacordos e decisões do Miguel em ficheiros próprios.
+DISAGREEMENTS_D58 = GOLD_DIR / "desacordos_d58.json"
+DECISIONS_D58 = GOLD_DIR / "decisoes_miguel_d58.json"
 
 
-def _judges(folder: Path) -> tuple[dict, dict]:
-    """Opus e Sonnet (guia v2, D54) nos itens por rever: lotes k e v."""
+def _judges(folder: Path, prefix: str | None = None) -> tuple[dict, dict]:
+    """Opus e Sonnet por id real. Sem `prefix`: os lotes k e v (guia v2/v3, D54/D55);
+    com `prefix` ("n" no teste 2): os <prefix>*.out.jsonl e <prefix>*.son.jsonl."""
+    if prefix:
+        return _opus_outputs(folder, prefix), _opus_outputs(folder, prefix, ".son.jsonl")
     opus = {**_opus_outputs(folder, "k"), **_opus_outputs(folder, "v")}
     son = {**_opus_outputs(folder, "ks", ".son.jsonl"), **_opus_outputs(folder, "v", ".son.jsonl")}
     return opus, son
 
 
 def cmd_judges_agreement(args: argparse.Namespace) -> int:
-    """D54: Opus × Sonnet nos itens por rever, e cada juiz × Miguel nos 24 revistos."""
+    """D54: Opus × Sonnet nos itens por rever, e cada juiz × Miguel nos 24 revistos.
+    Com --prefix n (D58): Opus × Sonnet no teste 2, também em min_age e partners_only."""
     from radar.enrich import source_text
     from radar.evals import agreement as ag
     from radar.evals import gold
 
     folder = Path(args.dir)
+    prefix = getattr(args, "prefix", None)
     texts = {f"{st.source}:{st.source_id}": st for st in source_text.load(db.connect(args.db))}
-    opus, son = _judges(folder)
+    opus, son = _judges(folder, prefix)
     fmt = lambda x: "—" if x is None else f"{x:.2f}"  # noqa: E731
 
     def table(title: str, pairs: list) -> None:
@@ -871,6 +903,11 @@ def cmd_judges_agreement(args: argparse.Namespace) -> int:
             r = ag.compare(pairs, f)
             print(f"| {f} | {r.agree}/{r.n} ({r.percent:.0%}) | {fmt(r.kappa)} | {fmt(r.ac1)} | "
                   f"{r.dominant:.0%} | {r.metric} | {'sim' if r.passes else 'NÃO'} |")  # fmt: skip
+        if prefix:
+            for f in judges.EXTRA_FIELDS:
+                same = sum(ag.get(a, f) == ag.get(b, f) for a, b in pairs)
+                print(f"| {f} | {same}/{len(pairs)} ({same / max(len(pairs), 1):.0%}) "
+                      "| — | — | — | acordo | — |")  # fmt: skip
 
     keys = sorted(set(opus) & set(son))
     bad = sum(
@@ -881,112 +918,125 @@ def cmd_judges_agreement(args: argparse.Namespace) -> int:
         "Opus × Sonnet (fiabilidade do guia)",
         [(_opus_labels(opus[k]), _opus_labels(son[k])) for k in keys],
     )
-    human = {f"{g.source}:{g.source_id}": g for g in gold.load(GOLD_PATH) if g.reviewed}
-    for name, suffix in (("Opus", ".out.jsonl"), ("Sonnet", ".son.jsonl")):
-        w = _opus_outputs(folder, "w", suffix)
-        ks = sorted(k for k in w if k in human)
-        table(f"Miguel × {name} nos revistos (limite superior: o guia v2 viu estes itens)",
-              [(human[k].labels, _opus_labels(w[k])) for k in ks])  # fmt: skip
+    if not prefix:
+        human = {f"{g.source}:{g.source_id}": g for g in gold.load(GOLD_PATH) if g.reviewed}
+        for name, suffix in (("Opus", ".out.jsonl"), ("Sonnet", ".son.jsonl")):
+            w = _opus_outputs(folder, "w", suffix)
+            ks = sorted(k for k in w if k in human)
+            table(f"Miguel × {name} nos revistos (limite superior: o guia v2 viu estes itens)",
+                  [(human[k].labels, _opus_labels(w[k])) for k in ks])  # fmt: skip
+    fields = judges.TEST2_FIELDS if prefix else tuple(ag.FIELDS)
     out = []
     for k in keys:
         a, b = _opus_labels(opus[k]), _opus_labels(son[k])
-        for f in ag.FIELDS:
-            if ag.get(a, f) != ag.get(b, f):
-                top = f.split(".")[0]
-                out.append({"id": k, "name": texts[k].name, "field": f,
-                            "opus": ag.get(a, f), "opus_quote": (a.get(top) or {}).get("quote"),
-                            "opus_doubt": opus[k].get("doubt"),
-                            "sonnet": ag.get(b, f), "sonnet_quote": (b.get(top) or {}).get("quote"),
-                            "sonnet_doubt": son[k].get("doubt")})  # fmt: skip
-    DISAGREEMENTS_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"\n{len(out)} desacordos (campo × item) em {DISAGREEMENTS_PATH}")
+        for f in judges.disagreements(a, b, fields):
+            top = f.split(".")[0]
+            out.append({"id": k, "name": texts[k].name, "field": f,
+                        "opus": ag.get(a, f), "opus_quote": (a.get(top) or {}).get("quote"),
+                        "opus_doubt": opus[k].get("doubt"),
+                        "sonnet": ag.get(b, f), "sonnet_quote": (b.get(top) or {}).get("quote"),
+                        "sonnet_doubt": son[k].get("doubt")})  # fmt: skip
+    path = DISAGREEMENTS_D58 if prefix else DISAGREEMENTS_PATH
+    path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\n{len(out)} desacordos (campo × item) em {len({o['id'] for o in out})} itens; {path}")
     return 0
 
 
 def cmd_judges_merge(args: argparse.Namespace) -> int:
     """D54: grava no gold os campos críticos dos juízes nos itens por rever. Onde concordam,
-    o valor deles; onde discordam, a decisão do Miguel (decisoes_miguel_d54.json:
-    {"fonte:id": {"campo": valor}}); sem decisão, o Opus (fica dito em adjudicated_by)."""
-    from radar.enrich import source_text
-    from radar.evals import agreement as ag
-    from radar.evals import gold
+    o valor deles; onde discordam, a decisão do Miguel ({"fonte:id": {"campo": valor}});
+    sem decisão, o Opus (fica dito em adjudicated_by).
 
-    texts = {f"{st.source}:{st.source_id}": st.text for st in source_text.load(db.connect(args.db))}
+    Com --new-test (D58): os itens dos lotes que ainda não estão no gold entram como
+    itens novos, com split="test2" e só os campos marcados pelos juízes."""
+    from radar.enrich import source_text
+    from radar.evals import gold
+    from radar.evals.agreement import FIELDS as AG_FIELDS
+    from radar.evals.agreement import get as ag_get
+
+    sts = {f"{st.source}:{st.source_id}": st for st in source_text.load(db.connect(args.db))}
+    texts = {k: st.text for k, st in sts.items()}
     folder = Path(args.dir)
-    opus, son = _judges(folder)
+    prefix = getattr(args, "prefix", None)
+    new_test = getattr(args, "new_test", False)
+    opus, son = _judges(folder, prefix)
     # Itens revistos pelo Miguel: só se reescrevem os campos que mudaram de significado
     # (D55: format e open_to_portugal no guia v3); o resto fica como ele marcou.
     reviewed_fields = [f for f in (args.reviewed_fields or "").split(",") if f]
     if reviewed_fields:
         opus.update(_opus_outputs(folder, "w"))
         son.update(_opus_outputs(folder, "w", ".son.jsonl"))
-    decisions = (
-        json.loads(DECISIONS_PATH.read_text(encoding="utf-8")) if DECISIONS_PATH.exists() else {}
-    )
+    dpath = Path(args.decisions) if getattr(args, "decisions", None) else (
+        DECISIONS_D58 if new_test else DECISIONS_PATH
+    )  # fmt: skip
+    decisions = json.loads(dpath.read_text(encoding="utf-8")) if dpath.exists() else {}
     items = gold.load(GOLD_PATH)
-    backup = GOLD_DIR / "gold.antes-juizes.jsonl"
+    backup = GOLD_DIR / ("gold.antes-teste2.jsonl" if new_test else "gold.antes-juizes.jsonl")
     if not backup.exists():
         backup.write_text(GOLD_PATH.read_text(encoding="utf-8"), encoding="utf-8")
-    stats = {"concordam": 0, "miguel": 0, "opus": 0, "itens": 0, "falhas": 0}
-    for g in items:
-        k = f"{g.source}:{g.source_id}"
-        if k not in opus or k not in son or (g.reviewed and not reviewed_fields):
-            continue
+    stats = {"concordam": 0, "miguel": 0, "opus": 0, "itens": 0, "novos": 0, "falhas": 0}
+
+    def merge(k: str, base: dict, fields) -> tuple[dict, set] | None:
         a, b = _opus_labels(opus[k]), _opus_labels(son[k])
-        new = json.loads(json.dumps(g.labels))
-        who = set()
-        for f in reviewed_fields if g.reviewed else ag.FIELDS:
-            top, sub = f.split(".")
-            va, vb = ag.get(a, f), ag.get(b, f)
-            if va == vb:
-                value, src, tag = va, a, "concordam"
-            elif f in decisions.get(k, {}):
-                value = decisions[k][f]
-                src = a if value == va else b if value == vb else a
-                tag = "miguel"
+        new, who = judges.combine(a, b, base, fields, decisions.get(k, {}))
+        for f in fields:
+            if ag_get(a, f) == ag_get(b, f):
+                stats["concordam"] += 1
             else:
-                value, src, tag = va, a, "opus"
-            stats[tag] += 1
-            who.add(tag)
-            part = src.get(top) or {}
-            new.setdefault(top, {})[sub] = value
-            if f == "is_hackathon.value":
-                new[top]["kind"] = (
-                    part.get("kind")
-                    if value == ag.get(src, f)
-                    else ("hackathon" if value else "competition")
-                )
-            if f == "format.value":
-                new[top]["location"] = part.get("location") if value else None
-            if f == "eligibility.open_to_portugal":
-                new[top]["restricted_to"] = part.get("restricted_to") if value is False else None
-            if value is not None and part.get("quote"):
-                new[top]["quote"] = part.get("quote")
-            if all(v is None for kk, v in new[top].items() if kk != "quote"):
-                new[top]["quote"] = None
+                stats["miguel" if f in decisions.get(k, {}) else "opus"] += 1
         probs = gold.check(new, texts.get(k, ""))
         if probs:
             stats["falhas"] += 1
             print(f"  {k}: não gravado ({probs[0]})")
-            continue
-        g.labels = gold.Extraction.model_validate(new).model_dump()
-        if g.reviewed:
-            note = "D55: " + ", ".join(reviewed_fields) + " reescritos no significado v3."
-            if note not in g.notes:
-                g.notes = (g.notes + " " + note).strip()
-        else:
-            g.adjudicated_by = (
-                JUDGES_LABELER
-                + ("+miguel" if "miguel" in who else "")
-                + ("+opus-desempata" if "opus" in who else "")
-            )
-        stats["itens"] += 1
+            return None
+        return gold.Extraction.model_validate(new).model_dump(), who
+
+    if new_test:
+        known = {f"{g.source}:{g.source_id}" for g in items}
+        for k in sorted(set(opus) & set(son)):
+            if k in known or k not in sts:
+                continue
+            got = merge(k, gold.Extraction().model_dump(), judges.TEST2_FIELDS)
+            if got is None:
+                continue
+            source, source_id = k.split(":", 1)
+            items.append(gold.GoldItem(
+                source=source, source_id=source_id, content_hash=sts[k].content_hash,
+                labels=got[0], prefilled_by="", adjudicated_by=judges.labeler(
+                    judges.LABELER_D58, got[1]), split="test2",
+            ))  # fmt: skip
+            stats["novos"] += 1
+        items.sort(key=lambda g: g.key)
+    else:
+        for g in items:
+            k = f"{g.source}:{g.source_id}"
+            if k not in opus or k not in son or (g.reviewed and not reviewed_fields):
+                continue
+            got = merge(k, g.labels, reviewed_fields if g.reviewed else tuple(AG_FIELDS))
+            if got is None:
+                continue
+            g.labels = got[0]
+            if g.reviewed:
+                note = "D55: " + ", ".join(reviewed_fields) + " reescritos no significado v3."
+                if note not in g.notes:
+                    g.notes = (g.notes + " " + note).strip()
+            else:
+                g.adjudicated_by = judges.labeler(JUDGES_LABELER, got[1])
+            stats["itens"] += 1
     gold.save(GOLD_PATH, items)
-    print(f"gravado: {stats}; cópia em {backup}")
+    print(f"gravado: {stats}; decisões de {dpath.name}; cópia em {backup}")
     return 0
 
 
 TEST2_PATH = GOLD_DIR / "teste2.txt"
+# No teste 2 só se medem os campos que os juízes marcaram (D58).
+TEST2_REPORT_FIELDS = (
+    "is_hackathon",
+    "eligibility",
+    "eligibility.open_to_portugal",
+    "eligibility.students_ok",
+    "format",
+)
 _PLATFORM = {"remote": "online", "in_person": "presencial", "hybrid": "híbrido"}
 
 
@@ -1036,6 +1086,7 @@ def register(sub, common) -> None:
     common(p, perfil=False)
     p.add_argument("--providers", default="", help="por omissão, o adotado + failover")
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--ids", default=None, help="ficheiro com as chaves fonte:id a extrair")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("gold-merge", help="junta o pré-preenchimento ao gold")
@@ -1044,7 +1095,7 @@ def register(sub, common) -> None:
     p = sub.add_parser("review", help="página local de revisão do gold")
     common(p, perfil=False)
     p.add_argument("--port", type=int, default=8765)
-    p.add_argument("--split", choices=("all", "dev", "test"), default="all")
+    p.add_argument("--split", choices=("all", "dev", "test", "test2"), default="all")
     p.add_argument("--ids", default=None, help="ficheiro com os ids a mostrar, um por linha")
     p.add_argument(
         "--fast",
@@ -1097,8 +1148,9 @@ def register(sub, common) -> None:
     p.add_argument("--providers", default="", help="ex.: gemini,github,groq,ollama")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--sample", type=int, default=None, help="amostra estratificada do gold")
-    p.add_argument("--split", choices=("all", "dev", "test"), default="all",
-                   help="dev afina o prompt; test decide a adoção (D38)")  # fmt: skip
+    p.add_argument("--split", choices=("all", "dev", "test", "test2"), default="all",
+                   help="dev afina o prompt; test decidia a adoção (D38); test2 é o "
+                   "teste novo (D58); all = os 150 de afinação")  # fmt: skip
     p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
     p.add_argument(
         "--prompt-version",
@@ -1143,11 +1195,19 @@ def register(sub, common) -> None:
     p = sub.add_parser("judges-agreement", help="Opus × Sonnet e cada um × Miguel (D54)")
     common(p, perfil=False)
     p.add_argument("--dir", required=True)
+    p.add_argument("--prefix", default=None, help="n: os lotes do teste 2 (D58)")
     p.set_defaults(func=cmd_judges_agreement)
 
     p = sub.add_parser("judges-merge", help="grava no gold os campos críticos dos juízes (D54)")
     common(p, perfil=False)
     p.add_argument("--dir", required=True)
+    p.add_argument("--prefix", default=None, help="n: os lotes do teste 2 (D58)")
+    p.add_argument(
+        "--new-test",
+        action="store_true",
+        help="os itens que não estão no gold entram como teste 2 (split=test2, D58)",
+    )
+    p.add_argument("--decisions", default=None, help="JSON com as decisões do Miguel")
     p.add_argument(
         "--reviewed-fields",
         default="",
@@ -1167,6 +1227,8 @@ def register(sub, common) -> None:
 
     p = sub.add_parser("finalize", help="fecho da Fase 3 depois da revisão do Miguel")
     common(p, perfil=False)
+    p.add_argument("--split", choices=("test", "test2"), default="test",
+                   help="test2: a medição única no teste novo (D58)")  # fmt: skip
     p.add_argument("--prompt-version", default="x4")
     p.add_argument("--pp-version", default="pp8")
     p.add_argument("--count-adjudicated", action="store_true")

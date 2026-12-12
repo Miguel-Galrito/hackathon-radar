@@ -194,3 +194,13 @@ uv run radar-py finalize --db ../out/fase3.db --write --count-validated   # só 
 - **Implementadas:** o Luma com 6 pesquisas globais (3 → **175** hackathons) e o adaptador novo `devevents` (**46**, 33 online). 0 erros, idempotentes (0 mudanças na 2.ª corrida) **[M]**. A base passou de 255 para 481 eventos.
 - `radar ingest -accept-growth <fonte>`: desliga a guarda do triplo numa só corrida, como decisão explícita que fica no log. No Actions não é precisa, porque a base começa vazia até à Fase 5.
 - **Por fazer:** o Kaggle (precisa da chave do Miguel); o HackQuest (ler os termos; dados em RSC); os termos do dev.events, para o poder publicar.
+
+## 12 dez 2026 (noite, 23:00–23:30): T13, o teste novo marcado; termos das fontes novas
+
+- **Pré-registo primeiro** (D58, commit `7edae0a`), antes de os juízes verem os itens: são 196 eventos fora do gold, que entram todos. O guia ganhou a secção v3.1 (`min_age` e `partners_only`, a regra que o prompt x4 já tinha), e o prompt dos juízes está em `docs/PROMPT_JUIZES.md`.
+- **16 juízes em paralelo** (8 lotes × Opus com esforço máximo e Sonnet), às cegas, ~10 min. Opus × Sonnet: `is_hackathon` 100%, `students_ok` κ 0,89, `open_to_portugal` AC1 0,95, `format` κ 0,87. Os 4 passam; 0 citações inválidas **[M]**.
+- **O Miguel decidiu os 35 desacordos em 7 perguntas** (2 rondas de AskUserQuestion). Os padrões: restrições a uma instituição ou cidade, "worldwide/from anywhere", "todos os níveis" e indícios de presencial sem local.
+- **Código novo:** `GoldItem.split` ("test2"); `--split test2` no `bakeoff`, no `finalize` e no `review`; `judges-agreement`/`judges-merge --prefix n --new-test` (módulo `radar/evals/judges.py`, com 8 testes); `extract --ids`. O merge antigo reproduz o gold v3 (536/14/2, só o TecStorm difere, como devia), e o bake-off de afinação repete a D57.
+- **Extração x4 do teste 2:** 157 de 196, 0 inválidas, p95 3,4 s; a quota grátis acabou (`Retry-After` de 8,6 h) **[M]**. A medição única espera pelo resto.
+- **Descoberta:** muitos eventos do Luma com "hack" no nome são workshops, meetups ou "hack nights" sociais. Pela regra "a palavra decide" (guia v3), os dois juízes marcaram-nos como hackathon (191 de 196). Isto é uma escolha do guia, não um erro; se o ranking precisar de os separar, é uma conversa para depois do teste.
+- **Termos (D59):** o dev.events não tem termos e o FAQ convida a seguir o RSS, por isso entrou na página pública com crédito. O HackQuest só licencia uso pessoal (fica fora da página; o adaptador está proposto na T15). O Kaggle (termos lidos no browser da app, porque são só JavaScript) permite uso pessoal pela API e proíbe publicar.

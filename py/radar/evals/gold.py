@@ -92,6 +92,9 @@ class GoldItem:
     # `reviewed` continua a querer dizer "revisto por um humano".
     adjudicated_by: str = ""
     adjudications: dict = field(default_factory=dict)  # campo → {"choice", "winner", "reason"}
+    # "" = o gold de afinação (dev 50 / teste 100, por `split()`); "test2" = o teste
+    # novo da D58, que nunca entra nessa divisão nem em `--split all`.
+    split: str = ""
 
     @property
     def key(self) -> tuple[str, str]:

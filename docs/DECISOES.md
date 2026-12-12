@@ -882,3 +882,22 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - Para o mínimo de 100 itens, contam os itens do teste 2 marcados pelos juízes com os desacordos decididos pelo Miguel (como na D54).
 - **Se passar:** o `adopted.json` fica com gemini, x4 e pp8, e o ranking, a página e a Sheet passam a usar as extrações.
 - **Se falhar:** regista-se o número tal como sair, nada se adota, e não se afina nada a olhar para o teste 2.
+- **Resultado dos juízes (12 dez, 196 itens, guia v3.1) [M]:**
+
+| Campo | acordo | kappa | AC1 | conta | ≥ 0,8 |
+|---|---|---|---|---|---|
+| `is_hackathon.value` | 196/196 (100%) | 1,00 | 1,00 | AC1 | sim |
+| `eligibility.students_ok` | 186/196 (95%) | 0,89 | 0,93 | kappa | sim |
+| `eligibility.open_to_portugal` | 187/196 (95%) | 0,78 | 0,95 | AC1 (88% numa categoria) | sim |
+| `format.value` | 180/196 (92%) | 0,87 | 0,90 | kappa | sim |
+| `eligibility.min_age` | 196/196 (100%) | — | — | acordo | — |
+| `eligibility.partners_only` | 196/196 (100%) | — | — | acordo | — |
+
+  - 0 citações inválidas nas 392 marcações. Relatório em `out/juizes-d58.md` (privado).
+  - **35 desacordos em 29 itens**, em 7 padrões, decididos pelo Miguel em 7 perguntas. Decisões e porquês em `dados/gold/decisoes_miguel_d58.json`.
+    - `open_to_portugal` (9): uma regra de quem pode participar conta ("who this is for: Chicago creators" e "engineers at Stanford and Berkeley" → false). "Open to all UC Berkeley students" e "100 selected IIT Patna students" → null. "Online, Worldwide", "from anywhere" e "Global" no nome → true; "a multidão vem de todo o mundo" → null; a sessão de Bangalore do HackerRank → false.
+    - `students_ok` (10): "todos os níveis" e eventos universitários → true (o guia).
+    - `format` (16): indícios soltos sem local nem modo ("bring your laptop", "snacks provided") → null (o guia). Um sítio que é o local do evento ("in the San Francisco Bay Area", "Set in Goa") → in_person; "IIT Patna" num título e "at Northeastern" → null. Uma 1.ª ronda de submissão à distância e "Mode: Online" → remote.
+  - **Gold:** 196 itens novos com `split = "test2"`; 1 141 campos com os dois juízes de acordo, 35 decididos pelo Miguel, 0 desempates do Opus, 0 falhas. Os 150 itens de afinação ficaram iguais, e o bake-off de afinação repete os números da D57 (x4+pp8: 99%, 92%, 94%). Cópia antes em `dados/gold/gold.antes-teste2.jsonl`.
+  - **Extração x4 do teste 2 (1.ª corrida):** 157 chamadas, 157 ok, 0 inválidas, 0 erros, p95 3,4 s; a quota grátis acabou com 39 por fazer (`Retry-After` de 30 896 s). A medição espera pelo resto, como pré-registado.
+

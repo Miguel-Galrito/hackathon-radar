@@ -1168,7 +1168,21 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Referência:** onde os dois dizem o mesmo `sim` ou `não`, fica esse valor. Os desacordos e os `incerto` vão ao Miguel por pergunta (`decisoes_miguel.json`); os que ficarem por resolver saem do cálculo e reporta-se a sensibilidade (todos `sim` / todos `não`).
 - **Avaliação:** `radar-py dedup-eval` (lê só os JSON e não precisa do torch). Os limiares não mudam depois dos rótulos; a tabela de limiares do relatório é exploratória e não conta como medição.
 - **Regra de adoção** (pré-registada): o ranking passa do `radar/dedup.py` (as regras) para o **combinado com o e5** se, nas estimativas ponderadas, a precisão do combinado for ≥ 90% com o Wilson inferior ≥ 80%, **e** a revocação for maior do que a das regras. Um falso "duplicado" esconde um evento do ranking; um duplicado que fica só repete uma linha. Por isso a precisão vem primeiro. Se não passar, fica a regra da D26.
-- **Estado (13 dez): à espera dos juízes.** Os lotes estão prontos; ninguém viu rótulos.
+- **Resultado (13 dez, depois dos juízes) [M]:**
+  - **Acordo Opus × Sonnet:** 197/197 (100%), κ 1,00, AC1 1,00. São 14 duplicados e 183 não; nenhum "incerto", por isso nada foi ao Miguel.
+  - Os 14 estão todos no estrato `censo`. Nos 81 pares de `datas`, `perto` e `resto` não apareceu nenhum.
+
+| método | pares marcados | precisão [Wilson] | revocação estimada [Wilson] |
+|---|---|---|---|
+| regras (D26) | 7 | **100%** [65%–100%] | 50% [27%–73%] |
+| só embeddings, e5 | 30 | 40% [25%–58%] | 86% [60%–96%] |
+| **combinado, e5 (o candidato)** | 52 | **21%** [12%–34%] | 79% [52%–92%] |
+| só embeddings, bge | 32 | 38% [23%–55%] | 86% [60%–96%] |
+| combinado, bge | 50 | 20% [11%–33%] | 71% [45%–88%] |
+
+  - **Veredito:** o combinado com o e5 **não passa** a regra pré-registada (precisão ≥ 90% com Wilson ≥ 80%). O ranking continua com as regras (`radar/dedup.py`), que não erram mas só apanham metade dos duplicados.
+  - **O que falhou:** os limiares fixados sem rótulos (percentil 99) eram baixos. A tabela exploratória do relatório mostra que, com o e5 a ≥ 0,96 e as datas compatíveis, a precisão seria 100% e a revocação 71%, mas esse limiar foi escolhido depois de ver os rótulos e **não conta como medição**. Para o usar, é preciso um pré-registo novo e pares novos (por exemplo, os de um ingest de outro dia), julgados pelos mesmos dois juízes.
+  - Relatório: `out/ml-dedup-eval.md` (privado).
 
 ## D66. Pré-registo: classificador destilado por cross-fitting no gold, porque não há labels fora dele (T5, 13 dez 2026)
 

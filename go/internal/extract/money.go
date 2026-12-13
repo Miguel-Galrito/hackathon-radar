@@ -83,14 +83,48 @@ var hackathonTerms = []string{
 // LooksLikeHackathon é o filtro por regras para as fontes ruidosas (pesquisas
 // no Luma, Meetup, Eventbrite, Unstop…): verdadeiro se algum dos textos
 // (nome, descrição, etiquetas) tiver um termo de hackathon, em PT ou EN.
-// Na Fase 3 entra o classificador com LLM; isto é a base para o medir.
+// O 1.º texto é o nome do evento: nele contam também "hack"/"hacks" como palavra
+// e as palavras acabadas em "-thon" (D69). Na Fase 3 entra o classificador com
+// LLM; isto é a base para o medir.
 func LooksLikeHackathon(texts ...string) bool {
+	if len(texts) > 0 && nameLooksLikeHackathon(texts[0]) {
+		return true
+	}
 	for _, t := range texts {
 		l := strings.ToLower(t)
 		for _, term := range hackathonTerms {
 			if strings.Contains(l, term) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// reHackWord apanha "hack" ou "hacks" como palavra ("Mango Hacks", "Open Hack"),
+// não "hacker", "hacked" nem "hackney".
+var reHackWord = regexp.MustCompile(`(?i)\bhacks?\b`)
+
+// reWord parte um nome em palavras, com os hífens dentro ("Build-a-Thon").
+var reWord = regexp.MustCompile(`[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*`)
+
+// thonStop são palavras acabadas em "-thon" que não são eventos de construir.
+var thonStop = map[string]bool{"marathon": true, "marathons": true, "telethon": true, "telethons": true}
+
+// nameLooksLikeHackathon são as regras que só valem no nome (D69). Na descrição
+// davam falsos positivos ("life hacks", "Everybody's Getting Hacked", "Python"),
+// e nos 139 rejeitados da D63 não apanhavam nenhum hackathon a mais [M].
+func nameLooksLikeHackathon(name string) bool {
+	if reHackWord.MatchString(name) {
+		return true
+	}
+	for _, w := range reWord.FindAllString(strings.ToLower(name), -1) {
+		w = strings.ReplaceAll(w, "-", "")
+		if len(w) <= 5 || strings.HasSuffix(w, "python") || thonStop[w] {
+			continue
+		}
+		if strings.HasSuffix(w, "thon") || strings.HasSuffix(w, "thons") {
+			return true
 		}
 	}
 	return false

@@ -399,3 +399,93 @@ def test_short_sponsor_names_are_checked_as_names() -> None:
         }
     )
     assert verify_quotes(ex, text)[2] == []
+
+
+# ── x5 (T11, D68): trilhas e a citação própria de students_ok ─────────────────
+
+NOVA_TEXT = """Pick your role
+🛠 Builder · 12:00–22:00
+Join a team of up to 4 and take on a real business challenge.
+🔓 Hacker · 19:00–22:00
+Come solo or as a team of 2–3, with no building.
+Eligibility: Open to students across India.
+Anyone can join, all skill levels welcome."""
+
+
+def _track(name: str, quote: str, **kw) -> dict:
+    return {"name": name, "quote": quote, **kw}
+
+
+def test_tracks_schema_and_order() -> None:
+    ex = Extraction.model_validate(
+        {"tracks": {"items": [_track("Builder", "Builder · 12:00–22:00", team_max=4, hours=10)]}}
+    )
+    assert ex.tracks.items[0].team_max == 4 and ex.tracks.quote is None
+    with pytest.raises(ValidationError):  # uma trilha sem citação
+        Extraction.model_validate({"tracks": {"items": [{"name": "Builder"}]}})
+    with pytest.raises(ValidationError):
+        Extraction.model_validate(
+            {"tracks": {"items": [_track("B", "Builder", team_min=4, team_max=2)]}}
+        )
+    # Uma resposta x4 (sem trilhas nem students_quote) continua a validar.
+    old = Extraction.model_validate({"is_hackathon": {"value": True, "quote": "x"}})
+    assert old.tracks.items == []
+
+
+def test_drop_unverified_tracks_need_quote_and_name_in_text() -> None:
+    ex = Extraction.model_validate(
+        {
+            "tracks": {
+                "items": [
+                    _track("Builder", "Builder · 12:00–22:00", team_max=4),
+                    _track("Hacker", "Hacker · 18:00–22:00"),  # citação inventada
+                    _track("Audience", "Hacker · 19:00–22:00"),  # nome que não está no texto
+                ]
+            }
+        }
+    )
+    total, found, bad = verify_quotes(ex, NOVA_TEXT)
+    assert (total, found) == (3, 2) and bad == ["tracks[1]", "tracks[2]"]
+    assert [t.name for t in drop_unverified(ex, NOVA_TEXT).tracks.items] == ["Builder"]
+
+
+def test_students_quote_is_checked_on_its_own() -> None:
+    el = {
+        "students_ok": True,
+        "open_to_portugal": False,
+        "restricted_to": "India",
+        "quote": "Eligibility: Open to students across India.",
+        "students_quote": "Anyone can join, all skill levels welcome.",
+    }
+    ex = Extraction.model_validate({"eligibility": el})
+    assert verify_quotes(ex, NOVA_TEXT) == (2, 2, [])
+    # students_quote inventada: só cai o students_ok.
+    bad_sq = Extraction.model_validate({"eligibility": {**el, "students_quote": "Only pros."}})
+    out = drop_unverified(bad_sq, NOVA_TEXT).eligibility
+    assert out.students_ok is None and out.students_quote is None
+    assert out.open_to_portugal is False and out.quote == el["quote"]
+    # quote inventada: cai o resto, e o students_ok fica com a sua prova.
+    bad_q = Extraction.model_validate({"eligibility": {**el, "quote": "Open to all."}})
+    out = drop_unverified(bad_q, NOVA_TEXT).eligibility
+    assert out.students_ok is True and out.open_to_portugal is None and out.quote is None
+    # Sem students_quote (x4), students_ok apoia-se na quote e cai com ela.
+    x4 = Extraction.model_validate(
+        {"eligibility": {"students_ok": True, "quote": "Open to all.", "open_to_portugal": None}}
+    )
+    assert drop_unverified(x4, NOVA_TEXT).eligibility.students_ok is None
+
+
+def test_students_ok_needs_some_quote() -> None:
+    with pytest.raises(ValidationError):
+        Extraction.model_validate({"eligibility": {"students_ok": True}})
+    ok = Extraction.model_validate({"eligibility": {"students_ok": True, "students_quote": "x y"}})
+    assert ok.eligibility.quote is None
+    with pytest.raises(ValidationError):  # os outros valores continuam a pedir a quote
+        Extraction.model_validate(
+            {"eligibility": {"open_to_portugal": False, "students_quote": "x y"}}
+        )
+
+
+def test_x5_prompt_has_tracks_and_students_quote() -> None:
+    assert "tracks.items" in llm.SYSTEM_PROMPT and "students_quote" in llm.SYSTEM_PROMPT
+    assert "tracks" not in llm.SYSTEM_PROMPT_X4

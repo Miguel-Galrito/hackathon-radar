@@ -201,3 +201,92 @@ def test_new_tag_across_new_year() -> None:
     old[sheet.COL_NOTES_CODE] = "NOVO (30 dez). x"
     plan = sheet.plan_sync(existing_sheet(old), [(r, True)], date(2027, 1, 3))
     assert notes_of(plan, "A2:T2") == "NOVO (30 dez). x"
+
+
+# ── Trilhas (T11, D68): uma linha por trilha ──────────────────────────────────
+
+
+def _nova(personal, rates):
+    from radar.enrich.schema import Extraction
+
+    it = make_item("nova", name="Nova AI Night", format="in_person", location="Carcavelos",
+                   country_code="PT", url="https://luma.com/nova", team_min=1, team_max=4,
+                   starts_at="2026-12-20T12:00:00Z", ends_at="2026-12-20T22:00:00Z")  # fmt: skip
+    ex = Extraction.model_validate(
+        {
+            "tracks": {
+                "items": [
+                    {"name": "Builder", "team_max": 4, "hours": 10, "what": "Constrói uma app.",
+                     "quote": "Builder · 12:00–22:00"},
+                    {"name": "Hacker", "team_min": 1, "team_max": 3, "hours": 3,
+                     "what": "Ataca as apps dos outros, sem construir.",
+                     "quote": "Hacker · 19:00–22:00"},
+                ]
+            }
+        }
+    )  # fmt: skip
+    [r] = rank.rank_items([it], rank.Context(profile=personal, rates=rates, now=NOW))
+    return r, ex
+
+
+def test_row_key_keeps_only_track_fragments() -> None:
+    assert sheet.row_key("https://luma.com/nova#trilha-hacker") == "luma.com/nova#trilha-hacker"
+    assert sheet.row_key("https://www.luma.com/nova/#top") == "luma.com/nova"
+    assert sheet.row_key("https://luma.com/nova") == sheet.url_key("https://luma.com/nova")
+
+
+def test_track_rows_one_row_per_track(personal, rates) -> None:
+    r, ex = _nova(personal, rates)
+    base = sheet.build_row(r, TODAY)
+    rows = sheet.track_rows(r, ex.tracks.items, TODAY)
+    assert len(rows) == 2 and all(len(v) == sheet.N_CODE_COLS for v in rows)
+    b, h = rows
+    assert b[1] == "Nova AI Night — Builder" and h[1] == "Nova AI Night — Hacker"
+    assert b[0] == h[0] == base[0]  # o Rank é do evento
+    assert (b[12], h[12]) == ("~10 h (trilha)", "~3 h (trilha)")
+    assert (b[13], h[13]) == ("até 4", "1–3")
+    assert h[16] == "Ataca as apps dos outros, sem construir."
+    assert h[17].startswith("Trilha 2 de 2 (Builder, Hacker); o Rank é do evento.")
+    assert b[sheet.COL_LINK] == "https://luma.com/nova"
+    assert h[sheet.COL_LINK] == "https://luma.com/nova#trilha-hacker"
+    # Só as colunas da trilha mudam; o resto é a linha do evento.
+    same = [i for i in range(sheet.N_CODE_COLS) if i not in (1, 12, 13, 16, 17, sheet.COL_LINK)]
+    assert all(h[i] == base[i] for i in same)
+
+
+def test_one_track_or_none_keeps_the_event_row(personal, rates) -> None:
+    r, ex = _nova(personal, rates)
+    base = sheet.build_row(r, TODAY)
+    assert sheet.track_rows(r, ex.tracks.items[:1], TODAY) == [base]
+    assert sheet.track_rows(r, [], TODAY) == [base]
+
+
+def test_tracks_update_in_place_and_append(personal, rates) -> None:
+    r, ex = _nova(personal, rates)
+    rows = sheet.sheet_rows([r], TODAY, {r.item.key: ex})
+    assert len(rows) == 2 and all(can for _, can in rows)
+    # A linha do evento já existia, com a decisão do Miguel: a 1.ª trilha fica nela.
+    plan = sheet.plan_sync(existing_sheet(full("https://luma.com/nova", u="Vou")), rows, TODAY)
+    assert ranges(plan) == ["A1:V1", "A2:T2", "A3:T3"]
+    assert (plan.updated, plan.appended, plan.ranked_rows) == (1, 1, 2)
+    # No sync seguinte, as duas linhas atualizam-se no sítio e nada fica "Já não listado".
+    ex2 = existing_sheet(full("https://luma.com/nova", u="Vou"),
+                         full("https://luma.com/nova#trilha-hacker"))  # fmt: skip
+    plan = sheet.plan_sync(ex2, rows, TODAY)
+    assert (plan.updated, plan.appended, plan.orphaned) == (2, 0, 0)
+    # Sem as extrações (ou com uma só trilha), volta a ser uma linha, e a da trilha fica órfã.
+    plan = sheet.plan_sync(ex2, sheet.sheet_rows([r], TODAY), TODAY)
+    assert (plan.updated, plan.orphaned) == (1, 1)
+
+
+def test_read_decisions_joins_the_tracks_of_an_event() -> None:
+    ex = existing_sheet(
+        full("https://luma.com/nova", u="Não vou", v="o Builder é longo"),
+        full("https://luma.com/nova#trilha-hacker", u="Vou", v="só à noite"),
+        full("https://b.org#trilha-x", u="Não vou"),
+        full("https://b.org", u="Não vou"),
+    )
+    got = sheet.read_decisions(ex)
+    # Uma trilha que se quer fazer ganha a uma recusa de outra trilha do mesmo evento.
+    assert got["luma.com/nova"] == ("Vou", "o Builder é longo | só à noite")
+    assert got["b.org"] == ("Não vou", "")

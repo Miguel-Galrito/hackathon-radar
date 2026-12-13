@@ -116,6 +116,75 @@ def _place_outside_exclusion(quote: str) -> bool:
     return bool(_PLACE_WORD.search(_fold(rest)) or _PLACE_NAME.search(rest))
 
 
+# pp9 (D68): uma regra também pode restringir por instituição ou cidade ("open to all
+# Stanford community", "open to everyone at ETH", "for developers based in Bangalore").
+_ELIGIBILITY_CUE_V2 = re.compile(
+    _ELIGIBILITY_CUE.pattern[:-3]
+    + r"|(?:session|event|hackathon|competition|it) is (?:only |exclusively )?for|"
+    r"who (?:this|it) is for|\bany\b[^.\n]{0,40}\bstudents?)\b"
+)
+_ELIGIBILITY_HEADING_V2 = re.compile(
+    r"(eligibility|eligible participants|who can (?:participate|apply|join|register)|"
+    r"who (?:this|it) is for|participation|quem pode participar|elegibilidade)\W*$"
+)
+_AT_PLACE = re.compile(r"\b(?:at|based in)\s+(?:the\s+)?[A-Z][\w.&-]+")
+_INSTITUTION_HEAD = re.compile(
+    r"\b([A-Z][\w.&-]*)\s+(?:University|College|Institute|Community|community|students|"
+    r"campus|School)\b"
+)
+# Palavras com maiúscula que não são o nome de uma instituição ("All students",
+# "Undergraduate students", "Engineering College").
+_GENERIC_CAPS = {
+    "all", "any", "every", "undergraduate", "postgraduate", "graduate", "engineering",
+    "college", "university", "high", "school", "computer", "science", "the", "open", "only",
+    "current", "currently", "eligible", "international", "national", "indian", "global",
+    "medical", "management", "design", "arts", "tech", "technical", "b.tech", "diploma",
+    "research", "phd", "ug", "pg", "most", "enrolled", "registered", "recognized",
+    "recognised", "accredited", "participating", "our", "your", "their", "other", "female",
+    "women", "student", "students", "and", "or", "of", "for", "to",
+}  # fmt: skip
+
+
+def _institution(raw: str) -> bool:
+    """A citação nomeia uma instituição ou um sítio com nome próprio ("at ETH",
+    "based in Bangalore", "Jimma University students", "Stanford community")?"""
+    if _AT_PLACE.search(raw):
+        return True
+    return any(m.group(1).lower() not in _GENERIC_CAPS for m in _INSTITUTION_HEAD.finditer(raw))
+
+
+def _false_has_evidence_v2(quote: str, text: str | None = None) -> bool:
+    """Como `_false_has_evidence`, mas o lugar também pode ser uma instituição ou uma
+    cidade com nome próprio, e há mais formas de dizer quem pode participar."""
+    raw = re.sub(r"[*_`#]+", "", quote)
+    q = _fold(quote)
+    has_place = bool(_PLACE_WORD.search(q) or _PLACE_NAME.search(raw) or _institution(raw))
+    has_cue = bool(_ELIGIBILITY_CUE_V2.search(q))
+    if not has_cue and text:
+        t, nq = norm(text), norm(quote).strip(" .…\"'")
+        i = t.find(nq) if nq else -1
+        has_cue = i > 0 and bool(_ELIGIBILITY_HEADING_V2.search(t[max(0, i - HEADING_WINDOW) : i]))
+    return has_cue and has_place
+
+
+# pp9 (D68): students_ok=true precisa de uma frase com estudantes, "todos" ou todos os
+# níveis. Uma lista de profissões ("developers, designers, founders") não chega (guia v3).
+_STUDENT_CUE = re.compile(
+    r"(\bstudents?\b|\bstudent-|étudiant|estudiant|estudante|studierend|studente|öğrenci|"
+    r"\bundergrad|\bpostgrad|\bgraduates?\b|\bfreshers?\b|\bcolleges?\b|universit|"
+    r"\bcampus\b|\bschools?\b|\bacadem|\balumni\b|\bpupils?\b|\blearners?\b|"
+    r"inter-?college|\bb\.?tech\b|\bclass \d+|学生|學生|학생|大学|大學|"
+    r"\banyone\b|\beveryone\b|\beverybody\b|open to all|open for all|any and all|"
+    r"\ball (?:are )?welcome|\ball [\w ,/&-]{0,80}\bwelcome\b|all backgrounds|"
+    r"any background|whatever your|regardless of|"
+    r"(?:skill|experience) levels?|all levels|\bbeginners?\b|\bnewbies?\b|\brookies?\b|"
+    r"first[- ]timers?|\bnovices?\b|no (?:prior )?(?:coding |technical |programming |hacking )?"
+    r"experience|herkes|\btodos\b|\btodas\b|\btous\b|\btoutes\b|cualquier|qualquer|"
+    r"chiunque|\bjede[rn]?\b|所有|都歡迎)",
+    re.I,
+)
+
+
 def _true_has_evidence(quote: str) -> bool:
     """true exige abertura geográfica explícita, ou uma frase de elegibilidade que
     nomeia Portugal. Uma morada ou uma cidade não é elegibilidade."""
@@ -195,6 +264,16 @@ _STUDENTS_IMPLIED = re.compile(
     re.I,
 )
 _NOT_A_HACKATHON = re.compile(r"not (?:just )?(?:another |a )hackathon|isn.t a hackathon", re.I)
+# pp9 (D68): as palavras do guia v3 (regra 1), e não só "hack".
+_HACK_WORDS = r"(?:hack|buildathon|datathon|makeathon|game ?jam)"
+
+
+# ── Trilhas (pp9, D68) ────────────────────────────────────────────────────────
+
+# O público não é uma forma de participar; temas com as mesmas regras não são trilhas.
+_AUDIENCE = re.compile(
+    r"\b(audience|spectators?|attendees?|viewers?|guests?|p[uú]blico|plateia|assist\w+)\b", re.I
+)
 
 
 # ── Horas ─────────────────────────────────────────────────────────────────────
@@ -347,6 +426,20 @@ RULESETS["pp8"] = RULESETS["pp2"] + (
     "hack_in_name",
     "hack_in_name_fills_null",
 )
+# pp9 (D68): para o prompt x5, afinada nos 346 itens de afinação (os 150 e os 196 do
+# teste 2, que está gasto). A prova do false pode ser uma instituição ou uma cidade; o
+# students_ok=true precisa de estudantes, "todos" ou todos os níveis na sua citação; o
+# nome com buildathon/datathon/makeathon/game jam conta como "hack"; e as trilhas só ficam
+# se forem ≥ 2 com regras diferentes.
+_PP9_SWAP = {
+    "open_pt_false_needs_place": "open_pt_false_needs_place_v2",
+    "hack_in_name": "hack_in_name_v2",
+    "hack_in_name_fills_null": "hack_in_name_fills_null_v2",
+}
+RULESETS["pp9"] = tuple(_PP9_SWAP.get(r, r) for r in RULESETS["pp8"]) + (
+    "students_true_needs_cue",
+    "tracks_need_distinct_rules",
+)
 RULES = RULESETS[PP_VERSION]
 
 
@@ -402,6 +495,12 @@ def apply(
     quote = el.get("quote") or ""
     if "open_pt_false_needs_place" in on and opt is False and not _false_has_evidence(quote, text):
         set_("open_pt_false_needs_place", "eligibility.open_to_portugal", None)
+    if (
+        "open_pt_false_needs_place_v2" in on
+        and opt is False
+        and not _false_has_evidence_v2(quote, text)
+    ):
+        set_("open_pt_false_needs_place_v2", "eligibility.open_to_portugal", None)
     if "open_pt_true_needs_world" in on and opt is True and not _true_has_evidence(quote):
         set_("open_pt_true_needs_world", "eligibility.open_to_portugal", None)
     if (
@@ -537,6 +636,46 @@ def apply(
             set_("hack_in_name_fills_null", "is_hackathon.value", True)
             set_("hack_in_name_fills_null", "is_hackathon.kind", "hackathon")
             set_("hack_in_name_fills_null", "is_hackathon.quote", quote)
+
+    hack_name = item is not None and bool(re.search(_HACK_WORDS, item.name or "", re.I))
+    if (
+        "hack_in_name_v2" in on
+        and ih.get("value") is False
+        and hack_name
+        and not _NOT_A_HACKATHON.search(text or "")
+    ):
+        set_("hack_in_name_v2", "is_hackathon.value", True)
+        set_("hack_in_name_v2", "is_hackathon.kind", "hackathon")
+
+    if (
+        "hack_in_name_fills_null_v2" in on
+        and ih.get("value") is None
+        and hack_name
+        and text
+        and not _NOT_A_HACKATHON.search(text)
+    ):
+        m = re.search(rf"[^.\n]*{_HACK_WORDS}[^.\n]*", text, re.I)
+        first = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
+        quote = (m.group(0).strip() if m else first)[:200]
+        if quote:
+            set_("hack_in_name_fills_null_v2", "is_hackathon.value", True)
+            set_("hack_in_name_fills_null_v2", "is_hackathon.kind", "hackathon")
+            set_("hack_in_name_fills_null_v2", "is_hackathon.quote", quote)
+
+    el = data["eligibility"]
+    if "students_true_needs_cue" in on and el.get("students_ok") is True:
+        # A prova é a students_quote (x5); sem ela (x4), a quote partilhada.
+        sq = el.get("students_quote") or el.get("quote") or ""
+        if not _STUDENT_CUE.search(sq):
+            set_("students_true_needs_cue", "eligibility.students_ok", None)
+
+    tracks = data["tracks"]["items"]
+    if "tracks_need_distinct_rules" in on and tracks:
+        keep = [t for t in tracks if not _AUDIENCE.search(t["name"])]
+        distinct = {(t["team_min"], t["team_max"], t["hours"], t["format"]) for t in keep}
+        if len(keep) < 2 or len(distinct) < 2:
+            keep = []
+        set_("tracks_need_distinct_rules", "tracks.items", keep)
 
     names = list(data["sponsors"].get("names") or [])
     if names:

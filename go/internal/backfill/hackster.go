@@ -18,9 +18,11 @@ import (
 
 // Hackster lê a página de cada concurso pelo id: /contests/{id} redireciona
 // (302) para /contests/{slug}. A lista /contests só mostra os ativos e 3
-// julgados, e não há sitemap (404, 13/12/2026), por isso percorrem-se os ids de
-// FromID a ToID. Cada id custa 2 pedidos (o redirect conta como pedido e espera
-// pela vez do host, D67).
+// julgados, e não há sitemap (404, 13/12/2026), por isso percorrem-se os ids
+// (IDs). Cada id custa 2 pedidos (o redirect conta como pedido e espera pela vez
+// do host, D67). A 1 pedido/s, o Hackster respondeu 429 em rajadas de 8 a 30 ids
+// a cada 70–100 (13/12/2026): os ids que falham repetem-se depois, mais devagar
+// (radar backfill --interval).
 //
 // Da página só se lê: o título (h1), os separadores "Submissions N" e
 // "Participants N" e o JSON ContestBriefPage (estado, tipo e datas). O resto
@@ -29,14 +31,14 @@ import (
 //
 // Termos (docs/TERMOS.md): ler = cinzento, a favor; o robots permite /contests.
 type Hackster struct {
-	BaseURL      string // por omissão https://www.hackster.io
-	FromID, ToID int
-	Now          func() time.Time
+	BaseURL string // por omissão https://www.hackster.io
+	IDs     []int  // ids de concurso a pedir, por ordem
+	Now     func() time.Time
 }
 
 // NewHackster devolve a fonte com o URL real.
-func NewHackster(from, to int) *Hackster {
-	return &Hackster{BaseURL: "https://www.hackster.io", FromID: from, ToID: to, Now: time.Now}
+func NewHackster(ids []int) *Hackster {
+	return &Hackster{BaseURL: "https://www.hackster.io", IDs: ids, Now: time.Now}
 }
 
 // Name implementa Source.
@@ -125,7 +127,7 @@ func (h *Hackster) Fetch(ctx context.Context, c *httpx.Client) ([]model.PastEven
 	var out []model.PastEvent
 	var errs []error
 	now := h.Now()
-	for id := h.FromID; id <= h.ToID; id++ {
+	for _, id := range h.IDs {
 		resp, err := c.Get(ctx, fmt.Sprintf("%s/contests/%d", h.BaseURL, id), http.Header{"Accept": {"text/html"}})
 		var se *httpx.StatusError
 		switch {
@@ -149,4 +151,23 @@ func (h *Hackster) Fetch(ctx context.Context, c *httpx.Client) ([]model.PastEven
 		}
 	}
 	return out, skipped, partial(errs)
+}
+
+// ParseIDs lê intervalos de ids, "1-560" ou "67-74,144-170", sem repetidos.
+func ParseIDs(spec string) ([]int, error) {
+	var out []int
+	seen := map[int]bool{}
+	for _, part := range strings.Split(spec, ",") {
+		var from, to int
+		if _, err := fmt.Sscanf(strings.TrimSpace(part), "%d-%d", &from, &to); err != nil || from < 1 || to < from {
+			return nil, fmt.Errorf("intervalo de ids inválido %q (esperado de-até, ex.: 1-560 ou 67-74,144-170)", part)
+		}
+		for id := from; id <= to; id++ {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out, nil
 }

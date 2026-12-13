@@ -154,7 +154,7 @@ Criada pela migração `0007_past_events.sql`. É do Go: só o `radar backfill` 
 - `registrants` ← `numOfRegistrants`; `submitters` ← `numOfSubmitters`; `submissions` ← `numOfSubmissions`.
 - `prize_total` (USD), `prize_count` ← os prémios PLACEMENT em USD.
 
-**hackster** (`/contests/{id}` → 302 → `/contests/{slug}`, ids de `--ids`)
+**hackster** (`/contests/{id}` → 302 → `/contests/{slug}`, ids de `--ids`, ex.: `1-560` ou `67-74,144-170`)
 - Ficam de fora: 404, rascunhos (`DRAFT`), os que ainda não acabaram, sem inscritos ou sem o separador Submissions.
 - `source_id` ← `challenge.id`; `name` ← o `h1`; `url` ← o URL final; `category` ← `contest_type`; `source_status` ← `status`; datas ← `start_date`, `end_date` (do JSON `ContestBriefPage`).
 - `registrants` ← separador "Participants"; `submissions` ← separador "Submissions" (projetos; com `allow_multiple_entries` uma pessoa pode ter vários). `submitters` fica vazio.

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -157,7 +158,7 @@ func hsServer(t *testing.T) string {
 func TestHacksterFetch(t *testing.T) {
 	base := hsServer(t)
 	// 99 e 101 não existem (404); 100 é o Omega-thon da Onion, de 2017.
-	hs := &Hackster{BaseURL: base, FromID: 99, ToID: 101, Now: func() time.Time { return now }}
+	hs := &Hackster{BaseURL: base, IDs: []int{99, 100, 101}, Now: func() time.Time { return now }}
 	evs, skipped, err := hs.Fetch(context.Background(), sourcetest.Client())
 	if err != nil || len(evs) != 1 || skipped["404"] != 2 {
 		t.Fatalf("eventos = %d, fora = %v, erro = %v", len(evs), skipped, err)
@@ -256,5 +257,31 @@ func TestRunIdempotentAndGuard(t *testing.T) {
 	var n int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM past_events`).Scan(&n); err != nil || n != 7 {
 		t.Errorf("linhas = %d (%v), want 7", n, err)
+	}
+}
+
+func TestParseIDs(t *testing.T) {
+	tests := []struct {
+		in      string
+		want    []int
+		wantErr bool
+	}{
+		{"1-3", []int{1, 2, 3}, false},
+		{"67-68, 144-144,556-557", []int{67, 68, 144, 556, 557}, false},
+		{"5-3", nil, true},
+		{"0-2", nil, true},
+		{"abc", nil, true},
+		{"", nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			got, err := ParseIDs(tt.in)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("erro = %v", err)
+			}
+			if !tt.wantErr && !slices.Equal(got, tt.want) {
+				t.Errorf("ids = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

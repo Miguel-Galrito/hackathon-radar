@@ -36,7 +36,8 @@ Uso:
                                                   (robots, User-Agent, retry),
                                                   para gravar fixtures
   radar backfill [--db out/radar.db] --source topcoder,hackster
-                 [--pages 20] [--ids 1-560]       eventos terminados com inscritos
+                 [--pages 20] [--ids 1-560[,a-b]] [--interval 1s]
+                                                  eventos terminados com inscritos
                                                   e submissões (past_events, D67)
 `
 
@@ -193,13 +194,17 @@ func runBackfill(ctx context.Context, args []string) error {
 	dbPath := fs.String("db", "out/radar.db", "caminho da base SQLite")
 	only := fs.String("source", "topcoder,hackster", "fontes separadas por vírgulas")
 	pages := fs.Int("pages", 20, "topcoder: páginas de 100 desafios, do fim mais recente para trás")
-	ids := fs.String("ids", "1-560", "hackster: intervalo de ids de concurso (de-até)")
+	ids := fs.String("ids", "1-560", "hackster: intervalos de ids de concurso (de-até, separados por vírgulas)")
+	interval := fs.Duration("interval", time.Second, "intervalo mínimo entre pedidos ao mesmo host (≥ 1s)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	var from, to int
-	if _, err := fmt.Sscanf(*ids, "%d-%d", &from, &to); err != nil || from < 1 || to < from {
-		return fmt.Errorf("--ids inválido %q (esperado de-até, ex.: 1-560)", *ids)
+	if *interval < time.Second {
+		return fmt.Errorf("--interval %s abaixo de 1s (regra 2: no máximo 1 pedido por segundo por host)", *interval)
+	}
+	idList, err := backfill.ParseIDs(*ids)
+	if err != nil {
+		return err
 	}
 	var srcs []backfill.Source
 	for _, name := range strings.Split(*only, ",") {
@@ -207,7 +212,7 @@ func runBackfill(ctx context.Context, args []string) error {
 		case "topcoder":
 			srcs = append(srcs, backfill.NewTopcoder(*pages))
 		case "hackster":
-			srcs = append(srcs, backfill.NewHackster(from, to))
+			srcs = append(srcs, backfill.NewHackster(idList))
 		default:
 			return fmt.Errorf("backfill: fonte sem histórico %q (há: topcoder, hackster)", name)
 		}
@@ -221,7 +226,7 @@ func runBackfill(ctx context.Context, args []string) error {
 		return err
 	}
 	for _, s := range srcs {
-		res, err := backfill.Run(ctx, db, s, httpx.New(httpx.Options{}), time.Now)
+		res, err := backfill.Run(ctx, db, s, httpx.New(httpx.Options{MinInterval: *interval}), time.Now)
 		slog.Info("backfill", "source", s.Name(), "seen", res.Seen, "new", res.New,
 			"changed", res.Changed, "unchanged", res.Same, "skipped", res.Skipped, "errors", res.Errors,
 			"requests", res.Requests, "p50_ms", res.P50.Milliseconds(), "p95_ms", res.P95.Milliseconds(),

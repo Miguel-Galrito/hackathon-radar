@@ -12,7 +12,7 @@ Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 - **Fontes:** o Kaggle está ligado pela API oficial (D60): 11 competições, só no ranking e na Sheet. O dev.events está na página pública (D59). O HackQuest (T15) está proposto, à espera do OK.
 
 **Onde está cada coisa:**
-- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D60. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado.
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D61. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
 - **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
 - **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
 - **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).
@@ -215,3 +215,10 @@ uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --cou
 - **Kaggle (D60):** o Miguel criou um token novo e guardou-o em `~/.kaggle/access_token`, sem o pôr no chat. O pedido real obrigou a três mudanças: a API recusa `category=all` (HTTP 400), não dá `newEntrantDeadline` e devolve o `ref` como URL inteiro. Das 22 abertas, 11 são "Getting Started" permanentes e ficam de fora. Ingest numa cópia: 11 itens, 0 erros, p95 404 ms, 0 mudanças na 2.ª corrida **[M]**.
 - **Descoberta:** com o `rank-v1` atual, o Kaggle fica com os 3 primeiros lugares. O "Physical Engineering's Last Exam" (Google, $400 000, 257 equipas) tem score 71,8, contra 2,2 do 2.º **[M]**. O `participants` do Kaggle conta equipas e o prémio vai só para os primeiros, por isso o "prémio por inscrito" exagera. Não se mudou o ranking: decide o Miguel.
 - **Lição [?]:** o processo saiu com o código 4 logo depois de começar a esperar; um `sleep` de 8 h em segundo plano pode não sobreviver à sessão. Para esperar pela quota, é melhor uma tarefa agendada ou correr à mão no dia seguinte.
+
+## 13 dez 2026 (tarde): rank-v2, as equipas do Kaggle (D61)
+
+- O Miguel pediu para ajustar o ranking depois de ver o Kaggle nos 3 primeiros lugares.
+- **Causa:** era de unidades. O Kaggle conta equipas, e equipas de hoje numa competição de meses. Não era preciso inventar pesos novos.
+- **rank-v2:** as equipas projetam-se até ao prazo ao ritmo atual (pelo menos 7 dias decorridos) e multiplicam-se pelos membros (2 com o André, senão 1). As medianas deixam de misturar equipas e pessoas.
+- **Resultado na cópia da base:** os lugares do Kaggle passam de 1, 2, 3, 9, 12 para 1, 4, 9, 27, 28. A Google ($400 000, 257 equipas) continua em 1.º, com score 21,2 contra 1,07 **[M]**. A projeção é uma escolha [?], e a Fase 4 troca-a por dados.

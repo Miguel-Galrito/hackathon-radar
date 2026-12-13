@@ -164,6 +164,54 @@ def test_ml_competition_note_for_partner(personal, rates) -> None:
     assert r.notes == []
 
 
+def kaggle_item(source_id: str, **kw):
+    # NOW = 8 dez 12:00; aberta há 30 dias, fecha daqui a 60 → fator 90/30 = 3
+    d = dict(source="kaggle", kind="ml_competition", participants=100, team_max=5,
+             starts_at="2026-11-08T12:00:00Z", ends_at="2027-02-06T12:00:00Z",
+             prize_total=10846, prize_currency="USD")  # fmt: skip
+    d.update(kw)
+    return make_item(source_id, **d)
+
+
+@pytest.mark.parametrize(
+    ("kw", "profile_name", "eff", "note"),
+    [
+        # 100 equipas × 3 (projeção) × 2 (com parceiro de ML)
+        ({}, "pessoal", 600,
+         "Conta equipas: 100 hoje, ~300 no prazo ao ritmo atual; "
+         "prémio por pessoa numa equipa de 2."),
+        # perfil sem parceiro: equipa de 1
+        ({}, "generico", 300, "Conta equipas: 100 hoje, ~300 no prazo ao ritmo atual."),
+        # competição a solo: nunca mais do que o team_max
+        ({"team_max": 1}, "pessoal", 300, "Conta equipas: 100 hoje, ~300 no prazo ao ritmo atual."),
+        # aberta há 2 dias: conta como 7 → 92/7 ≈ 13,1
+        ({"starts_at": "2026-12-06T12:00:00Z", "ends_at": "2027-03-08T12:00:00Z"}, "generico", 1314,
+         "Conta equipas: 100 hoje, ~1314 no prazo ao ritmo atual."),
+        # sem datas: sem projeção
+        ({"starts_at": None}, "generico", 100,
+         "Conta equipas: 100 hoje, ~100 no prazo ao ritmo atual."),
+    ],
+)  # fmt: skip
+def test_team_sources_projected_and_per_person(kw, profile_name, eff, note, personal, rates):
+    profile = personal if profile_name == "pessoal" else Profile(name="generico")
+    [r] = rank.rank_items([kaggle_item("k", **kw)], ctx(profile, rates))
+    assert r.participants_eff == eff
+    assert note in r.notes
+    assert r.score == pytest.approx(10000 / eff / rank.HOURS_ML * r.deadline_mult, rel=1e-4)
+
+
+def test_people_sources_unchanged_and_medians_skip_teams(personal, rates) -> None:
+    # Uma fonte que conta pessoas não muda; as equipas do Kaggle não entram na mediana.
+    zindi = make_item("z", source="zindi", kind="ml_competition", participants=100)
+    k = kaggle_item("k", participants=5000)
+    missing = make_item("m", source="zindi", kind="ml_competition",
+                        prize_total=100, prize_currency="USD")  # fmt: skip
+    rs = by_id(rank.rank_items([zindi, k, missing], ctx(personal, rates)))
+    assert rs["z"].participants_eff == 100
+    assert not any("equipas" in n for n in rs["z"].notes)
+    assert rs["m"].participants_imputed and rs["m"].participants_eff == 100  # só o Zindi
+
+
 def test_ranking_order_and_duplicates(personal, rates) -> None:
     items = [
         make_item("low", prize_total=100, prize_currency="USD", participants=100),
@@ -184,7 +232,7 @@ def test_save_is_idempotent(seeded, personal, rates) -> None:
     assert (first.new, first.changed) == (2, 0)
     assert (second.new, second.changed, second.unchanged) == (0, 0, 2)
     row = conn.execute("SELECT model, details FROM predictions WHERE source_id='a'").fetchone()
-    assert row["model"] == "rank-v1/pessoal"
+    assert row["model"] == "rank-v2/pessoal"
     assert json.loads(row["details"])["fx_date"] == "2026-12-08"
 
 

@@ -132,6 +132,7 @@ pontuação = prémio em EUR ÷ inscritos ÷ horas × fator CV × fator prazo
 
 - **Prémio ÷ inscritos:** com chances iguais, é o valor esperado por pessoa. Câmbio do BCE, datado (`py/radar/fx_rates.json`).
 - **Inscritos em falta:** a mediana do mesmo tipo e formato. Mínimo de 30, porque os inscritos crescem até ao prazo.
+- **Fontes que contam equipas (o Kaggle, `rank-v2`, D61):** as equipas de hoje projetam-se até ao prazo ao ritmo atual e multiplicam-se pelo tamanho da nossa equipa, para dar pessoas como nas outras fontes.
 - **Horas:** a duração do evento (presencial, 3 a 48 h), 25 h (remoto) ou 40 h (competição de ML). A estimativa a sério vem com a LLM (Fase 3).
 - **Fator CV:** 1 + 0,25 × (peso − 1), com o peso (1–5) da tabela de organizadores do perfil.
 - **Fator prazo:** 0,5 com menos de 2 dias; 0,7 se o prazo cai num dia indisponível do perfil ou até 2 dias depois.

@@ -12,6 +12,12 @@ Fórmula (documentada no README):
 - **Inscritos em falta:** imputa-se a mediana do mesmo (kind, formato) e
   marca-se como imputado. Há um mínimo de 30, porque os inscritos ainda crescem
   até ao prazo e um evento com 10 inscritos hoje não terá 10 no fim.
+- **Fontes que contam equipas** (o Kaggle, rank-v2, D61): as equipas de hoje
+  projetam-se até ao prazo ao ritmo atual (linear desde a abertura, com pelo
+  menos 7 dias decorridos), e multiplicam-se pelo tamanho da nossa equipa (2 com
+  um parceiro de ML no perfil, senão 1; nunca acima do `team_max`). Com chances
+  iguais por equipa, cada membro recebe prémio ÷ (equipas × membros), o que
+  equivale a dividir por pessoas, como nas outras fontes.
 - **Horas:** sem LLM não há estimativa a sério (é da Fase 3). Presencial: a
   duração do evento, entre 3 e 48 h. Remoto: 25 h. Competição de ML: 40 h.
 - **Fator CV:** 1 + 0,25 × (peso − 1), com o peso (1–5) da tabela de
@@ -47,13 +53,16 @@ from radar.enrich.schema import Extraction
 from radar.profile import Profile
 from radar.text import LISBON, fmt_day, fold, local_day, parse_when
 
-MODEL_VERSION = "rank-v1"
+MODEL_VERSION = "rank-v2"  # v2: equipas do Kaggle (D61)
 
 HOURS_REMOTE = 25.0
 HOURS_ML = 40.0
 HOURS_IN_PERSON_MIN = 3.0
 HOURS_IN_PERSON_MAX = 48.0
 PARTICIPANTS_FLOOR = 30
+# Fontes cujo `participants` conta equipas, não pessoas (BLUEPRINT).
+TEAM_SOURCES = frozenset({"kaggle"})
+TEAM_MIN_ELAPSED_DAYS = 7
 CV_STEP = 0.25
 CLOSING_DAYS = 7
 LAST_MINUTE_DAYS = 2
@@ -296,6 +305,8 @@ def _score(
 
     if it.participants and it.participants > 0:
         n = it.participants
+        if it.source in TEAM_SOURCES:
+            n = _people_from_teams(r, ctx, start, end)
     else:
         n = medians.get((it.kind, it.format)) or medians.get(("*", None)) or 100
         r.participants_imputed = True
@@ -390,6 +401,33 @@ def _near(it: Item, p: Profile, extra_loc: str | None = None) -> bool:
     return False
 
 
+def _people_from_teams(
+    r: Ranked, ctx: Context, start: datetime | None, end: datetime | None
+) -> int:
+    """Equipas de hoje → pessoas-equivalentes no prazo (rank-v2, D61).
+
+    A projeção é linear no tempo desde a abertura: é uma escolha, não uma medição
+    (as entradas no Kaggle concentram-se no início, por isso tende a exagerar, o
+    que baixa o score, nunca o sobe). O mínimo de 7 dias decorridos evita que uma
+    competição aberta ontem multiplique por 90.
+    """
+    it = r.item
+    teams = it.participants or 0
+    factor = 1.0
+    if start is not None and end is not None and start < ctx.now < end:
+        elapsed = max(ctx.now - start, timedelta(days=TEAM_MIN_ELAPSED_DAYS))
+        factor = max(1.0, (end - start) / elapsed)
+    projected = round(teams * factor)
+    members = 2 if ctx.profile.ml_partner else 1
+    if it.team_max:
+        members = min(members, it.team_max)
+    note = f"Conta equipas: {teams} hoje, ~{projected} no prazo ao ritmo atual"
+    if members > 1:
+        note += f"; prémio por pessoa numa equipa de {members}"
+    r.notes.append(note + ".")
+    return projected * members
+
+
 def _cv_weight(it: Item, p: Profile) -> int:
     best = 1
     hay = [it.name, *it.organizers]
@@ -403,6 +441,8 @@ def _cv_weight(it: Item, p: Profile) -> int:
 def _participant_medians(items: list[Item]) -> dict[tuple[str, str | None], int]:
     groups: dict[tuple[str, str | None], list[int]] = {}
     for it in items:
+        if it.source in TEAM_SOURCES:  # equipas, não pessoas: não se misturam
+            continue
         if it.participants and it.participants > 0:
             groups.setdefault((it.kind, it.format), []).append(it.participants)
             groups.setdefault(("*", None), []).append(it.participants)

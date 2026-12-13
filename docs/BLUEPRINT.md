@@ -140,7 +140,7 @@ Uma linha por item e por modelo. Na Fase 2, o modelo é o ranking por regras com
 | Coluna | Tipo | Significado |
 |---|---|---|
 | `source`, `source_id` | TEXT | o item (chave estrangeira para `hackathons`) |
-| `model` | TEXT | `rank-v1/pessoal` (perfil.yaml) ou `rank-v1/generico` (perfil.example.yaml, o da página pública) |
+| `model` | TEXT | `rank-v2/pessoal` (perfil.yaml) ou `rank-v2/generico` (perfil.example.yaml, o da página pública). Até 13 dez 2026 era `rank-v1/…` (D61) |
 | `status` | TEXT | `open`, `closing` (prazo em ≤ 7 dias), `closed` (inscrições fechadas, ou o item não apareceu no último run ok da fonte), `past`, `ineligible`, `unavailable` (presencial num dia indisponível do perfil), `declined` (decisão "Não vou" na Sheet), `duplicate` |
 | `score` | REAL | pontuação do ranking (ver o README); só em `open` e `closing` |
 | `rank` | INTEGER | posição entre os `open` e `closing`; 1 = melhor |

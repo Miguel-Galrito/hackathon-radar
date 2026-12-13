@@ -147,7 +147,7 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 
 - **Feito:** os termos foram lidos (D59: ler pela API oficial = cinzento a favor; publicar = proibido). O adaptador `go/internal/sources/kaggle` está escrito, num ramo à parte. Lê `/api/v1/competitions/list`, aceita o token novo ou o `kaggle.json` antigo e, sem chave, o ingest salta a fonte em vez de falhar.
 - **Feito a 13 dez (D60):** a chave do Miguel está em `C:\Users\mapga\.kaggle\access_token`. Há fixtures reais em `testdata/` (cortadas: sem descrições nem campos da conta) e testes em tabela de List e Normalize. O ingest numa cópia da base deu 11 itens, 0 erros, p95 404 ms e 0 mudanças na 2.ª corrida [M]. O `daily.yml` lê o segredo `KAGGLE_API_TOKEN`.
-- **Falta (Miguel):** pôr o token nos GitHub Secrets (`KAGGLE_API_TOKEN`) antes do próximo push. Por decidir: o ranking trata as equipas do Kaggle como inscritos, e o Kaggle fica com os 3 primeiros lugares (D60).
+- **Falta (Miguel):** pôr o token nos GitHub Secrets (`KAGGLE_API_TOKEN`) antes do próximo push. O ranking passou a converter as equipas do Kaggle em pessoas no prazo (`rank-v2`, D61): o Kaggle passa de 3 para 1 no top 3.
 - **Onde guardar a chave:** um `kaggle.json` vai para `C:\Users\mapga\.kaggle\kaggle.json` (no WSL, `KAGGLE_CONFIG_DIR=/mnt/c/Users/mapga/.kaggle`); um token novo vai para `C:\Users\mapga\.kaggle\access_token` (só o token) ou para `KAGGLE_API_TOKEN`. No Actions usa-se o segredo `KAGGLE_API_TOKEN`.
 
 ## T15. Fonte HackQuest (proposta, por decidir)

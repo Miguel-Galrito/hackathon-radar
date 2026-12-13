@@ -947,3 +947,30 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **No ranking:** com o `rank-v1` tal como está, o Kaggle ocupa os 3 primeiros lugares. O 1.º é o "Physical Engineering's Last Exam" (Google, $400 000, 257 equipas), com score 71,8 contra 2,2 do 2.º [M]. O `participants` do Kaggle conta **equipas**, não pessoas, e o prémio vai só para os primeiros lugares. Afinar o ranking para `ml_competition` fica para quando o Miguel decidir; não se mudou nada.
 - **Actions:** o ingest lê o segredo `KAGGLE_API_TOKEN`. Sem ele, o Kaggle é saltado com um aviso, e o resto corre.
 - **Página pública:** nunca (D59). O `test_site.py` garante que o `kaggle` não está no `PUBLISHABLE`.
+
+## D61. rank-v2: as equipas do Kaggle passam a pessoas no prazo (13 dez 2026)
+
+- **Problema (D60):** com o `rank-v1`, o Kaggle ocupava os lugares 1, 2 e 3. O 1.º tinha score 71,8, contra 2,2 do 2.º **[M]**.
+- **Duas causas, ambas de unidades e não de pesos:**
+  - **Equipas, não pessoas.** O `participants` do Kaggle conta equipas; nas outras fontes conta pessoas. Com chances iguais por equipa, cada membro da nossa equipa recebe prémio ÷ (equipas × membros). Nas outras fontes recebe prémio ÷ pessoas. Para ser comparável, multiplica-se pelo tamanho da nossa equipa.
+  - **Hoje, não no prazo.** Uma competição do Kaggle dura meses, e as equipas de hoje são uma fração das do fim. O mínimo de 30 inscritos só cobre os eventos curtos.
+- **O que muda (só nas fontes que contam equipas, hoje só o Kaggle):**
+  - As equipas projetam-se até ao prazo ao ritmo atual: equipas × (duração ÷ tempo decorrido). O tempo decorrido conta pelo menos 7 dias, para uma competição aberta ontem não multiplicar por 90.
+  - Multiplica-se pelos membros: 2 com um parceiro de ML no perfil (o Miguel e o André), senão 1, e nunca mais do que o `team_max`.
+  - As medianas para imputar inscritos deixam de misturar as equipas do Kaggle com as pessoas das outras fontes.
+  - A Sheet mostra a conta nas notas ("Conta equipas: 257 hoje, ~435 no prazo ao ritmo atual; prémio por pessoa numa equipa de 2.").
+  - `MODEL_VERSION = "rank-v2"`. As predictions antigas (`rank-v1/…`) ficam na base; a Sheet e a página calculam o ranking na hora.
+- **É uma escolha, não uma medição [?].** A projeção linear não foi validada: as entradas no Kaggle concentram-se no início, por isso tende a exagerar as equipas, o que baixa o score e nunca o sobe. A Fase 4 troca-a por uma previsão treinada com os snapshots diários.
+- **Rejeitado:**
+  - Um "fator de dificuldade" para o Kaggle: sem dados, seria um número inventado para empurrar o Kaggle para baixo.
+  - Mudar as 40 h das competições de ML: também afetaria o Zindi, e não há medição melhor.
+- **Resultado na cópia da base (`out/kaggle-ingest.db`, perfil pessoal, 13 dez) [M]:**
+
+| | rank-v1 | rank-v2 |
+|---|---|---|
+| Lugares do Kaggle (as 8 com prémio) | 1, 2, 3, 9, 12, 20, 24, 25 | 1, 4, 9, 27, 28, 29, 31, 32 |
+| Kaggle no top 3 / top 10 | 3 / 4 | 1 / 3 |
+| Score do 1.º / do 2.º | 71,8 / 2,2 | 21,2 / 1,07 |
+
+  - Continua em 1.º o "Physical Engineering's Last Exam" (Google, $400 000): 257 equipas hoje, ~435 no prazo, ~424 € por pessoa numa equipa de 2, com o fator CV 2 da Google. A fórmula dá-o assim porque o prémio por equipa é mesmo ~20 vezes o dos outros; o que lhe falta é a probabilidade de ganhar, que depende da habilidade (Fase 4).
+  - Os itens das outras fontes não mudam de score (teste `test_people_sources_unchanged_and_medians_skip_teams`).

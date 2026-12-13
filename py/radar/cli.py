@@ -3,7 +3,8 @@
     radar-py rank    [--db] [--perfil] [--top N]     ranking por regras → predictions
     radar-py sheet   [--db] [--perfil] [--tab Radar] [--dry-run]
                                                      lê U/V → decisions, ranking, escreve A–T
-    radar-py site    [--db] [--out out/site]         página pública (perfil genérico)
+    radar-py site    [--db] [--out out/site]         página pública (perfil genérico) e saúde
+    radar-py health  [--db] [--out out/site]         só a página de saúde (saude.html)
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
     radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
@@ -161,6 +162,28 @@ def cmd_site(args: argparse.Namespace) -> int:
     )
     print(f"site: {n} eventos em {out} ({len(html.encode()) / 1024:.0f} KB); "
           f"{hidden} abertos de fontes sem autorização ficaram de fora")  # fmt: skip
+    _write_health(conn, Path(args.out), now)
+    return 0
+
+
+def _write_health(conn, out_dir: Path, now: datetime) -> None:
+    """saude.html ao lado da página; os alertas vão também para o log (D64)."""
+    from radar.publish import health, site
+
+    h = health.collect(conn, now)
+    path = out_dir / "saude.html"
+    site.write(path, health.render(h))
+    n_alerts = sum(1 for a in h.alerts if a.level == "alerta")
+    print(
+        f"saúde: {len(h.sources)} fontes, {n_alerts} alertas, "
+        f"{len(h.alerts) - n_alerts} avisos em {path}"
+    )
+    for line in health.alert_lines(h, github=os.environ.get("GITHUB_ACTIONS") == "true"):
+        print(line)
+
+
+def cmd_health(args: argparse.Namespace) -> int:
+    _write_health(db.connect(args.db), Path(args.out), datetime.now(UTC))
     return 0
 
 
@@ -236,6 +259,11 @@ def main(argv: list[str] | None = None) -> int:
     common(p, perfil=False)
     p.add_argument("--out", default=str(REPO / "out" / "site"))
     p.set_defaults(func=cmd_site)
+
+    p = sub.add_parser("health", help="página de saúde do pipeline")
+    common(p, perfil=False)
+    p.add_argument("--out", default=str(REPO / "out" / "site"))
+    p.set_defaults(func=cmd_health)
 
     p = sub.add_parser("parity", help="comparação com a pesquisa manual")
     common(p)

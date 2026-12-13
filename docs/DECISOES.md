@@ -974,3 +974,81 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
   - Continua em 1.º o "Physical Engineering's Last Exam" (Google, $400 000): 257 equipas hoje, ~435 no prazo, ~424 € por pessoa numa equipa de 2, com o fator CV 2 da Google. A fórmula dá-o assim porque o prémio por equipa é mesmo ~20 vezes o dos outros; o que lhe falta é a probabilidade de ganhar, que depende da habilidade (Fase 4).
   - Os itens das outras fontes não mudam de score (teste `test_people_sources_unchanged_and_medians_skip_teams`).
+
+## D64. Fase 5: cron diário, base guardada na cache do Actions (cifrada) e página de saúde (T8, 13 dez 2026)
+
+- **Problema (D29):** no Actions, a base é nova em cada run. As guardas de 0 itens e do triplo (D14) nunca disparam, o 2.º run não prova a idempotência, e o histórico de `runs` e de `decisions` perde-se. Um cron diário só faz sentido com a base guardada entre runs.
+- **Cron:** o `daily.yml` corre todos os dias às 05:23 UTC (`schedule`) e continua a correr à mão (`workflow_dispatch`). O minuto fica longe da hora certa porque, segundo a documentação do GitHub, é no início de cada hora que os crons mais se atrasam. O `concurrency: daily` sem cancelar já existia e agora é obrigatório: dois runs a partir da mesma base guardavam um por cima do outro. O job tem `timeout-minutes: 30`; o ingest todo leva ~7 min.
+- **Uma fonte com falha já não pára tudo.** O `radar ingest` sai com o código 1 quando uma fonte falha. Com o cron, um 403 numa só fonte deixava a Sheet e a página paradas. Agora o passo do ingest tem `continue-on-error` e os passos seguintes correm na mesma. Um job `alertas`, que corre depois do deploy, põe o workflow a vermelho, e assim o GitHub manda o email.
+
+**Onde guardar a base: as opções**
+
+| Opção | Quem a consegue ler | Fontes que não se publicam | Veredicto |
+|---|---|---|---|
+| Commit da base no git | toda a gente | ficavam expostas | fora (termos, D59) |
+| "Git scraping" (JSON só com os factos das fontes publicáveis) | toda a gente | não se guardam | fora como base (ver abaixo) |
+| Artefacto do Actions | quem tem acesso de leitura, ou seja, qualquer pessoa num repo público; ficam 90 dias por omissão | só cifradas | só para exportar à mão |
+| **`actions/cache`, cifrada** | só os workflows do repo, **mas** uma PR de um fork consegue restaurar as caches do ramo base (documentação do GitHub) | cifradas com um segredo que os forks não recebem | **escolhida** |
+
+- **Porque não o git scraping:** na cópia, 5 das 13 fontes com runs (kaggle, mlh, zindi, topcoder, watch) e 77 dos 497 itens não se podem publicar **[M]**. As guardas e a idempotência dessas fontes continuariam sem funcionar, e reconstruir a base a partir de JSON pedia um comando de importação novo no Go. Além disso, dava ao workflow permissão de escrita no repo e um commit por dia no `main`. Continua a ser uma boa ideia para um histórico público dos factos (por exemplo, para os dados da Fase 4), mas não substitui a base.
+- **Medido numa cópia da `kaggle-ingest.db`** (`out/f5-saude.db`, 13 dez) **[M]:**
+  - a base tem 6 258 688 B (497 itens, 516 snapshots, 38 runs, 559 extrações);
+  - com gzip -9 e depois AES-256, fica com 1 080 384 B (17 %);
+  - o `pack`, com a verificação, leva 2,2 s no Git Bash e 1,1 s no WSL; o `unpack` leva 0,9 s e 0,8 s;
+  - cifrada no Git Bash (OpenSSL 3.5.7) e decifrada no WSL (OpenSSL 3.5.5), sai igual byte a byte;
+  - com a chave errada, o `unpack` falha e não escreve nada.
+- **Crescimento:** o run de 9 dez (o dia seguinte ao primeiro, 11 fontes) criou 27 snapshots novos, com 260 KB em bruto **[M, uma só amostra]**. A esse ritmo, são ~95 MB por ano em bruto e ~16 MB cifrados **[?]**, muito abaixo dos 10 GB de cache por repo.
+
+**Como funciona** (no `daily.yml` e em `scripts/base-cifrada.sh`)
+- **Restaurar:** `actions/cache/restore@v6` com a chave `radar-db-v1-<run_id>-<tentativa>` e `restore-keys: radar-db-v1-`, que traz a cache mais recente. As caches não se reescrevem, por isso cada run guarda uma nova. As que ficam 7 dias sem uso são apagadas pelo GitHub e servem de cópias dos últimos dias.
+- **Decifrar:** `base-cifrada.sh unpack` (`openssl enc -aes-256-cbc -pbkdf2`; a chave vem do ambiente com `-pass env:`, nunca da linha de comando). Se a base não decifra, o run falha com instruções em vez de recomeçar em silêncio, porque perder o histórico sem ninguém saber é pior do que um dia sem página. Para recomeçar do zero: `gh cache delete --all`.
+- **Guardar no fim:** também quando a Sheet ou a extração falham, porque os runs com erro são histórico. Nunca num run cancelado (a base podia estar a meio de uma transação) nem quando a base não decifrou. Primeiro corre um `PRAGMA quick_check`, que também desfaz um journal pendurado; depois o `pack`, que confirma que o ficheiro cifrado decifra para a mesma base (sha256); por fim, `actions/cache/save@v6`.
+- **Sem o segredo `RADAR_DB_KEY`:** a base é nova e não se guarda, como na D29, e o run deixa um aviso. A base nunca vai em claro para a cache.
+- **Exportar à mão:** o `workflow_dispatch` com `export_db` sobe a base cifrada como artefacto, por 1 dia. No PC: `gh run download <id> -n radar-db-cifrada` e depois `RADAR_DB_KEY=... bash scripts/base-cifrada.sh unpack radar.db.gz.enc out/radar.db`. É a forma de abrir a base do Actions localmente (o problema da T10).
+- **Num ramo que não seja o `main`:** o run restaura a base do `main` e guarda a sua no âmbito do ramo. O `main` nunca a vê.
+
+**Custos e riscos**
+- **A cache perde-se ao fim de 7 dias sem uso.** Com o cron diário, isto só acontece se o cron parar. Num repo público, o GitHub desliga os crons ao fim de 60 dias sem atividade no repo (documentação). Ou seja, 2 meses sem um push param o cron, e uma semana depois a base perde-se. Volta-se então à D29: o run avisa, e a página de saúde mostra o histórico a recomeçar ("desde <data>").
+- **A cifra não autentica.** O `openssl enc` não tem AEAD; a integridade vem do CRC do gzip, do sha256 no `pack` e do `quick_check`. Chega, porque uma PR de um fork não consegue escrever na cache do `main`: as caches das PRs ficam no âmbito do merge ref (documentação).
+- **Nunca usar `pull_request_target` neste repo:** dava segredos a código vindo de forks.
+- **A chave tem de ficar guardada fora do GitHub** (por exemplo, no gestor de palavras-passe). Um segredo do GitHub não se consegue ler de volta, e sem a chave uma base exportada não se abre.
+
+**Risco do plano: o GitHub pode ser bloqueado pelas fontes**
+- Algumas fontes podem bloquear os IPs do GitHub (Cloudflare, WAF). A FONTES.md já mostra o padrão noutras fontes: o DoraHacks dava 405 com captcha e o ETHGlobal dava 403 com `cf-mitigated`. **Não está medido para as nossas [?]:** só se sabe depois do primeiro cron, e isso precisa do push.
+- **Como medir:** comparar a página de saúde do primeiro cron com os runs locais. Uma fonte com `HTTP 403`/`429`, ou com 0 itens só no Actions, está bloqueada.
+- **Plano B:** o Agendador de Tarefas do Windows no PC do Miguel. O `scripts/plano-b.ps1` corre o mesmo pipeline com a base local (o ingest no WSL, a extração, a Sheet, a página e a saúde). Com `-Publish`, põe `out/site` no ramo `gh-pages` e faz push. Antes disso, é preciso mudar a fonte do Pages para o ramo `gh-pages` e desligar o cron do Actions (`gh workflow disable daily.yml`), para não haver duas bases donas.
+  - Testado sem rede na cópia (`-SkipIngest -SkipExtract -SkipSheet`): 91 eventos e a página de saúde **[M]**.
+  - O `-Publish` e o agendamento não foram experimentados **[?]**. As instruções do `Register-ScheduledTask` estão no cabeçalho do script.
+- **Plano intermédio (por fazer):** se só uma ou duas fontes forem bloqueadas, o ingest do Actions passa a correr só as outras (`--source a,b,…`), e as bloqueadas ficam sem dados até haver outra solução.
+
+**Página de saúde** (`py/radar/publish/health.py`)
+- O `radar-py site` escreve `out/site/saude.html` ao lado da página principal, que passa a ter o link no rodapé. Também se pode gerar sozinha com `radar-py health`.
+- **O que mostra:**
+  - por fonte, o último run: estado, vistos, novos, mudados, erros, pedidos e retries, p50/p95 e duração, mais as falhas nos últimos 30 dias;
+  - as últimas 10 execuções;
+  - as chamadas à LLM dos últimos 7 dias, por modelo e prompt: ok/inválidas/erro, tentativas, 429, p50/p95 e tokens.
+- **Alerta** (uma linha por fonte) quando a fonte:
+  - falhou;
+  - foi parada pela guarda;
+  - tem o último run em `running` há mais de 2 h (o processo morreu a meio);
+  - devolveu 0 itens;
+  - não corre há mais de 36 h, contadas até à última execução.
+- **Aviso:** as falhas parciais (D21). Os alertas e os avisos também vão para o log, e no Actions aparecem como anotações `::error`/`::warning`, escapadas.
+- **Só dados do pipeline.** As mensagens de erro são as nossas, cortadas a 200 caracteres e sem a query string dos URLs, porque uma fonte futura pode pôr uma chave na query. Um teste confirma que o nome e o URL de um item do Kaggle não aparecem na página.
+- **As fontes que não se publicam também aparecem**, mas só com o que o nosso ingest fez (quantos itens viu, quanto tempo levou). Isto não é conteúdo da fonte. É uma escolha **[?]**: se o Miguel preferir, filtra-se pela `PUBLISHABLE`.
+- **Na cópia (`out/f5-saude.db`, gerada a 13 dez) [M]:**
+  - 13 fontes, 11 alertas e 0 avisos:
+    - 10 fontes "sem runs há 4 dias", porque a cópia só tem o Kaggle a 13 dez e o resto correu a 9 dez;
+    - o Luma, com o run de 12 dez às 22:09 interrompido (ficou em `running` na base);
+    - o Topcoder, com 0 itens;
+    - o watch, que além de não correr há 4 dias tem a falha parcial do NASA Space Apps (TLS).
+  - 7 execuções e 38 runs desde 8 dez.
+  - LLM: 5 grupos e 559 chamadas, sem nenhum 429. As tentativas a mais (por exemplo, 309 para 166 chamadas no x3) são 503 do Gemini: 22 extrações do x3 acabaram em "Error code: 503".
+  - `collect` mais `render`: p50 de 9,1 ms em 20 repetições. A página tem 15,6 KB.
+  - Print: [img/fase5-saude-desktop.jpg](img/fase5-saude-desktop.jpg).
+- **Testes:** 15 em `py/tests/test_health.py`, todos sem rede.
+
+**O que falta, e é do Miguel**
+1. Criar o segredo `RADAR_DB_KEY` (`openssl rand -base64 32`) e guardar uma cópia fora do GitHub.
+2. Fazer push. O cron só liga com o `daily.yml` no `main` remoto.
+3. Ver o primeiro run do cron e a `saude.html`, para medir o risco dos IPs. Para ter a 2.ª prova da persistência, correr outra vez à mão no mesmo dia: o 2.º run tem de restaurar a cache e dar 0 itens novos nas fontes estáveis.

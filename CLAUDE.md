@@ -26,7 +26,8 @@ go/internal/runs/          registo de cada run por fonte
 migrations/*.sql           esquema; o Go aplica-as no arranque (embed)
 py/                        projeto uv: radar/{db,rank,dedup,fx,cli}.py, radar/{enrich,evals,ml,publish}/, tests/
 docs/                      BLUEPRINT, FONTES, TERMOS, DECISOES, CARTOES, LINKS
-.github/workflows/         ci.yml, daily.yml
+.github/workflows/         ci.yml, daily.yml (cron diário; base na cache, cifrada, D64)
+scripts/                   base-cifrada.sh (cifra da base para a cache), plano-b.ps1 (pipeline no PC)
 ```
 
 ## Fronteira Go ↔ Python = o esquema SQLite
@@ -52,7 +53,7 @@ go run ./go/cmd/radar migrate --db out/radar.db
 uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
-uv run radar-py rank|sheet|site|parity|fx-update|extract|bakeoff|review|gold-merge --db ../out/radar.db
+uv run radar-py rank|sheet|site|health|parity|fx-update|extract|bakeoff|review|gold-merge --db ../out/radar.db
 ```
 
 ## Regras das fontes (obrigatórias)

@@ -83,13 +83,25 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Objetivo:** medir a revocação do filtro "é um hackathon?". Hoje os rejeitados não ficam gravados (D34).
 - **Mexe em:** `go/internal/sources/` (luma e unstop) e numa migração nova. **Pergunta ao Miguel antes de começar.**
 
-## T8. Fase 5: automação e observabilidade
+## T8. Fase 5: automação e observabilidade — feita a 13 dez (D64); o cron liga com o push
 
 - **Objetivo:**
   - o `daily.yml` com cron;
-  - a base persistente entre runs (snapshots JSON no git, "git scraping");
+  - a base persistente entre runs;
   - uma página de saúde com runs por fonte, erros, p50/p95, chamadas à LLM e 429.
-- **Ver:** a secção "Fase 5" do plano (o resumo está no README) e D29.
+- **Feito (D64):**
+  - **Cron:** todos os dias às 05:23 UTC, mais o `workflow_dispatch`, com `concurrency` para nunca correrem dois runs ao mesmo tempo. Uma fonte com falha já não pára a Sheet nem a página; um job `alertas` põe o run a vermelho no fim.
+  - **Base persistente:** na `actions/cache`, cifrada com o segredo `RADAR_DB_KEY` (`scripts/base-cifrada.sh`). O "git scraping" foi rejeitado porque não guarda as fontes que não se podem publicar (5 das 13), e o artefacto porque num repo público qualquer pessoa o descarrega. Na cópia, a base de 6,3 MB fica com 1,08 MB cifrada **[M]**.
+  - **Página de saúde:** `out/site/saude.html`, gerada pelo `radar-py site` (ou só ela, com `radar-py health`) e com link no rodapé da página principal. Tem 15 testes em `py/tests/test_health.py`. Print: [img/fase5-saude-desktop.jpg](img/fase5-saude-desktop.jpg).
+  - **Plano B:** `scripts/plano-b.ps1`, para o Agendador de Tarefas do Windows. Foi testado sem rede; o `-Publish` não foi experimentado.
+- **Falta (Miguel):**
+  1. Criar o segredo `RADAR_DB_KEY` com `openssl rand -base64 32` e guardar uma cópia fora do GitHub.
+  2. Fazer push.
+  3. Ver o primeiro cron e a `saude.html`, para medir se alguma fonte bloqueia os IPs do GitHub.
+  4. Correr outra vez à mão no mesmo dia. O 2.º run tem de restaurar a cache e dar 0 itens novos nas fontes estáveis.
+- **Decisões em aberto:**
+  - A página de saúde lista também as fontes não publicáveis, só com contagens. Filtrar pela `PUBLISHABLE`?
+  - Um cartão de estudo para a D64 em `CARTOES.md` (cache cifrada contra artefacto contra git scraping).
 
 ## T9. Acabar o x3 e medir a pp2 no teste, uma única vez (precisa do gold) — FEITA a 9 dez (D45)
 

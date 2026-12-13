@@ -1,25 +1,45 @@
-# Fase 2: corre à mão (workflow_dispatch). O cron diário e a base persistente
-# (snapshots no git) entram na Fase 5.
+# Fase 5 (D64): corre todos os dias de manhã (cron) e à mão (workflow_dispatch).
 #
-# ingest (Go) → sync da Sheet (Python, só com os segredos) → página → GitHub Pages
+# base da cache → ingest (Go) → extração → Sheet → página + saúde → base para a cache → Pages
+#
+# A base SQLite persiste entre runs na cache do Actions, cifrada (D64). O repo é
+# público, uma PR de um fork consegue restaurar as caches do main, e a base tem
+# dados de fontes que não se podem publicar (Kaggle, MLH, Zindi…). Por isso a base
+# nunca vai para o git nem para um artefacto em claro.
+# Sem o segredo RADAR_DB_KEY, a base é nova em cada run, como na Fase 2 (D29).
 #
 # Segredos (Settings → Secrets and variables → Actions):
+#   RADAR_DB_KEY                 chave da cifra da base: `openssl rand -base64 32`.
+#                                Guarda uma cópia fora do GitHub; sem ela, uma base
+#                                exportada não se abre.
+#   KAGGLE_API_TOKEN             token da API do Kaggle (D60)
 #   GOOGLE_SERVICE_ACCOUNT_JSON  o JSON da conta de serviço da Google
 #   RADAR_SHEET_ID               o id da Google Sheet
 #   PERFIL_YAML                  o conteúdo do perfil.yaml (privado)
 #   GEMINI_API_KEY, GROQ_API_KEY chaves grátis dos fornecedores de LLM (Fase 3)
 # O GitHub Models usa o GITHUB_TOKEN do próprio Actions (permissão models: read).
 # A extração só corre para o modelo adotado (py/radar/enrich/adopted.json).
-# Sem estes segredos, o passo da Sheet é saltado e a página publica-se na mesma.
+# Sem os segredos da Sheet, esse passo é saltado e a página publica-se na mesma.
 name: daily
 
 on:
+  schedule:
+    # 05:23 UTC (05:23 em Lisboa no inverno, 06:23 no verão). Fora da hora certa,
+    # porque o início de cada hora é quando o Actions atrasa mais os crons.
+    - cron: "23 5 * * *"
   workflow_dispatch:
+    inputs:
+      export_db:
+        description: "Exportar a base cifrada como artefacto (1 dia), para a abrir no PC"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   models: read
 
+# Nunca dois runs ao mesmo tempo: os dois partiriam da mesma base e o segundo a
+# guardar apagava o que o primeiro escreveu. Um run novo espera pelo que está a correr.
 concurrency:
   group: daily
   cancel-in-progress: false
@@ -27,14 +47,52 @@ concurrency:
 jobs:
   radar:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      ingest: ${{ steps.ingest.outcome }}
     env:
       HAS_SHEET: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' && secrets.RADAR_SHEET_ID != '' && secrets.PERFIL_YAML != '' }}
+      HAS_DB_KEY: ${{ secrets.RADAR_DB_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+
+      # ── Base persistente (D64) ─────────────────────────────────────────
+      # Cada run guarda uma cache nova (as caches não se reescrevem); o restore-keys
+      # traz a mais recente. As que ficam 7 dias sem uso são apagadas pelo GitHub.
+      - name: Restaurar a base (cache cifrada)
+        id: cache
+        if: env.HAS_DB_KEY == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: out/radar.db.gz.enc
+          key: radar-db-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: radar-db-v1-
+
+      - name: Decifrar a base
+        id: unpack
+        if: steps.cache.outputs.cache-matched-key != ''
+        env:
+          RADAR_DB_KEY: ${{ secrets.RADAR_DB_KEY }}
+        run: bash scripts/base-cifrada.sh unpack out/radar.db.gz.enc out/radar.db
+
+      - name: Base nova (sem cache)
+        if: steps.unpack.outcome != 'success'
+        run: |
+          if [ "$HAS_DB_KEY" != true ]; then
+            echo "::warning::Sem o segredo RADAR_DB_KEY: a base é nova neste run e não fica guardada (D64)."
+          else
+            echo "::warning::Não havia base na cache (1.º run, ou mais de 7 dias sem runs): começa do zero (D64)."
+          fi
+
+      # ── Pipeline ───────────────────────────────────────────────────────
       - name: Ingest (Go)
+        id: ingest
+        # Uma fonte com falha não pára a Sheet nem a página: o run fica na base e na
+        # página de saúde, e o job "alertas" pinta o workflow de vermelho no fim.
+        continue-on-error: true
         env:
           # Sem o segredo, o Kaggle é saltado com um aviso (D60).
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
@@ -67,9 +125,42 @@ jobs:
           uv run radar-py sheet --db ../out/radar.db --perfil "$RUNNER_TEMP/perfil.yaml"
           rm -f "$RUNNER_TEMP/perfil.yaml"
 
-      - name: Página pública (perfil genérico)
+      - name: Página pública (perfil genérico) e página de saúde
         working-directory: py
         run: uv run radar-py site --db ../out/radar.db --out ../out/site
+
+      # ── A base volta para a cache ──────────────────────────────────────
+      # Também quando um passo do pipeline falhou: os runs com erro são histórico.
+      # Nunca num run cancelado (a base podia estar a meio de uma transação) nem
+      # quando a base da cache não decifrou (guardava-se uma base nova por cima).
+      - name: Cifrar a base
+        id: pack
+        if: ${{ !cancelled() && env.HAS_DB_KEY == 'true' && steps.unpack.outcome != 'failure' && hashFiles('out/radar.db') != '' }}
+        env:
+          RADAR_DB_KEY: ${{ secrets.RADAR_DB_KEY }}
+        run: |
+          # Abrir a base desfaz uma transação a meio (journal) e confirma que está inteira.
+          python3 -c "import sqlite3,sys; r=sqlite3.connect('out/radar.db').execute('PRAGMA quick_check').fetchone()[0]; print('quick_check:', r); sys.exit(r != 'ok')"
+          bash scripts/base-cifrada.sh pack out/radar.db out/radar.db.gz.enc
+
+      - name: Guardar a base na cache
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        uses: actions/cache/save@v6
+        with:
+          path: out/radar.db.gz.enc
+          key: radar-db-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Só à mão: a base cifrada como artefacto, para a abrir no PC com
+      # scripts/base-cifrada.sh unpack. Num repo público, os artefactos descarregam-se
+      # por quem tem leitura (qualquer pessoa), por isso só vai cifrada.
+      - name: Exportar a base cifrada
+        if: ${{ !cancelled() && inputs.export_db && steps.pack.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: radar-db-cifrada
+          path: out/radar.db.gz.enc
+          retention-days: 1
+          if-no-files-found: error
 
       - uses: actions/upload-pages-artifact@v4
         with:
@@ -87,3 +178,14 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # Depois de publicar: se alguma fonte falhou no ingest, o workflow fica vermelho
+  # (o GitHub avisa por email). O detalhe está em saude.html e nas anotações do run.
+  alertas:
+    needs: [radar, pages]
+    if: needs.radar.outputs.ingest == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Houve fontes com falha no ingest. A Sheet e a página foram atualizadas com as outras; vê saude.html e o passo Ingest do job radar."
+          exit 1

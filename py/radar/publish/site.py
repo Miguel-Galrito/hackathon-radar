@@ -96,7 +96,7 @@ def _row(n: int, r: Ranked) -> str:
     )
 
 
-_CSS = """
+CSS = """
 :root{--bg:#fbfaf8;--fg:#1f1d1a;--muted:#6b665e;--line:#e6e2dc;--accent:#1f3b66;--row:#f4f1ec}
 @media (prefers-color-scheme:dark){:root{--bg:#161514;--fg:#ece8e2;--muted:#a19b92;
 --line:#2c2a27;--accent:#8fb3ff;--row:#1d1c1a}}
@@ -147,7 +147,7 @@ def render(ranked: list[Ranked], *, generated_at: datetime, fx_day: str) -> str:
 <title>Hackathon Radar</title>
 <meta name="description"
  content="Hackathons abertos, ordenados por prémio por inscrito e por hora.">
-<style>{_CSS}</style>
+<style>{CSS}</style>
 </head>
 <body>
 <main>
@@ -170,6 +170,7 @@ Câmbio do BCE de {escape(fx_day)}, só para ordenar; os prémios aparecem na mo
 {credits}
 </ul>
 <p>Se gerires uma destas fontes e quiseres que um evento saia, abre um issue no repositório.</p>
+<p><a href="saude.html">Saúde do pipeline</a>: o último run de cada fonte, erros e latências.</p>
 </footer>
 </main>
 </body>

@@ -7,6 +7,7 @@
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
     radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
+    radar-py dedup-pairs | dedup-check | dedup-eval | distill  Fase 4 (radar/ml/cli_embed.py)
 
 O caminho da base vem de --db ou de RADAR_DB (por omissão, out/radar.db na raiz).
 O perfil vem de --perfil ou de RADAR_PERFIL (por omissão, perfil.yaml se existir,
@@ -26,6 +27,7 @@ from pathlib import Path
 
 from radar import cli_llm, db, fx, profile, rank
 from radar.cli_llm import load_adopted_extractions
+from radar.ml import cli_embed
 from radar.text import url_key
 
 REPO = Path(__file__).resolve().parents[2]
@@ -246,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_fx)
 
     cli_llm.register(sub, common)
+    cli_embed.register(sub, common)
 
     args = ap.parse_args(argv)
     return args.func(args)

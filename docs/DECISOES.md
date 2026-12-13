@@ -974,3 +974,52 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
   - Continua em 1.º o "Physical Engineering's Last Exam" (Google, $400 000): 257 equipas hoje, ~435 no prazo, ~424 € por pessoa numa equipa de 2, com o fator CV 2 da Google. A fórmula dá-o assim porque o prémio por equipa é mesmo ~20 vezes o dos outros; o que lhe falta é a probabilidade de ganhar, que depende da habilidade (Fase 4).
   - Os itens das outras fontes não mudam de score (teste `test_people_sources_unchanged_and_medians_skip_teams`).
+
+## D65. Pré-registo: deduplicação entre fontes com embeddings, julgada por dois juízes LLM (Fase 4, 13 dez 2026)
+
+- **Porquê:** a D26 deixou para a Fase 4 a deduplicação com embeddings, "com precisão e revocação em pares marcados à mão". O Miguel não marca à mão: como no gold (D54, D58), os pares vão a dois juízes LLM às cegas. Escrito e posto no git **antes** de os juízes verem os pares.
+- **Universo:** os pares de itens de **fontes diferentes** numa cópia da base de 13 dez (`out/ml-dedup.db`, da `kaggle-ingest.db`): 492 itens de 11 fontes, **91 315 pares** [M]. Os duplicados dentro da mesma fonte ficam de fora.
+- **Embeddings:** só o nome do evento, em CPU, com dois modelos fixados por revisão (`py/radar/ml/embed.py`; os pesos ficam na cache do Hugging Face, fora do repo):
+  - **principal: `intfloat/multilingual-e5-small`**. Há nomes noutras línguas (15 de 492 itens, 3%, por uma contagem de palavras portuguesas e inglesas [M]: "Maratona Tecnológica TecStorm'27", "Hackatón GovTech", "Hackathon São Paulo"), e os eventos de Lisboa, os que mais interessam, têm muitas vezes nome em português;
+  - **comparação: `BAAI/bge-small-en-v1.5`**, só inglês, mais pequeno (33 M contra 118 M de parâmetros) e mais rápido a carregar (0,7 s contra 8,2 s) [M];
+  - os cossenos do e5 são comprimidos (mediana 0,82 entre fontes diferentes, contra 0,59 no bge) [M], por isso cada modelo tem os seus limiares.
+- **Três métodos.** Os limiares foram fixados sem rótulos, só pela distribuição dos cossenos entre fontes diferentes (`THRESHOLDS` em `py/radar/ml/dedup_ml.py`):
+  1. **regras:** a regra da D26 (o mesmo URL, ou o mesmo dia de início e um nome igual ou que começa pelo outro);
+  2. **só embeddings:** cosseno ≥ 0,95 (e5) ou ≥ 0,90 (bge): os ~30 pares mais parecidos em cada modelo, o percentil 99,97;
+  3. **combinado:** as regras, **ou** cosseno ≥ 0,89 (e5) / ≥ 0,81 (bge), o percentil 99, **com as datas compatíveis**: o mesmo dia de fim (±1) e, se as duas fontes dão o dia de início, também o mesmo (±1). O fim existe em todas as fontes; o Unstop não dá o início [M].
+  - Pares marcados no universo [M]: regras 7; só embeddings 30 (e5) e 32 (bge); combinado 52 (e5) e 50 (bge).
+- **Amostra para os juízes** (estratificada pela similaridade, semente 20261213, `radar-py dedup-pairs`):
+
+| estrato | o que é | população | para os juízes | peso |
+|---|---|---|---|---|
+| `censo` | algum método (de algum modelo) diz "duplicado" | 116 | 116 (todos) | 1 |
+| `datas` | datas compatíveis, nomes pouco parecidos (difíceis: o mesmo evento com outro nome?) | 3 111 | 40 | 77,8 |
+| `perto` | nomes parecidos, datas que não batem (outra edição?) | 1 601 | 25 | 64,0 |
+| `resto` | os outros (fáceis: quase de certeza diferentes) | 86 487 | 16 | 5 405 |
+
+  - Como o censo tem todos os positivos de todos os métodos, a **precisão** de cada método mede-se sobre todos os pares que ele marca. A **revocação** estima-se para o universo, com cada par a pesar N/n do seu estrato (Horvitz-Thompson); um só duplicado no `resto` baixa-a muito, e é isso que deve fazer. O IC é o de Wilson no n efetivo de Kish ((Σw)²/Σw²), que é o Wilson de sempre quando os pesos são todos 1. Reporta-se também P e R na amostra, sem pesos.
+- **Lotes** (`dados/gold/juizes/dedup/`, privado): 197 pares em 8 lotes de 25 (o último com 22), ids opacos `d001`…, pares baralhados e lados A/B sorteados. Cada lado tem o nome, a fonte, as datas, o local, os organizadores, o URL e os primeiros 300 caracteres do texto. Os juízes não veem o estrato, os cossenos nem os métodos; isso fica em `mapa.json`.
+- **Juízes:** Claude Opus 5.5 (esforço máximo) e Claude Sonnet 5.5, às cegas, com o prompt de [PROMPT_JUIZES_DEDUP.md](PROMPT_JUIZES_DEDUP.md): "o mesmo evento?" `sim` / `não` / `incerto`, e porquê. Saídas `<lote>.out.jsonl` (Opus) e `<lote>.son.jsonl` (Sonnet), verificadas com `radar-py dedup-check`.
+- **Fiabilidade:** o acordo Opus × Sonnet nas 3 categorias, com o kappa, ou o AC1 se uma categoria passar dos 85% (D52). Alvo ≥ 0,8.
+- **Referência:** onde os dois dizem o mesmo `sim` ou `não`, fica esse valor. Os desacordos e os `incerto` vão ao Miguel por pergunta (`decisoes_miguel.json`); os que ficarem por resolver saem do cálculo e reporta-se a sensibilidade (todos `sim` / todos `não`).
+- **Avaliação:** `radar-py dedup-eval` (lê só os JSON e não precisa do torch). Os limiares não mudam depois dos rótulos; a tabela de limiares do relatório é exploratória e não conta como medição.
+- **Regra de adoção** (pré-registada): o ranking passa do `radar/dedup.py` (as regras) para o **combinado com o e5** se, nas estimativas ponderadas, a precisão do combinado for ≥ 90% com o Wilson inferior ≥ 80%, **e** a revocação for maior do que a das regras. Um falso "duplicado" esconde um evento do ranking; um duplicado que fica só repete uma linha. Por isso a precisão vem primeiro. Se não passar, fica a regra da D26.
+- **Estado (13 dez): à espera dos juízes.** Os lotes estão prontos; ninguém viu rótulos.
+
+## D66. Pré-registo: classificador destilado por cross-fitting no gold, porque não há labels fora dele (T5, 13 dez 2026)
+
+- **Contexto:** a D35 escreveu o protocolo antes de haver dados: os labels do modelo **adotado** em itens fora do gold, e o teste no gold, que nunca entra no treino. Não há modelo adotado (D58). O professor é o candidato, **Gemini x4 + pp8**, que falhou a D30 (`eligibility` 84% no teste 2). Isto mede a destilação de um professor imperfeito.
+- **Medido antes de escrever isto [M]:** os 346 itens com texto das duas bases (`fase3.db` e `fontes-novas.db`) estão **todos** no gold, e as extrações do Gemini (x1 a x4) só existem para itens do gold, em todas as bases de `out/`. **Fora do gold há 0 labels do professor:** o protocolo da D35, tal como está, dá uma curva com 0 pontos. Sem chamar a LLM (a quota está reservada para outro trabalho), não há mais.
+- **Desvio da D35, escrito antes de qualquer número do aluno: cross-fitting** (`py/radar/ml/distill.py`).
+  - 5 partes. Os duplicados (a regra da D26 junta 4 pares no gold) ficam na mesma parte. As partes equilibram-se por fonte e pelo label **do professor** em `is_hackathon`, nunca pelo gold.
+  - Para cada parte, o aluno treina com os labels **do professor** nas outras 4 e prevê a que ficou de fora, que se compara com o gold. Os rótulos do gold nunca entram no treino, e nenhum item é previsto por um modelo que tenha visto o seu texto.
+  - **Ressalva:** nos 150 de afinação, a pp8 foi escolhida a olhar para os erros contra o gold, e o x4 + pp8 acerta lá 99% nos dois campos [M]. Os labels do professor nesses itens são quase o gold, e isso favorece o aluno.
+- **Aluno:** embeddings do nome e do texto que o Gemini lê (até 12 000 caracteres), em pedaços de 300 palavras (os dois modelos leem 512 tokens), com a média dos pedaços; regressão logística do scikit-learn com a regularização por omissão e pesos equilibrados (o professor só dá 12 `is_hackathon = false` em 346 [M]). Sem afinação de hiperparâmetros: não há dados para a validar.
+- **Campos:** `is_hackathon` (true/false; o null do professor, 1 item, não treina) e `open_to_portugal` (true/false/null; o null é uma classe, "o texto não diz").
+- **Curva (D35):** 100, 250… e "todos" (~277 por parte), com 5 sementes (mudam as partes e as subamostras). Por ponto: o F1 macro nas classes do gold, a média das sementes, o IC de 95% por bootstrap dos itens (2 000 reamostragens), a exatidão e o F1 contra o professor (fidelidade). A regra de paragem da D35 não chega a atuar: acabam os itens.
+- **Modelo de embeddings:** o e5-small contra o bge-small; escolhe-se o de maior F1 contra o **professor** no ponto "todos" (média dos dois campos), sem olhar para o gold. O outro reporta-se como comparação.
+- **Comparações, nos mesmos 346 itens:** as regras das Fases 1–2, o professor (x4 e x4 + pp8) e o aluno treinado com o x4 sem camada. E uma secundária: treino com o professor nos 150 de afinação (quase todos do Unstop) e teste nos 196 do teste 2 (quase todos do Luma), para ver o que acontece quando as fontes mudam.
+- **Latência:** ms por item, um de cada vez (embeddings + 2 regressões), p50 e p95, em CPU (Intel Core Ultra 7 155H), mais o tempo de carregar o modelo.
+- **Decisão pré-registada:** o aluno **não se adota** nesta medição, seja qual for o número: o professor não foi adotado e o desenho não é o da D35. O número decide outra coisa:
+  - se o aluno ficar a ≤ 0,05 do F1 macro do x4 + pp8 nos dois campos, vale a pena rotular com o x4 os itens que entrarem depois de 13 dez (fora do gold), quando houver quota, e refazer a curva pela D35;
+  - senão, a destilação fica parada até haver mais dados ou um professor adotado.

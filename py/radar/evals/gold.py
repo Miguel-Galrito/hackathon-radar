@@ -92,8 +92,9 @@ class GoldItem:
     # `reviewed` continua a querer dizer "revisto por um humano".
     adjudicated_by: str = ""
     adjudications: dict = field(default_factory=dict)  # campo → {"choice", "winner", "reason"}
-    # "" = o gold de afinação (dev 50 / teste 100, por `split()`); "test2" = o teste
-    # novo da D58, que nunca entra nessa divisão nem em `--split all`.
+    # "" = o gold de afinação original (dev 50 / teste 100, por `split()`); "test2",
+    # "test3"… = um teste novo marcado pelos juízes (`TESTS`). Um teste por medir nunca
+    # entra na afinação; depois de medido fica gasto e passa a contar como afinação.
     split: str = ""
 
     @property
@@ -102,6 +103,76 @@ class GoldItem:
 
     def extraction(self) -> Extraction:
         return Extraction.model_validate(self.labels)
+
+
+@dataclass(frozen=True)
+class JudgedTest:
+    """Um teste novo, marcado por dois juízes LLM às cegas (D58, D70).
+
+    `name` é o valor de `GoldItem.split`; `decision`, o pré-registo; `id_prefix`, o
+    prefixo dos ids opacos dos lotes dos juízes ("n001"…). Os ficheiros e o rótulo de
+    `adjudicated_by` saem daqui, para que um teste novo seja só uma linha em `TESTS`."""
+
+    name: str
+    decision: str
+    id_prefix: str
+
+    @property
+    def number(self) -> str:
+        return self.name.removeprefix("test")
+
+    @property
+    def title(self) -> str:
+        return f"teste {self.number} ({self.decision})"
+
+    @property
+    def labeler(self) -> str:
+        """O início de `adjudicated_by` (mais "+miguel" ou "+opus-desempata")."""
+        return f"juizes-{self.decision.lower()}:opus+sonnet"
+
+    @property
+    def list_name(self) -> str:
+        return f"teste{self.number}.txt"
+
+    @property
+    def disagreements_name(self) -> str:
+        return f"desacordos_{self.decision.lower()}.json"
+
+    @property
+    def decisions_name(self) -> str:
+        return f"decisoes_miguel_{self.decision.lower()}.json"
+
+    @property
+    def backup_name(self) -> str:
+        return f"gold.antes-teste{self.number}.jsonl"
+
+
+TESTS = {t.name: t for t in (JudgedTest("test2", "D58", "n"), JudgedTest("test3", "D70", "t"))}
+# Testes já medidos: a medição única foi feita, e os itens passam a ser de afinação
+# (o teste 2 desde a D68). `--split test2` continua a reproduzir a D58.
+SPENT_TESTS = ("test2",)
+# As divisões que a linha de comandos aceita (`bakeoff`, `review`).
+SPLITS = ("all", "dev", "test", *TESTS)
+
+
+def is_tuning(g: GoldItem) -> bool:
+    """Um item de afinação: do gold original ou de um teste gasto. Um teste por medir
+    nunca entra, para que nada se afine a olhar para ele."""
+    return g.split == "" or g.split in SPENT_TESTS
+
+
+def in_split(g: GoldItem, split: str) -> bool:
+    """Se o item entra na divisão pedida:
+    - "all": a afinação toda (o gold original e os testes gastos; 346 itens na D68);
+    - "dev" e "test": os itens sem `split`, que `split()` divide depois (D38), como antes;
+    - "test2", "test3"…: só os itens desse teste."""
+    if split == "all":
+        return is_tuning(g)
+    if split in ("dev", "test"):
+        return g.split == ""
+    if split in TESTS:
+        return g.split == split
+    raise ValueError(f"divisão desconhecida: {split!r} (conheço {', '.join(SPLITS)})")
 
 
 def load(path: Path) -> list[GoldItem]:

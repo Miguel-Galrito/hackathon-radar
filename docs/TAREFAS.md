@@ -144,8 +144,8 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Falta:**
   1. o Miguel aprova (ou corrige) a secção v3.2 do guia e a dúvida "UC Berkeley" (D68);
   2. o commit do pré-registo do teste 3 (rascunho no fim da D68), **antes** de construir o teste 3;
-  3. o `--split test3` no código (`bakeoff`, `finalize`, `review`, `judges-merge`), com o `--split all` a excluir o `test3`;
-  4. um ingest novo, o teste 3 (`radar-py new-test`), os dois juízes com o guia v3.2, as decisões do Miguel e a medição única do x5 + pp9;
+  3. ~~o `--split test3` no código~~ **feito a 13 dez**, no ramo do teste 3: as divisões estão em `gold.TESTS` e `gold.SPENT_TESTS`, e o `--split all` é a afinação (os 150 e o teste 2 gasto, 346 itens) sem o `test3`. Os comandos estão na T13;
+  4. um ingest novo, o teste 3 (`radar-py new-test`), os dois juízes com o guia v3.2, as decisões do Miguel e a medição única do x5 + pp9 (comandos na T13);
   5. depois, se o x5 for adotado: medir a revocação das trilhas (hoje só a precisão, 1 de 1) e, se o Miguel quiser, um Rank por trilha (horas diferentes; mexe no `rank.py`).
 
 ## T12. Revisão rápida do teste (precisa do Miguel, ~45 min, pode ser às partes)
@@ -158,6 +158,31 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 
 - **Resultado (13 dez, D58): não passou.** O x4 + pp8 deu `is_hackathon` 98%, `eligibility` **84%** (Wilson 78%), citações 97%, p95 3,8 s e cobertura 100% nos 196 itens do teste 2 **[M]**. Falha só a `eligibility`. Nada adotado, nada afinado a olhar para o teste 2.
 - **Próximo passo (decide o Miguel):** o teste 2 está gasto. Outra tentativa é a T11 (prompt x5), afinada só nos itens de afinação (os 150 e, agora, também os 196 do teste 2), mais um teste 3 com eventos que entrem depois de 13 dez e um pré-registo novo.
+
+- **Teste 3 (D70): o código está pronto (13 dez).** Cada teste novo é uma linha em `gold.TESTS` (`py/radar/evals/gold.py`): o nome no gold (`split`), a decisão e o prefixo dos ids opacos. Daí saem os ficheiros e o rótulo: no teste 3, os lotes `t1`…, os ids `t001`…, a lista `dados/gold/teste3.txt`, `desacordos_d70.json`, `decisoes_miguel_d70.json`, a cópia `gold.antes-teste3.jsonl` e `adjudicated_by = "juizes-d70:opus+sonnet"` (mais `+miguel` ou `+opus-desempata`). Um teste medido vai para `gold.SPENT_TESTS` e passa a contar na afinação (o teste 2 desde a D68).
+  - **Divisões:** `--split all` é a afinação, ou seja, os itens sem divisão e os dos testes gastos (346 hoje), nunca um teste por medir. `dev` e `test` são a divisão antiga dos 150, como antes. `test2` e `test3` são só esse teste. Num teste gasto, o `--write` é ignorado (reproduz a medição, mas não adota). Em `all`, os campos que os juízes não marcam (equipa, horas, prémios, patrocinadores…) medem-se só nos 150 que os têm.
+  - **Comandos, por esta ordem** (depois do commit do pré-registo D70):
+    ```bash
+    # 0. ingest novo (depois de 13 dez) numa base própria, no WSL: go run ./go/cmd/radar ingest --db out/teste3.db
+    cd py
+    uv run radar-py new-test --db ../out/teste3.db                      # conta os eventos com texto fora do gold (mínimo 100)
+    uv run radar-py new-test --db ../out/teste3.db --split test3 --build ../dados/gold/juizes/teste3 --per-batch 25
+    #    → lotes t1…tN com ids t001…, o mapa em dados/gold/opus_mapping.json e a lista dados/gold/teste3.txt
+    #    → exclui todos os itens do gold (afinação e testes anteriores); não se refaz se a lista já existir
+    # 1. os dois juízes, às cegas, com docs/PROMPT_JUIZES.md (trocar a pasta teste2 por teste3 e copiar o check.py):
+    #    t*.out.jsonl (Opus 5.5, esforço máximo) e t*.son.jsonl (Sonnet 5.5) em dados/gold/juizes/teste3
+    uv run radar-py judges-agreement --db ../out/teste3.db --dir ../dados/gold/juizes/teste3 --new-test test3
+    #    → kappa/AC1 Opus × Sonnet e os desacordos em dados/gold/desacordos_d70.json
+    # 2. o Miguel decide os desacordos → dados/gold/decisoes_miguel_d70.json ({"fonte:id": {"campo": valor}})
+    uv run radar-py judges-merge --db ../out/teste3.db --dir ../dados/gold/juizes/teste3 --new-test test3
+    #    → itens novos com split="test3"; sem decisão, desempata o Opus (fica no adjudicated_by)
+    # 3. extração x5 só nos itens do teste 3, repetida até dar 0 chamadas
+    uv run radar-py extract --db ../out/teste3.db --providers gemini --ids ../dados/gold/teste3.txt
+    # 4. a medição única: x5 + pp9 (os valores por omissão), offline, contra o teste 3
+    uv run radar-py finalize --db ../out/teste3.db --split test3 --write --count-validated
+    ```
+  - **Depois da medição:** acrescentar `"test3"` a `SPENT_TESTS` (passe ou falhe, o teste 3 fica gasto) e, para um teste 4, uma linha nova em `TESTS` com outro prefixo.
+  - **Afinação nos 346, num só comando** (os 150 estão numa base e os 196 noutra; `--also-db` só funciona com `--offline`): `uv run radar-py bakeoff --db ../out/x5-fase3.db --also-db ../out/x5-novas.db --providers gemini --prompt-version x5 --pp-version pp9 --postprocess --offline --split all`. Com o gold da D68, reproduz os números dela ao item **[M]**: x5 + pp9 dá `is_hackathon` 343/346, `eligibility` 324/346 (94% [91–96]), `open_to_portugal` 339, `students_ok` 331, `format` 320 e p95 3 971 ms; x4 + pp8 dá 342, 303, 334, 314, 314 e p95 3 577 ms. O `--split test2` na `x5-novas.db` dá a D58 (x4 + pp8: `eligibility` 165/196 = 84% [78–89]).
 
 - **Estado (12 dez, 23:30, D58):** o teste 2 está construído e marcado. São 196 itens (Luma 165, Unstop 30, Devfolio 1). Os dois juízes passam o alvo nos 4 campos, e os 35 desacordos foram decididos pelo Miguel. O gold tem agora 346 itens: 150 de afinação e 196 com `split = "test2"`. Falta extrair o x4 em 39 itens, porque a quota grátis do Gemini acabou (volta ~08:00).
 - **Para acabar** (o pré-registo está no commit `7edae0a`):

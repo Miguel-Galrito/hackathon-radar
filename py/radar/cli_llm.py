@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
 from radar import db
-from radar.evals import judges
+from radar.evals import gold, judges
 
 REPO = Path(__file__).resolve().parents[1].parent
 GOLD_DIR = REPO / "dados" / "gold"
@@ -103,16 +104,17 @@ def cmd_review(args: argparse.Namespace) -> int:
     conn = db.connect(args.db)
     sts = source_text.load(conn)
     texts = {f"{st.source}:{st.source_id}": st for st in sts}
-    only = None
-    if args.split == "test2":
-        only = {f"{g.source}:{g.source_id}" for g in gold.load(GOLD_PATH) if g.split == "test2"}
-    elif args.split != "all":
-        items = gold.load(GOLD_PATH)
-        current = [texts[f"{g.source}:{g.source_id}"] for g in items
-                   if f"{g.source}:{g.source_id}" in texts and not g.split]  # fmt: skip
+    items = gold.load(GOLD_PATH)
+    if args.split in ("dev", "test"):
+        current = [texts[gid] for g in items
+                   if (gid := f"{g.source}:{g.source_id}") in texts
+                   and gold.in_split(g, args.split)]  # fmt: skip
         dev, test = gold.split(current)
         chosen = dev if args.split == "dev" else test
         only = {f"{k[0]}:{k[1]}" for k in (getattr(x, "key", x) for x in chosen)}
+    else:
+        # "all" é a afinação (sem os testes por medir); "test2", "test3"… só esse teste.
+        only = {f"{g.source}:{g.source_id}" for g in items if gold.in_split(g, args.split)}
     if args.ids:
         wanted = set(Path(args.ids).read_text(encoding="utf-8").split())
         only = wanted if only is None else only & wanted
@@ -195,6 +197,7 @@ def _fmt_report(
     adopted,
     adjudicated: int = 0,
     fields: tuple[str, ...] | None = None,
+    judged: str = "",
 ) -> str:
     from radar.evals.bakeoff import CRITICAL_FIELDS, FIELDS
 
@@ -203,7 +206,10 @@ def _fmt_report(
     lines = [
         f"# Bake-off ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
         "",
-        f"Gold: {total} itens, **{reviewed} revistos por um humano**, "
+        # Num teste novo (D58, D70) não há LLM-juiz da D41: `judged` já diz quem marcou.
+        f"Gold: {total} itens do {judged}"
+        if judged
+        else f"Gold: {total} itens, **{reviewed} revistos por um humano**, "
         f"{adjudicated} com desacordos adjudicados por um LLM-juiz (D41)."
         + ("" if reviewed else " Sem revisão humana, os números são provisórios."),
         "",
@@ -247,8 +253,69 @@ def _fmt_report(
     return "\n".join(lines)
 
 
+def _sources(conns: list, gold_hash: dict) -> tuple[dict, dict, list[dict], dict]:
+    """Os textos e as linhas `hackathons` de uma ou mais bases.
+
+    Com várias bases (`--also-db`), cada chave vem da 1.ª base cujo texto tem o
+    content_hash do gold (o mesmo bruto, logo o mesmo texto); se nenhuma o tiver, da
+    1.ª que tem a chave. Com uma só base, é tudo dessa base, como sempre. Devolve
+    (textos, itens, textos de cada base, índice da base de cada texto)."""
+    from radar.enrich import source_text
+
+    per_db = [{st.key: st for st in source_text.load(c)} for c in conns]
+    rows = [{it.key: it for it in db.load_items(c)} for c in conns]
+    texts: dict = {}
+    owner: dict = {}
+    for i, by_key in enumerate(per_db):
+        for k, st in by_key.items():
+            want = gold_hash.get(k)
+            if k not in texts or (texts[k].content_hash != want and st.content_hash == want):
+                texts[k], owner[k] = st, i
+    items: dict = {}
+    for r in reversed(rows):
+        items.update(r)
+    for k, i in owner.items():
+        if k in rows[i]:
+            items[k] = rows[i][k]
+    return texts, items, per_db, owner
+
+
+def _predictions(conns: list, per_db: list[dict], ref_hash: dict, models, version: str):
+    """As extrações dos itens do gold: de cada item, a da 1.ª base onde ele tem o
+    content_hash do gold e uma extração ok desta versão. Devolve (previsões, índice
+    da base de cada uma). Com uma só base, é o `run.load_current` dos itens do gold."""
+    from radar.enrich import run
+
+    preds: dict = {}
+    owner: dict = {}
+    for i, c in enumerate(conns):
+        for k, v in run.load_current(c, models, version).items():
+            st = per_db[i].get(k)
+            if k in ref_hash and k not in preds and st and st.content_hash == ref_hash[k]:
+                preds[k], owner[k] = v, i
+    return preds, owner
+
+
+def _score(name: str, preds: dict, ref: dict, full: set | None = None):
+    """`bakeoff.score`, mas os campos que os juízes dos testes novos não marcam (equipa,
+    horas, prémios, patrocinadores…) só se medem nos itens `full`, os que têm esses
+    campos no gold (os sem divisão). Nos itens de um teste gasto estão vazios (D58)."""
+    from radar.evals import bakeoff
+
+    rep = bakeoff.score(name, preds, ref)
+    if full is not None and len(full) < len(ref):
+        sub = bakeoff.score(name, preds, {k: v for k, v in ref.items() if k in full})
+        for f in rep.fields:
+            if f not in JUDGED_REPORT_FIELDS:
+                rep.fields[f] = sub.fields[f]
+        for f in rep.abstention:
+            if f not in JUDGED_REPORT_FIELDS:
+                rep.abstention[f] = sub.abstention[f]
+    return rep
+
+
 def cmd_bakeoff(args: argparse.Namespace) -> int:
-    from radar.enrich import adoption, llm, postprocess, run, source_text
+    from radar.enrich import adoption, llm, postprocess, run
     from radar.enrich.schema import PROMPT_VERSION
     from radar.evals import bakeoff, gold
 
@@ -256,18 +323,26 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     # Só se chama o modelo para a versão atual do prompt, e nunca com --offline:
     # as outras versões medem-se sobre as respostas guardadas.
     offline = args.offline or version != PROMPT_VERSION
-    conn = db.connect(args.db)
-    _require_extractions(conn)
+    also = list(getattr(args, "also_db", None) or [])
+    if also and not offline:
+        print("--also-db só mede respostas guardadas: junta --offline")
+        return 2
+    conns = [db.connect(p) for p in (args.db, *also)]
+    for c in conns:
+        _require_extractions(c)
+    conn = conns[0]
     items = gold.load(GOLD_PATH)
     if not items:
         print(f"sem gold em {GOLD_PATH}; corre `radar-py gold-merge`")
         return 2
-    texts = {st.key: st for st in source_text.load(conn)}
+    gold_hash = {g.key: g.content_hash for g in items}
+    texts, items_by_key, per_db, text_owner = _sources(conns, gold_hash)
     current = [g for g in items if g.key in texts and texts[g.key].content_hash == g.content_hash]
-    # O teste 2 (D58) é um conjunto à parte: nunca entra no dev, no teste antigo nem em
-    # "all" (os 150 de afinação), e só se mede com --split test2.
-    test2 = args.split == "test2"
-    current = [g for g in current if (g.split == "test2") == test2]
+    # Os testes novos (D58, D70) são conjuntos à parte: um teste por medir nunca entra no
+    # dev, no teste antigo nem em "all" (a afinação), e só se mede com --split <teste>.
+    # Um teste gasto (o test2 desde a D68) conta como afinação em "all".
+    judged = gold.TESTS.get(args.split)
+    current = [g for g in current if gold.in_split(g, args.split)]
     reviewed = [g for g in current if g.reviewed]
     # A referência é sempre o gold todo: os itens revistos entram com as correções
     # humanas. (Antes: "só os revistos, se houver", o que com 20 revistos mudava a
@@ -290,24 +365,34 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
         if getattr(args, "count_validated", False)
         else 0
     )
-    if test2:
-        print(f"teste 2 (D58): {len(ref)} itens; medem-se só os campos que os juízes marcaram")
+    if judged:
+        spent = " (gasto: só reproduz a medição)" if args.split in gold.SPENT_TESTS else ""
+        print(f"{judged.title}: {len(ref)} itens; medem-se só os campos que os juízes "
+              f"marcaram{spent}")  # fmt: skip
     elif args.split != "all":
         dev, test = gold.split([texts[g.key] for g in current])
         chosen = dev if args.split == "dev" else test
         ref = {k: v for k, v in ref.items() if k in chosen}
         print(f"divisão {args.split}: {len(ref)} itens do gold")
+    else:
+        print(f"afinação (--split all): {len(ref)} itens do gold, os sem divisão e os dos "
+              f"testes gastos ({', '.join(gold.SPENT_TESTS)})")  # fmt: skip
     if args.sample:
         # Amostra estratificada do gold (mesma semente), para modelos lentos.
         keep = {st.key for st in gold.sample([texts[k] for k in ref], n=args.sample)}
         ref = {k: v for k, v in ref.items() if k in keep}
         print(f"amostra estratificada: {len(ref)} itens do gold")
     sample = [texts[k] for k in sorted(ref)]
+    ref_hash = {g.key: g.content_hash for g in current if g.key in ref}
+    # Os itens com todos os campos no gold (os sem divisão); os outros só têm os que os
+    # juízes marcam. Em "all", os outros campos medem-se só nestes (como na D68).
+    full = {g.key for g in current if g.key in ref and not g.split}
+    if args.split == "all" and len(full) < len(ref):
+        print(f"os campos que os juízes não marcam medem-se só nos {len(full)} itens sem divisão")
 
     reports, verdicts, detections = [], [], []
-    items_by_key = {it.key: it for it in db.load_items(conn)}
     base = rules_baseline(texts, items_by_key, ref)
-    rep = bakeoff.score("regras (Fases 1–2)", base, ref)
+    rep = _score("regras (Fases 1–2)", base, ref, full)
     rep.answered = len(ref)
     reports.append(rep)
     detections.append(bakeoff.not_hackathon_detection(base, ref))
@@ -324,8 +409,14 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             print(f"{name} ({prov.model}): {stats.calls} chamadas, {stats.skipped} já feitas")
             for u in stats.unavailable:
                 print(f"  indisponível: {u}")
-        preds = run.load_current(conn, [(prov.name, prov.model)], version)
-        preds = {k: v for k, v in preds.items() if k in ref}
+        preds, pred_owner = _predictions(
+            conns, per_db, ref_hash, [(prov.name, prov.model)], version
+        )
+        if len(conns) > 1:
+            dbs = [Path(p).name for p in (args.db, *also)]
+            got = [sum(o == i for o in pred_owner.values()) for i in range(len(conns))]
+            print(f"{name}: respostas por base: "
+                  + " · ".join(f"{a} {n}" for a, n in zip(dbs, got, strict=True)))  # fmt: skip
         variants = [(name, preds)]
         if args.postprocess:
             plain = {k: st.text for k, st in texts.items()}
@@ -335,16 +426,28 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             variants.append((f"{name}+{ppv}", pp))
             print(f"{name}+{ppv}: {len(log)} mudanças em {len(preds)} itens")
             if args.ablation:
-                ablation += _ablation(name, preds, ref, items_by_key, plain, ppv)
+                ablation += _ablation(name, preds, ref, items_by_key, plain, ppv, full)
         for label, p in variants:
-            rep = bakeoff.score(label, p, ref)
-            _call_stats(conn, rep, prov.name, prov.model, set(ref), version)
+            rep = _score(label, p, ref, full)
+            for i, c in enumerate(conns):
+                # Cada item conta na base de onde veio a resposta (ou o texto, sem ela).
+                keys = {k for k in ref if pred_owner.get(k, text_owner.get(k)) == i}
+                _call_stats(c, rep, prov.name, prov.model, keys, version)
             reports.append(rep)
             verdicts.append(bakeoff.judge(rep, n_reviewed))
             detections.append(bakeoff.not_hackathon_detection(p, ref))
             restricted_det.append(bakeoff.restricted_detection(p, ref))
 
     adopted = bakeoff.adopt(verdicts)
+    judged_line = ""
+    if judged:
+        by_miguel = sum("+miguel" in g.adjudicated_by for g in current)
+        by_opus = sum("+opus-desempata" in g.adjudicated_by for g in current)
+        judged_line = (
+            f"{judged.title}, marcados por dois juízes LLM às cegas: {by_miguel} com "
+            f"desacordos decididos pelo Miguel, {by_opus} desempatados pelo Opus, "
+            f"{len(reviewed)} revistos por um humano."
+        )
     text = _fmt_report(
         reports,
         verdicts,
@@ -354,7 +457,8 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
         len(current),
         adopted,
         adjudicated=sum(bool(g.adjudicated_by) for g in current),
-        fields=TEST2_REPORT_FIELDS if test2 else None,
+        fields=JUDGED_REPORT_FIELDS if judged else None,
+        judged=judged_line,
     )
     text = text.replace(
         "\n\nGold:",
@@ -363,6 +467,9 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             f" Para a regra D30 contam {n_reviewed} itens (revistos + adjudicados pelo juiz,"
             " --count-adjudicated)."
             if getattr(args, "count_adjudicated", False)
+            else f" Para a regra D30 contam {n_reviewed} itens (revistos + marcados pelos "
+            "juízes validados, --count-validated)."
+            if getattr(args, "count_validated", False)
             else ""
         )
         + "\n\nGold:",
@@ -373,7 +480,10 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(text, encoding="utf-8")
     print(text)
-    if args.write and adopted[0]:
+    if args.write and args.split in gold.SPENT_TESTS:
+        # Um teste gasto já é afinação (D68): reproduz a medição, mas não decide nada.
+        print(f"--write ignorado: o {judged.title} está gasto e já não decide a adoção")
+    elif args.write and adopted[0]:
         # O nome do vencedor pode trazer a camada ("gemini+pp1"): grava-se à parte.
         win, _, pp_used = adopted[0].partition("+")
         adoption.write(
@@ -382,9 +492,9 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
             adopted[1].partition("+")[0] if adopted[1] else None,
             datetime.now(UTC).strftime("%Y-%m-%d"),
             (
-                f"teste 2 (D58): {len(ref)} itens marcados por dois juízes LLM com os "
+                f"{judged.title}: {len(ref)} itens marcados por dois juízes LLM com os "
                 "desacordos decididos pelo Miguel"
-                if test2
+                if judged
                 else f"bake-off com {len(reviewed)} itens revistos por um humano"
             )
             + (" + adjudicados pelo LLM-juiz" if getattr(args, "count_adjudicated", False) else "")
@@ -396,10 +506,11 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
     return 0
 
 
-def _ablation(name: str, preds: dict, ref: dict, items: dict, texts: dict, ppv: str) -> list[str]:
+def _ablation(
+    name: str, preds: dict, ref: dict, items: dict, texts: dict, ppv: str, full: set | None = None
+) -> list[str]:
     """Cada regra da camada sozinha: quantos itens muda e quantos acertos ganha por campo."""
     from radar.enrich import postprocess
-    from radar.evals import bakeoff
 
     fields = (
         "is_hackathon",
@@ -411,7 +522,7 @@ def _ablation(name: str, preds: dict, ref: dict, items: dict, texts: dict, ppv: 
         "trains_models",
         "format",
     )
-    base = bakeoff.score(name, preds, ref)
+    base = _score(name, preds, ref, full)
     lines = [
         f"## Ablação de {ppv} ({name}): cada regra sozinha",
         "",
@@ -420,7 +531,7 @@ def _ablation(name: str, preds: dict, ref: dict, items: dict, texts: dict, ppv: 
     ]
     for rule in postprocess.RULESETS[ppv]:
         only, log = postprocess.apply_all(preds, items, texts, (rule,))
-        rep = bakeoff.score(name, only, ref)
+        rep = _score(name, only, ref, full)
         touched = len({k for k, _ in log})
         cells = [f"{rep.fields[f].correct - base.fields[f].correct:+d}" for f in fields]
         lines.append(f"| {rule} | {touched} | " + " | ".join(cells) + " |")
@@ -449,7 +560,8 @@ def cmd_gold_flag(args: argparse.Namespace) -> int:
         preds[name] = run.load_current(conn, [(prov.name, prov.model)])
     flagged = fields = 0
     for g in items:
-        if g.reviewed:
+        # Um teste por medir nunca recebe notas com as respostas do modelo.
+        if g.reviewed or not gold.is_tuning(g):
             continue
         g.problems = [p for p in g.problems if not p.startswith(FLAG_PREFIX)]
         ref = g.extraction()
@@ -584,7 +696,9 @@ def cmd_ensemble_check(args: argparse.Namespace) -> int:
     ref = {
         g.key: g.extraction()
         for g in items
-        if g.key in texts and texts[g.key].content_hash == g.content_hash
+        if g.key in texts
+        and texts[g.key].content_hash == g.content_hash
+        and gold.in_split(g, args.split)
     }
     if args.split != "all":
         dev, test = gold.split([texts[k] for k in ref])
@@ -733,12 +847,13 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     from radar import cli
 
     split = getattr(args, "split", "test")
-    if split != "test2":  # a T3 mede o juiz da D41 contra o Miguel; nada a ver com o teste 2
+    # A T3 mede o juiz da D41 contra o Miguel; nada a ver com os testes novos (D58, D70).
+    if split not in gold.TESTS:
         print("== 1. Concordância juiz × humano (T3)")
         cmd_judge_agreement(args)
     print("\n== 2. Bake-off final no teste")
     ns = argparse.Namespace(
-        db=args.db, providers="gemini", limit=None, sample=None, split=split,
+        db=args.db, also_db=[], providers="gemini", limit=None, sample=None, split=split,
         write=args.write, prompt_version=args.prompt_version, offline=True,
         postprocess=True, ablation=False, pp_version=args.pp_version,
         count_adjudicated=args.count_adjudicated,
@@ -867,14 +982,15 @@ def cmd_opus_merge(args: argparse.Namespace) -> int:
 JUDGES_LABELER = judges.LABELER_D54
 DISAGREEMENTS_PATH = GOLD_DIR / "desacordos_d54.json"
 DECISIONS_PATH = GOLD_DIR / "decisoes_miguel_d54.json"
-# Teste 2 (D58): lotes n1…n8, desacordos e decisões do Miguel em ficheiros próprios.
-DISAGREEMENTS_D58 = GOLD_DIR / "desacordos_d58.json"
-DECISIONS_D58 = GOLD_DIR / "decisoes_miguel_d58.json"
+# Cada teste novo tem os ficheiros dele (`gold.TESTS`): no teste 2 (D58), lotes n1…n8 e
+# desacordos_d58.json / decisoes_miguel_d58.json; no teste 3 (D70), t1… e os _d70.
+DISAGREEMENTS_D58 = GOLD_DIR / gold.TESTS["test2"].disagreements_name
+DECISIONS_D58 = GOLD_DIR / gold.TESTS["test2"].decisions_name
 
 
 def _judges(folder: Path, prefix: str | None = None) -> tuple[dict, dict]:
     """Opus e Sonnet por id real. Sem `prefix`: os lotes k e v (guia v2/v3, D54/D55);
-    com `prefix` ("n" no teste 2): os <prefix>*.out.jsonl e <prefix>*.son.jsonl."""
+    com `prefix` ("n" no teste 2, "t" no 3): os <prefix>*.out.jsonl e <prefix>*.son.jsonl."""
     if prefix:
         return _opus_outputs(folder, prefix), _opus_outputs(folder, prefix, ".son.jsonl")
     opus = {**_opus_outputs(folder, "k"), **_opus_outputs(folder, "v")}
@@ -882,15 +998,29 @@ def _judges(folder: Path, prefix: str | None = None) -> tuple[dict, dict]:
     return opus, son
 
 
+def _new_test(value) -> str | None:
+    """O nome do teste pedido em --new-test. Um `True` (o antigo `--new-test` sem valor,
+    da D58) é o teste 2."""
+    return "test2" if value is True else value or None
+
+
 def cmd_judges_agreement(args: argparse.Namespace) -> int:
     """D54: Opus × Sonnet nos itens por rever, e cada juiz × Miguel nos 24 revistos.
-    Com --prefix n (D58): Opus × Sonnet no teste 2, também em min_age e partners_only."""
+    Num teste novo (--new-test test3, ou --prefix n do teste 2, D58): Opus × Sonnet nesse
+    teste, também em min_age e partners_only, e os desacordos no ficheiro desse teste."""
     from radar.enrich import source_text
     from radar.evals import agreement as ag
     from radar.evals import gold
 
     folder = Path(args.dir)
     prefix = getattr(args, "prefix", None)
+    test_name = _new_test(getattr(args, "new_test", None))
+    test = gold.TESTS[test_name] if test_name else judges.by_id_prefix(prefix) if prefix else None
+    if prefix and test is None:
+        print(f"o prefixo {prefix!r} não é de nenhum teste novo ({', '.join(gold.TESTS)}); "
+              "usa --new-test <teste>")  # fmt: skip
+        return 2
+    prefix = prefix or (test.id_prefix if test else None)
     texts = {f"{st.source}:{st.source_id}": st for st in source_text.load(db.connect(args.db))}
     opus, son = _judges(folder, prefix)
     fmt = lambda x: "—" if x is None else f"{x:.2f}"  # noqa: E731
@@ -903,7 +1033,7 @@ def cmd_judges_agreement(args: argparse.Namespace) -> int:
             r = ag.compare(pairs, f)
             print(f"| {f} | {r.agree}/{r.n} ({r.percent:.0%}) | {fmt(r.kappa)} | {fmt(r.ac1)} | "
                   f"{r.dominant:.0%} | {r.metric} | {'sim' if r.passes else 'NÃO'} |")  # fmt: skip
-        if prefix:
+        if test:
             for f in judges.EXTRA_FIELDS:
                 same = sum(ag.get(a, f) == ag.get(b, f) for a, b in pairs)
                 print(f"| {f} | {same}/{len(pairs)} ({same / max(len(pairs), 1):.0%}) "
@@ -918,14 +1048,14 @@ def cmd_judges_agreement(args: argparse.Namespace) -> int:
         "Opus × Sonnet (fiabilidade do guia)",
         [(_opus_labels(opus[k]), _opus_labels(son[k])) for k in keys],
     )
-    if not prefix:
+    if not test:
         human = {f"{g.source}:{g.source_id}": g for g in gold.load(GOLD_PATH) if g.reviewed}
         for name, suffix in (("Opus", ".out.jsonl"), ("Sonnet", ".son.jsonl")):
             w = _opus_outputs(folder, "w", suffix)
             ks = sorted(k for k in w if k in human)
             table(f"Miguel × {name} nos revistos (limite superior: o guia v2 viu estes itens)",
                   [(human[k].labels, _opus_labels(w[k])) for k in ks])  # fmt: skip
-    fields = judges.TEST2_FIELDS if prefix else tuple(ag.FIELDS)
+    fields = judges.TEST_FIELDS if test else tuple(ag.FIELDS)
     out = []
     for k in keys:
         a, b = _opus_labels(opus[k]), _opus_labels(son[k])
@@ -936,7 +1066,7 @@ def cmd_judges_agreement(args: argparse.Namespace) -> int:
                         "opus_doubt": opus[k].get("doubt"),
                         "sonnet": ag.get(b, f), "sonnet_quote": (b.get(top) or {}).get("quote"),
                         "sonnet_doubt": son[k].get("doubt")})  # fmt: skip
-    path = DISAGREEMENTS_D58 if prefix else DISAGREEMENTS_PATH
+    path = GOLD_DIR / test.disagreements_name if test else DISAGREEMENTS_PATH
     path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n{len(out)} desacordos (campo × item) em {len({o['id'] for o in out})} itens; {path}")
     return 0
@@ -947,8 +1077,10 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
     o valor deles; onde discordam, a decisão do Miguel ({"fonte:id": {"campo": valor}});
     sem decisão, o Opus (fica dito em adjudicated_by).
 
-    Com --new-test (D58): os itens dos lotes que ainda não estão no gold entram como
-    itens novos, com split="test2" e só os campos marcados pelos juízes."""
+    Com --new-test [teste] (D58: test2, o valor por omissão; D70: test3): os itens dos
+    lotes que ainda não estão no gold (em nenhuma divisão) entram como itens novos, com
+    split=<teste>, só os campos marcados pelos juízes, o rótulo desse teste em
+    adjudicated_by ("juizes-d70:opus+sonnet"…) e as decisões do Miguel do ficheiro dele."""
     from radar.enrich import source_text
     from radar.evals import gold
     from radar.evals.agreement import FIELDS as AG_FIELDS
@@ -957,8 +1089,10 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
     sts = {f"{st.source}:{st.source_id}": st for st in source_text.load(db.connect(args.db))}
     texts = {k: st.text for k, st in sts.items()}
     folder = Path(args.dir)
-    prefix = getattr(args, "prefix", None)
-    new_test = getattr(args, "new_test", False)
+    test_name = _new_test(getattr(args, "new_test", None))
+    test = gold.TESTS[test_name] if test_name else None
+    # Num teste novo, os lotes são os do prefixo dele, se --prefix não disser outro.
+    prefix = getattr(args, "prefix", None) or (test.id_prefix if test else None)
     opus, son = _judges(folder, prefix)
     # Itens revistos pelo Miguel: só se reescrevem os campos que mudaram de significado
     # (D55: format e open_to_portugal no guia v3); o resto fica como ele marcou.
@@ -967,11 +1101,11 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
         opus.update(_opus_outputs(folder, "w"))
         son.update(_opus_outputs(folder, "w", ".son.jsonl"))
     dpath = Path(args.decisions) if getattr(args, "decisions", None) else (
-        DECISIONS_D58 if new_test else DECISIONS_PATH
+        GOLD_DIR / test.decisions_name if test else DECISIONS_PATH
     )  # fmt: skip
     decisions = json.loads(dpath.read_text(encoding="utf-8")) if dpath.exists() else {}
     items = gold.load(GOLD_PATH)
-    backup = GOLD_DIR / ("gold.antes-teste2.jsonl" if new_test else "gold.antes-juizes.jsonl")
+    backup = GOLD_DIR / (test.backup_name if test else "gold.antes-juizes.jsonl")
     if not backup.exists():
         backup.write_text(GOLD_PATH.read_text(encoding="utf-8"), encoding="utf-8")
     stats = {"concordam": 0, "miguel": 0, "opus": 0, "itens": 0, "novos": 0, "falhas": 0}
@@ -991,19 +1125,19 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
             return None
         return gold.Extraction.model_validate(new).model_dump(), who
 
-    if new_test:
-        known = {f"{g.source}:{g.source_id}" for g in items}
+    if test:
+        known = {f"{g.source}:{g.source_id}" for g in items}  # qualquer divisão
         for k in sorted(set(opus) & set(son)):
             if k in known or k not in sts:
                 continue
-            got = merge(k, gold.Extraction().model_dump(), judges.TEST2_FIELDS)
+            got = merge(k, gold.Extraction().model_dump(), judges.TEST_FIELDS)
             if got is None:
                 continue
             source, source_id = k.split(":", 1)
             items.append(gold.GoldItem(
                 source=source, source_id=source_id, content_hash=sts[k].content_hash,
                 labels=got[0], prefilled_by="", adjudicated_by=judges.labeler(
-                    judges.LABELER_D58, got[1]), split="test2",
+                    test.labeler, got[1]), split=test.name,
             ))  # fmt: skip
             stats["novos"] += 1
         items.sort(key=lambda g: g.key)
@@ -1028,44 +1162,67 @@ def cmd_judges_merge(args: argparse.Namespace) -> int:
     return 0
 
 
-TEST2_PATH = GOLD_DIR / "teste2.txt"
-# No teste 2 só se medem os campos que os juízes marcaram (D58).
-TEST2_REPORT_FIELDS = (
+TEST2_PATH = GOLD_DIR / gold.TESTS["test2"].list_name
+# Nos testes novos só se medem os campos que os juízes marcaram (D58, D70).
+JUDGED_REPORT_FIELDS = (
     "is_hackathon",
     "eligibility",
     "eligibility.open_to_portugal",
     "eligibility.students_ok",
     "format",
 )
+TEST2_REPORT_FIELDS = JUDGED_REPORT_FIELDS  # o nome antigo (D58)
 _PLATFORM = {"remote": "online", "in_person": "presencial", "hybrid": "híbrido"}
+# O teste que o `new-test` constrói por omissão: o 1.º que ainda não foi medido.
+NEXT_TEST = next((t for t in gold.TESTS if t not in gold.SPENT_TESTS), None)
 
 
 def cmd_new_test(args: argparse.Namespace) -> int:
-    """T13: o teste novo. Conta os eventos com texto que não estão no gold e, com --build,
-    escreve os lotes às cegas para os juízes (ids opacos "n001"…, formato da plataforma)."""
+    """T13: o teste novo. Conta os eventos com texto que não estão no gold (em nenhuma
+    divisão: nem a afinação nem os testes anteriores) e, com --build, escreve os lotes às
+    cegas para os juízes, com ids opacos ("t001"… no teste 3, "n001"… no 2) e o formato
+    da plataforma, o mapa id → chave e a lista do teste (dados/gold/teste3.txt)."""
     from radar.enrich import source_text
-    from radar.evals import gold
 
+    name = getattr(args, "split", None) or NEXT_TEST
+    if name is None:
+        print("todos os testes de gold.TESTS estão gastos: acrescenta o próximo (D58, D70)")
+        return 2
+    test = gold.TESTS[name]
+    prefix = getattr(args, "id_prefix", None) or test.id_prefix
     conn = db.connect(args.db)
     texts = {st.key: st for st in source_text.load(conn)}
     items = {it.key: it for it in db.load_items(conn)}
-    in_gold = {g.key for g in gold.load(GOLD_PATH)}
+    in_gold = {g.key for g in gold.load(GOLD_PATH)}  # todos, de qualquer divisão
     cand = sorted(k for k in texts if k not in in_gold)
-    print(f"{len(cand)} eventos com texto fora do gold (o teste novo precisa de {args.min})")
+    print(f"{len(cand)} eventos com texto fora do gold (o {test.title} precisa de {args.min})")
     if not args.build:
         return 0
+    listing = GOLD_DIR / test.list_name
+    mapping = json.loads(OPUS_MAPPING.read_text(encoding="utf-8")) if OPUS_MAPPING.exists() else {}
+    used = sorted(k for k in mapping if re.fullmatch(rf"{re.escape(prefix)}\d+", k))
+    if test.name in gold.SPENT_TESTS:
+        print(f"o {test.title} já foi medido (está gasto): não se constrói outra vez")
+        return 1
+    if listing.exists():
+        # A lista é o teste: entra tudo por ordem de chave e nada sai depois (D58, D70).
+        print(f"{listing} já existe: o {test.title} já foi construído e não se refaz")
+        return 1
+    if used:
+        print(f"o prefixo {prefix!r} já tem {len(used)} ids no mapa ({used[0]}…): escolhe "
+              "outro com --id-prefix")  # fmt: skip
+        return 1
     if len(cand) < args.min and not args.force:
         print("ainda não chega; usa --force para construir na mesma")
         return 1
     out = Path(args.build)
     out.mkdir(parents=True, exist_ok=True)
-    mapping = json.loads(OPUS_MAPPING.read_text(encoding="utf-8")) if OPUS_MAPPING.exists() else {}
-    n = sum(1 for k in mapping if k.startswith("n"))
+    n = 0
     for b in range((len(cand) + args.per_batch - 1) // args.per_batch):
-        with open(out / f"n{b + 1}.jsonl", "w", encoding="utf-8") as f:
+        with open(out / f"{prefix}{b + 1}.jsonl", "w", encoding="utf-8") as f:
             for key in cand[b * args.per_batch : (b + 1) * args.per_batch]:
                 n += 1
-                i = f"n{n:03d}"
+                i = f"{prefix}{n:03d}"
                 mapping[i] = f"{key[0]}:{key[1]}"
                 fmt = getattr(items.get(key), "format", None)
                 row = {
@@ -1075,9 +1232,12 @@ def cmd_new_test(args: argparse.Namespace) -> int:
                     "text": texts[key].text,
                 }
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    OPUS_MAPPING.parent.mkdir(parents=True, exist_ok=True)
     OPUS_MAPPING.write_text(json.dumps(mapping, indent=1), encoding="utf-8")
-    TEST2_PATH.write_text("\n".join(f"{k[0]}:{k[1]}" for k in cand) + "\n", encoding="utf-8")
-    print(f"lotes em {out}; lista em {TEST2_PATH}")
+    listing.write_text("\n".join(f"{k[0]}:{k[1]}" for k in cand) + "\n", encoding="utf-8")
+    nb = (len(cand) + args.per_batch - 1) // args.per_batch
+    print(f"{test.title}: {len(cand)} itens em {nb} lotes ({prefix}1…{prefix}{nb}) em {out}; "
+          f"lista em {listing}")  # fmt: skip
     return 0
 
 
@@ -1095,7 +1255,9 @@ def register(sub, common) -> None:
     p = sub.add_parser("review", help="página local de revisão do gold")
     common(p, perfil=False)
     p.add_argument("--port", type=int, default=8765)
-    p.add_argument("--split", choices=("all", "dev", "test", "test2"), default="all")
+    p.add_argument("--split", choices=gold.SPLITS, default="all",
+                   help="all = a afinação (sem os testes por medir); test2, test3… = só "
+                   "esse teste")  # fmt: skip
     p.add_argument("--ids", default=None, help="ficheiro com os ids a mostrar, um por linha")
     p.add_argument(
         "--fast",
@@ -1148,9 +1310,14 @@ def register(sub, common) -> None:
     p.add_argument("--providers", default="", help="ex.: gemini,github,groq,ollama")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--sample", type=int, default=None, help="amostra estratificada do gold")
-    p.add_argument("--split", choices=("all", "dev", "test", "test2"), default="all",
-                   help="dev afina o prompt; test decidia a adoção (D38); test2 é o "
-                   "teste novo (D58); all = os 150 de afinação")  # fmt: skip
+    p.add_argument("--split", choices=gold.SPLITS, default="all",
+                   help="all = a afinação (os 150 e os testes gastos, 346 na D68); dev e "
+                   "test = a divisão antiga dos 150 (D38); test2, test3… = só esse teste "
+                   "(D58, D70)")  # fmt: skip
+    p.add_argument("--also-db", type=Path, action="append", default=[],
+                   help="mais uma base (repetível; só com --offline): cada item do gold "
+                   "mede-se na 1.ª base com o texto dele e uma extração desta versão "
+                   "(a afinação da D68 está em duas bases)")  # fmt: skip
     p.add_argument("--write", action="store_true", help="grava o adotado se a regra passar")
     p.add_argument(
         "--prompt-version",
@@ -1184,8 +1351,12 @@ def register(sub, common) -> None:
     p.add_argument("--fields", default=None, help="por omissão, os 4 campos críticos")
     p.set_defaults(func=cmd_opus_agreement)
 
-    p = sub.add_parser("new-test", help="conta e prepara o teste novo (T13)")
+    p = sub.add_parser("new-test", help="conta e prepara o teste novo (T13, D70)")
     common(p, perfil=False)
+    p.add_argument("--split", choices=tuple(gold.TESTS), default=NEXT_TEST,
+                   help=f"o teste a construir (por omissão, {NEXT_TEST})")  # fmt: skip
+    p.add_argument("--id-prefix", default=None,
+                   help="prefixo dos ids opacos (por omissão, o do teste: t no test3)")  # fmt: skip
     p.add_argument("--min", type=int, default=100)
     p.add_argument("--build", default=None, help="pasta para os lotes dos juízes")
     p.add_argument("--per-batch", type=int, default=20)
@@ -1195,17 +1366,25 @@ def register(sub, common) -> None:
     p = sub.add_parser("judges-agreement", help="Opus × Sonnet e cada um × Miguel (D54)")
     common(p, perfil=False)
     p.add_argument("--dir", required=True)
-    p.add_argument("--prefix", default=None, help="n: os lotes do teste 2 (D58)")
+    p.add_argument("--prefix", default=None,
+                   help="prefixo dos lotes (n: teste 2, D58); por omissão, o do teste")  # fmt: skip
+    p.add_argument("--new-test", choices=tuple(gold.TESTS), default=None,
+                   help="o teste novo (test3: lotes t…, desacordos_d70.json)")  # fmt: skip
     p.set_defaults(func=cmd_judges_agreement)
 
     p = sub.add_parser("judges-merge", help="grava no gold os campos críticos dos juízes (D54)")
     common(p, perfil=False)
     p.add_argument("--dir", required=True)
-    p.add_argument("--prefix", default=None, help="n: os lotes do teste 2 (D58)")
+    p.add_argument("--prefix", default=None,
+                   help="prefixo dos lotes (n: teste 2, D58); por omissão, o do teste")  # fmt: skip
     p.add_argument(
         "--new-test",
-        action="store_true",
-        help="os itens que não estão no gold entram como teste 2 (split=test2, D58)",
+        nargs="?",
+        const="test2",
+        default=None,
+        choices=tuple(gold.TESTS),
+        help="os itens que não estão no gold entram como esse teste (sem valor: test2, "
+        "D58; test3: split=test3, juizes-d70, decisoes_miguel_d70.json)",
     )
     p.add_argument("--decisions", default=None, help="JSON com as decisões do Miguel")
     p.add_argument(
@@ -1227,8 +1406,8 @@ def register(sub, common) -> None:
 
     p = sub.add_parser("finalize", help="fecho da Fase 3 depois da revisão do Miguel")
     common(p, perfil=False)
-    p.add_argument("--split", choices=("test", "test2"), default="test",
-                   help="test2: a medição única no teste novo (D58)")  # fmt: skip
+    p.add_argument("--split", choices=("test", *gold.TESTS), default="test",
+                   help="test2, test3…: a medição única num teste novo (D58, D70)")  # fmt: skip
     p.add_argument("--prompt-version", default="x5")  # o candidato (D68)
     p.add_argument("--pp-version", default="pp9")
     p.add_argument("--count-adjudicated", action="store_true")

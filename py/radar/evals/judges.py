@@ -1,4 +1,4 @@
-"""Dois juízes LLM às cegas → um rótulo do gold (D54, D55, D58).
+"""Dois juízes LLM às cegas → um rótulo do gold (D54, D55, D58, D70).
 
 Onde os juízes concordam, fica o valor deles; onde discordam, a decisão do Miguel;
 sem decisão, o Opus (o juiz principal), e isso fica dito em `adjudicated_by`.
@@ -10,15 +10,24 @@ from __future__ import annotations
 import json
 
 from radar.evals import agreement as ag
+from radar.evals import gold
 
-# No teste 2 (D58) os juízes também marcam estes dois campos, que a D30 conta na
-# `eligibility`; no gold antigo vinham do pré-preenchimento.
+# Nos testes novos (D58, D70) os juízes também marcam estes dois campos, que a D30
+# conta na `eligibility`; no gold antigo vinham do pré-preenchimento.
 EXTRA_FIELDS = ("eligibility.min_age", "eligibility.partners_only")
-TEST2_FIELDS = (*ag.FIELDS, *EXTRA_FIELDS)
+TEST_FIELDS = (*ag.FIELDS, *EXTRA_FIELDS)
+TEST2_FIELDS = TEST_FIELDS  # o nome antigo (D58)
 
 LABELER_D54 = "juizes-d54:opus+sonnet"
-LABELER_D58 = "juizes-d58:opus+sonnet"
-VALIDATED_PREFIXES = (LABELER_D54, LABELER_D58)
+LABELER_D58 = gold.TESTS["test2"].labeler
+LABELER_D70 = gold.TESTS["test3"].labeler
+# Os rótulos que contam para o mínimo da D30 com `--count-validated` (D54, D58, D70).
+VALIDATED_PREFIXES = (LABELER_D54, *(t.labeler for t in gold.TESTS.values()))
+
+
+def by_id_prefix(prefix: str) -> gold.JudgedTest | None:
+    """O teste novo cujos lotes têm este prefixo de ids ("n" → teste 2), ou None."""
+    return next((t for t in gold.TESTS.values() if t.id_prefix == prefix), None)
 
 
 def labels_of(d: dict) -> dict:

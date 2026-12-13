@@ -46,6 +46,7 @@ func TestEnvCredentials(t *testing.T) {
 		{name: "o token ganha ao ficheiro", env: map[string]string{"KAGGLE_API_TOKEN": "t"},
 			json: `{"username":"u","key":"k"}`, want: Credentials{Token: "t"}},
 		{name: "access_token", token: "KGAT_f\n", want: Credentials{Token: "KGAT_f"}},
+		{name: "access_token com BOM e CRLF", token: "\ufeffKGAT_f\r\n", want: Credentials{Token: "KGAT_f"}},
 		{name: "access_token ganha ao kaggle.json", token: "KGAT_f",
 			json: `{"username":"u","key":"k"}`, want: Credentials{Token: "KGAT_f"}},
 		{name: "access_token vazio cai no kaggle.json", token: "  \n",

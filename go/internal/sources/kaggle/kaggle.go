@@ -104,7 +104,8 @@ func EnvCredentials() (Credentials, error) {
 		dir = filepath.Join(home, ".kaggle")
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "access_token")); err == nil {
-		if t := strings.TrimSpace(string(b)); t != "" {
+		// O Bloco de Notas pode gravar com BOM; o token nunca o tem.
+		if t := strings.TrimSpace(strings.TrimPrefix(string(b), "\ufeff")); t != "" {
 			return Credentials{Token: t}, nil
 		}
 	}

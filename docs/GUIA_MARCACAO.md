@@ -71,14 +71,14 @@ Estes dois campos já estavam no esquema e no prompt (x4, regra 6), mas os juíz
 - `partners_only`: `true` só se o evento é só para empregados ou clientes de empresas parceiras ("only for employees of AWS Partners"). Em todos os outros casos é `null`, **nunca** `false`.
 - A citação de `eligibility` continua a ser uma só: a frase que prova o valor mais restritivo (de preferência, a de `open_to_portugal` quando é `false`).
 
-## v3.2 (13 dez, D68): trilhas e exemplos de elegibilidade — proposta, por aprovar pelo Miguel
+## v3.2 (13 dez, D68): trilhas e exemplos de elegibilidade — aprovada pelo Miguel a 13 dez (D70)
 
-O prompt x5 dá ao modelo as regras abaixo. Para o teste 3, os juízes têm de ler as mesmas, por isso entram aqui. **As de elegibilidade não mudam nenhuma convenção:** são exemplos tirados das decisões do Miguel na D58, que o guia v3.1 ainda não tinha. Só valem para o teste 3 depois do OK do Miguel (D68).
+O prompt x5 dá ao modelo as regras abaixo. Para o teste 3, os juízes têm de ler as mesmas, por isso entram aqui. **As de elegibilidade não mudam nenhuma convenção:** são exemplos tirados das decisões do Miguel na D58, que o guia v3.1 ainda não tinha. O Miguel aprovou-as a 13 dez, antes de os juízes do teste 3 começarem (D70).
 
 ### `open_to_portugal` e `students_ok`: exemplos (das decisões da D58)
 
 - `open_to_portugal = false` também quando a regra de quem pode participar restringe a uma **instituição ou cidade**: "open to all Stanford community", "The event is open to everyone at ETH", "This session is for developers based in Bangalore", "Who this is for: active Chicago creators". A regra manda sobre uma frase de apresentação ("developers from around the world").
-  - **Por confirmar:** na D58, "Open to all UC Berkeley students" e "100 selected IIT Patna students" ficaram `null`. Pela regra acima, o primeiro seria `false`.
+  - **Decidido pelo Miguel (13 dez, D70):** uma instituição na regra de quem pode participar também dá `false`. Por isso, "Open to all UC Berkeley students" e "100 selected IIT Patna students", que na D58 ficaram `null`, passaram a `false` no gold (são itens de afinação).
 - `open_to_portugal = true` também com "join online from anywhere", "build along with us from anywhere" e "Global" numa frase do texto que diz o nome do evento ("the 8th Global AI Hackathon"). O público que costuma vir ("the crowd comes from all over the world") continua `null`.
 - `students_ok = true` com todos os níveis: "from first-timers to experienced developers", "whether you're a newbie or a pro", "beginners welcome", "no experience needed".
 - `students_ok = null` com uma lista de profissões ou papéis sem estudantes nem "todos" ("developers, designers, founders", "AI engineers and product people", "researchers and engineers with real experience") e com frases sobre o processo ("spots are limited", "applications are reviewed").

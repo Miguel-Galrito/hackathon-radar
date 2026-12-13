@@ -31,7 +31,7 @@ from radar.enrich.source_text import norm
 if TYPE_CHECKING:
     from radar.db import Item
 
-PP_VERSION = "pp8"
+PP_VERSION = "pp9"
 
 
 @dataclass(frozen=True)
@@ -178,9 +178,17 @@ _STUDENT_CUE = re.compile(
     r"\ball (?:are )?welcome|\ball [\w ,/&-]{0,80}\bwelcome\b|all backgrounds|"
     r"any background|whatever your|regardless of|"
     r"(?:skill|experience) levels?|all levels|\bbeginners?\b|\bnewbies?\b|\brookies?\b|"
-    r"first[- ]timers?|\bnovices?\b|no (?:prior )?(?:coding |technical |programming |hacking )?"
+    r"first[- ]tim\w*|\bnovices?\b|no (?:prior )?(?:coding |technical |programming |hacking )?"
     r"experience|herkes|\btodos\b|\btodas\b|\btous\b|\btoutes\b|cualquier|qualquer|"
     r"chiunque|\bjede[rn]?\b|所有|都歡迎)",
+    re.I,
+)
+
+
+# pp9 (D68): uma frase do texto que diz quem pode participar (e, depois, de qualquer lado).
+_WORLD_RULE_LINE = re.compile(
+    r"[^.\n]*\b(?:open to|open for|can (?:participate|join|apply|build|compete)|join|"
+    r"participat\w*|compete|welcome\w*)\b[^.\n]*",
     re.I,
 )
 
@@ -429,14 +437,16 @@ RULESETS["pp8"] = RULESETS["pp2"] + (
 # pp9 (D68): para o prompt x5, afinada nos 346 itens de afinação (os 150 e os 196 do
 # teste 2, que está gasto). A prova do false pode ser uma instituição ou uma cidade; o
 # students_ok=true precisa de estudantes, "todos" ou todos os níveis na sua citação; o
-# nome com buildathon/datathon/makeathon/game jam conta como "hack"; e as trilhas só ficam
-# se forem ≥ 2 com regras diferentes.
+# nome com buildathon/datathon/makeathon/game jam conta como "hack"; um true que cita a
+# frase errada vai buscar a prova a uma frase do texto aberta ao mundo; e as trilhas só
+# ficam se forem ≥ 2 com regras diferentes.
 _PP9_SWAP = {
     "open_pt_false_needs_place": "open_pt_false_needs_place_v2",
     "hack_in_name": "hack_in_name_v2",
     "hack_in_name_fills_null": "hack_in_name_fills_null_v2",
 }
 RULESETS["pp9"] = tuple(_PP9_SWAP.get(r, r) for r in RULESETS["pp8"]) + (
+    "open_pt_true_finds_world_quote",
     "students_true_needs_cue",
     "tracks_need_distinct_rules",
 )
@@ -493,6 +503,20 @@ def apply(
 
     opt = el.get("open_to_portugal")
     quote = el.get("quote") or ""
+    if (
+        "open_pt_true_finds_world_quote" in on
+        and opt is True
+        and text
+        and not _true_has_evidence(quote)
+    ):
+        # O modelo diz true mas cita outra frase (a do estudante): a prova vai-se buscar a
+        # uma frase do texto que diz quem pode participar e é aberta ao mundo.
+        m = next(
+            (m for m in _WORLD_RULE_LINE.finditer(text) if _true_has_evidence(m.group(0))), None
+        )
+        if m:
+            quote = m.group(0).strip()[:200]
+            set_("open_pt_true_finds_world_quote", "eligibility.quote", quote)
     if "open_pt_false_needs_place" in on and opt is False and not _false_has_evidence(quote, text):
         set_("open_pt_false_needs_place", "eligibility.open_to_portugal", None)
     if (

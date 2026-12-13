@@ -197,7 +197,7 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
     new = out[("s", "1")]
     assert new.eligibility.quote == "India's Largest" and new.team.quote == "Up to 4 members"
     assert sorted(c.rule for _, c in log) == [
-        "open_pt_false_needs_place", "partners_false_to_null", "team_up_to_has_no_min",
+        "open_pt_false_needs_place_v2", "partners_false_to_null", "team_up_to_has_no_min",
     ]  # fmt: skip
     again, log2 = postprocess.apply_all(out, {})
     assert again == out and not log2  # idempotente: 2.ª passagem não muda nada
@@ -205,7 +205,7 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
 
 def test_rules_list_matches_the_version() -> None:
     """Mudar as regras obriga a uma versão nova; as antigas não mudam (D44, D45, D51)."""
-    assert postprocess.PP_VERSION == "pp8"
+    assert postprocess.PP_VERSION == "pp9"
     assert postprocess.RULESETS["pp5"] == postprocess.RULESETS["pp2"] + (
         "format_offline_final_in_person",
         "open_pt_online_unrestricted",
@@ -224,7 +224,7 @@ def test_rules_list_matches_the_version() -> None:
         "sponsors_drop_text_organizer",
         "sponsors_name_variant",
     )
-    assert postprocess.RULESETS["pp8"] == postprocess.RULES
+    assert postprocess.RULESETS["pp9"] == postprocess.RULES
 
 
 # ── Patrocinadores (pp2) ─────────────────────────────────────────────────────
@@ -413,7 +413,7 @@ def test_pp4_is_not_the_default() -> None:
         "open_pt_false_not_exclusion",
         "competition_that_builds_abstains",
     )
-    assert postprocess.PP_VERSION == "pp8"  # a pp4 não entrou; a pp8 parte da pp2 (D57)
+    assert postprocess.PP_VERSION == "pp9"  # a pp4 não entrou; a pp9 parte da pp8 (D68)
 
 
 # ── pp5 (D51): convenções do Miguel para o formato e Portugal ─────────────────
@@ -598,6 +598,7 @@ def test_false_v2_still_needs_cue_and_place(quote: str) -> None:
         ("Anyone curious about AI is welcome.", True),
         ("All skill levels are welcome. No coding experience is required.", True),
         ("Whether you're a newbie or a pro, come build.", True),
+        ("Whether you're a first-time hacker or an experienced developer.", True),
         ("Tous les étudiants intéressés.", True),
         ("IT領域（エンジニアやデザイナー、学生）", True),
     ],
@@ -657,6 +658,23 @@ def test_pp9_swaps_rules_of_pp8() -> None:
     assert "open_pt_false_needs_place" not in r and "open_pt_false_needs_place_v2" in r
     assert "hack_in_name" not in r and "hack_in_name_fills_null_v2" in r
     assert {"students_true_needs_cue", "tracks_need_distinct_rules"} <= set(r)
+    assert "open_pt_true_finds_world_quote" in r
     assert set(postprocess.RULESETS["pp8"]) - set(r) == {
         "open_pt_false_needs_place", "hack_in_name", "hack_in_name_fills_null"
     }  # fmt: skip
+
+
+def test_true_finds_world_quote_in_the_text() -> None:
+    text = (
+        "Open to everyone: school students, college students and professionals.\n"
+        "A space-themed CTF open to hackers, students and professionals worldwide."
+    )
+    first = "Open to everyone: school students, college students and professionals"
+    e = ex(eligibility={"open_to_portugal": True, "students_ok": True, "quote": first})
+    rules = ("open_pt_true_finds_world_quote", "open_pt_true_needs_world")
+    out, _ = postprocess.apply(e, None, text, rules)
+    assert out.eligibility.open_to_portugal is True
+    assert out.eligibility.quote.endswith("students and professionals worldwide")
+    # Sem uma frase aberta ao mundo no texto, a prova falta e o true cai.
+    out, _ = postprocess.apply(e, None, text.splitlines()[0], rules)
+    assert out.eligibility.open_to_portugal is None

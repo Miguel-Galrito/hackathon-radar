@@ -1229,8 +1229,8 @@ def register(sub, common) -> None:
     common(p, perfil=False)
     p.add_argument("--split", choices=("test", "test2"), default="test",
                    help="test2: a medição única no teste novo (D58)")  # fmt: skip
-    p.add_argument("--prompt-version", default="x4")
-    p.add_argument("--pp-version", default="pp8")
+    p.add_argument("--prompt-version", default="x5")  # o candidato (D68)
+    p.add_argument("--pp-version", default="pp9")
     p.add_argument("--count-adjudicated", action="store_true")
     p.add_argument(
         "--count-validated",

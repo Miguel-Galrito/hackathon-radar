@@ -235,5 +235,9 @@ O JSON de `output` segue `py/radar/enrich/schema.py`. Cada campo tem os valores 
 | `travel` | `value`: há apoio de viagem |
 | `how_it_works` | `summary`: até 240 caracteres, em português, por palavras próprias |
 | `hours` | `value`: horas de trabalho para um projeto competitivo (1–300) |
+| `format` | `value` (`remote`, `in_person`, `hybrid`: como se entra) e `location` (onde se tem de estar), desde o x3 |
+| `prizes`, `sponsors` | `prizes.items[]` (lugar, valor, moeda, dinheiro ou não, citação por prémio) e `sponsors.names[]`, desde o x3 |
+| `eligibility.students_quote` | x5 (D68): a citação própria de `students_ok`; sem ela, `students_ok` apoia-se na `quote` |
+| `tracks` | x5 (D68): `items[]`, uma por trilha (`name`, `team_min`, `team_max`, `hours`, `format`, `what`, `quote`); vazio com menos de 2 trilhas. A Sheet mostra uma linha por trilha |
 
 O `predictions.details` ganhou `llm_summary`, `llm_team` e `llm_platform` (vazios sem modelo adotado), e o `reason_kind` pode ser `llm`.

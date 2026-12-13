@@ -1470,3 +1470,48 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - O Kaggle não muda em nenhum caso: conta equipas.
 - **Efeito no ranking:** mede-se numa cópia (`out/teste3.db` → `out/z-rank.db`, perfil pessoal), contra o rank-v3 de hoje.
 - **Uma medição só:** `radar-py concurrency --d71` na `out/hist-d71.db`, uma vez, depois do backfill e da 2.ª corrida com 0 mudanças. Não se afina nada depois de ver o teste.
+
+**A API do Zindi (13 dez, antes do backfill; 7 pedidos com o User-Agent do projeto e ≥ 1,5 s entre eles) [M]:**
+- O robots.txt de `api.zindi.world` só tem um comentário (sem regras).
+- A lista põe as 10 abertas primeiro e depois as 519 fechadas, pelo fim, da mais recente para trás (`meta`: `total_count` 529, `open_count` 10, `closed_count` 519). Tem `participations_count`, mas não quem submeteu.
+- O detalhe de uma fechada tem `leaderboard_participations_count` e `max_rank`. Ex.: 515 e 500 numa competição com equipas até 4. A primeira conta **pessoas** no leaderboard (numa equipa, todos os membros), e a segunda conta as linhas. É o que o pré-registo assumia: o alvo são pessoas, como os inscritos. Cada detalhe tem ~90 KB (regras, páginas, ficheiros); só se leem os factos.
+
+**O backfill (13 dez, na cópia `out/hist-d71.db`; código no commit `60de92d`) [M]:**
+
+| Corrida | Pedidos | Duração | p50 / p95 | Competições | Novas / mudadas / iguais | Fora | Falhas |
+|---|---|---|---|---|---|---|---|
+| Zindi, 1.ª | 245 | 4 min 4 s | 135 ms / 321 ms | 233 (nov 2018 – out 2026) | 233 / 0 / 0 | 286 privadas, 10 abertas | 0 |
+| Zindi, 2.ª | 245 | 4 min 4 s | 134 ms / 299 ms | 233 | **0 / 0 / 233** | igual | 0 |
+
+- **Mais de metade das fechadas são privadas** (286 de 519: universidades, recrutamento, bootcamps). Nenhuma das 233 públicas ficou sem a contagem do leaderboard. 11 têm 0 pessoas no leaderboard (entram: também é um resultado), e nenhuma tem a razão acima de 1. Prémio em dinheiro em 191 (USD 163, CHF 15, EUR 12, ZAR 1; todas com câmbio no `fx_rates.json`); as outras 42 não têm um prémio em dinheiro que o parser leia (`reward_type` que não é `prize`, ou sem valor e moeda).
+- Com o Topcoder (1 991) e o Hackster (139), o histórico passa a ter **2 363 eventos**.
+
+**A medição única (pré-registada acima; código no commit `60de92d`, corrida a 13 dez; saída em `out/z-d71-medicao.txt`) [M]:**
+- Corte `2023-06-30T08:55:53Z`. Treino: Hackster 119, Topcoder 1 585, Zindi 125. Teste: Hackster 20, Topcoder 406, Zindi 108 (534 no total).
+- **A D67 reproduz-se:** as árvores treinadas sem o Zindi têm 31 folhas e 39 árvores (validação 2,857) e dão MAE 8,60 nos 426 eventos da D67, como na D67.
+- **R71:** a validação escolheu 7 folhas e 41 árvores (MAE de validação 4,04).
+- A mediana das competições de ML no treino sem o Zindi (a da R67 à data do corte) é 0,305.
+
+| Preditor | MAE | MAE relativo | Hackster (n = 20) | Topcoder (n = 406) | Zindi (n = 108) |
+|---|---|---|---|---|---|
+| B1: mediana por fonte (treino com o Zindi) | 25,96 | 47,5% | 67,70 (87%) | 8,48 (68%) | 83,96 (40%) |
+| **R67: o rank-v3 de hoje** | **23,37** | **42,7%** | 35,69 (46%) | 9,00 (72%) | **75,10 (36%)** |
+| R71: LightGBM com o Zindi (candidato) | 26,00 | 47,6% | 47,43 (61%) | 7,69 (62%) | 90,86 (43%) |
+| Árvores da D67 em tudo (informativo) | 36,57 | 66,9% | 35,69 (46%) | 7,27 (58%) | 146,88 (70%) |
+
+- **Regra A:** R71 − R67 no teste todo = **+2,64**, IC 95% [−0,90; +6,28]. A R71 é pior em média e o IC cruza o 0, por isso **não substitui**. A guarda nos hackathons nem chegou a contar: −0,69 [−2,73; +0,93].
+- **Regra B:** no Zindi, mediana do Zindi (B1) − R67 = +8,86, IC [−3,91; +21,41]. A mediana do Zindi não mede melhor do que a de hoje, por isso **ficam os 0,336**.
+- **Regra C** (só valia com A): B1 − R71 no Zindi = −6,90, IC [−12,27; −1,26]. No Zindi, as árvores com o Zindi são piores do que a própria mediana do Zindi.
+- **Caso: "nem A nem B".** O `concurrency_model.json` e o rank-v3 não mudam.
+
+**Como ler:**
+- **Juntar o Zindi não ajudou as árvores.** As árvores aprendem sobretudo o tamanho, e no Zindi a razão quase não segue o tamanho. Medianas nas 233: 0,317 com menos de 300 inscritos, 0,211 com 300–999 e 0,277 com 1 000–2 227. Com peso = inscritos, os eventos grandes do Zindi devem mandar no treino [?]: a validação escolheu árvores mais pequenas (7 folhas), e o Hackster piorou (35,69 → 47,43). No Topcoder, a R71 é melhor do que a R67 (7,69 contra 9,00), mas só porque a R67 usa a mediana nas competições de ML do Topcoder. As árvores da D67 em tudo dão 7,27.
+- **Porque é que os 0,305 batem a mediana do próprio Zindi:** a razão do Zindi subiu com o tempo. A mediana é 0,219 no treino (até jun 2023, 125 competições) e 0,279 no teste (depois, 108). A mediana do treino fica abaixo do que veio depois, e os 0,305 do Topcoder ficaram mais perto por acaso [?]. Em todo o histórico, a mediana do Zindi é 0,252 (quartis 0,158 e 0,372; inscritos: mediana 469, de 16 a 2 227).
+- **O que isto diz dos 0,336 de hoje [?]:** nas competições do Zindi depois de jun 2023, a mediana real (0,279) fica um pouco abaixo dos 0,336. Assim, o rank-v3 tende a prever ~20% de submissões a mais no Zindi, o que o põe um pouco mais abaixo no ranking. É uma observação depois do teste, não uma regra pré-registada, por isso **não se muda nada** por causa dela. Se o Miguel quiser rever a mediana, é uma decisão nova, com um pré-registo e um teste temporal futuro (as competições do Zindi que acabarem depois de 13 dez).
+- Ressalvas: o teste do Topcoder e do Hackster é o da D67 (já usado uma vez). O Zindi tem 108 competições no teste, com erros grandes em números absolutos (centenas de inscritos), por isso os IC são largos.
+
+**Efeito no ranking [M]:** nenhum, por construção: o modelo e o código do rank-v3 ficam iguais.
+- Na cópia `out/z-rank.db` (da `out/teste3.db`, perfil pessoal, 13 dez à noite), o `radar-py rank` escreveu as 554 predictions `rank-v3/pessoal`, com 125 abertos com posição.
+- Os 10 do Zindi ficam nos lugares 8, 12, 16, 18, 22, 28, 35, 36, 39 e 40, todos com a "mediana das competições de ML do histórico" (0,336).
+
+**O que fica do trabalho:** o backfill do Zindi (`radar backfill --source zindi`), a tabela `past_events` com 2 363 eventos na cópia, a medição `radar-py concurrency --d71` e a conversão dos prémios para USD no `load_events` (que não muda nada no Topcoder nem no Hackster). O Zindi continua fora da página pública.

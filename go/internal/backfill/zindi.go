@@ -19,9 +19,9 @@ import (
 // (api.zindi.world): a lista /v1/competitions, página a página, e o detalhe
 // /v1/competitions/{id} de cada terminada que passa os filtros. A lista dá os
 // inscritos (participations_count) mas não quem submeteu; o detalhe dá os dois
-// (leaderboard_participations_count). A 13/12/2026 havia 519 fechadas de 529
-// [M]; a lista põe as abertas primeiro e as fechadas pelo fim, da mais recente
-// para trás. Cada detalhe tem ~90 KB (regras, páginas, ficheiros), mas só se
+// (leaderboard_participations_count). A 13/12/2026 havia 519 fechadas de 529,
+// 286 delas privadas [M]; a lista põe as abertas primeiro e as fechadas pelo
+// fim, da mais recente para trás. Cada detalhe tem ~90 KB (regras, páginas, ficheiros), mas só se
 // leem os factos de zdComp.
 //
 // Termos (docs/TERMOS.md): ler = cinzento, contra. Entra no histórico só para

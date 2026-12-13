@@ -229,6 +229,52 @@ func TestRateLimitPerHost(t *testing.T) {
 	}
 }
 
+// Um redirect é outro pedido ao host: espera pela vez dele e passa pelo
+// robots.txt (D67). Antes, o salto seguia no mesmo instante.
+func TestRedirectWaitsAndChecksRobots(t *testing.T) {
+	srv, seen := server(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /private\n"))
+		case "/old":
+			http.Redirect(w, r, "/new", http.StatusFound)
+		case "/leak":
+			http.Redirect(w, r, "/private/x", http.StatusFound)
+		default:
+			_, _ = w.Write([]byte("ok"))
+		}
+	})
+	c := New(Options{MinInterval: time.Second})
+	var waits []time.Duration
+	c.sleep = func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
+
+	resp, err := c.Get(context.Background(), srv.URL+"/old", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(resp.URL, "/new") {
+		t.Errorf("URL final = %q", resp.URL)
+	}
+	// robots.txt, /old e o salto para /new: 3 reservas, a ~0 s, ~1 s e ~2 s.
+	if len(waits) != 3 || waits[2] < 1900*time.Millisecond {
+		t.Errorf("esperas = %v; o salto do redirect não esperou pela vez do host", waits)
+	}
+	if st := c.Stats(); st.Requests != 3 {
+		t.Errorf("pedidos = %d, want 3 (robots, /old, /new)", st.Requests)
+	}
+
+	if _, err := c.Get(context.Background(), srv.URL+"/leak", nil); !errors.Is(err, ErrDisallowed) {
+		t.Errorf("redirect para um caminho proibido: erro = %v, want ErrDisallowed", err)
+	}
+	got := strings.Join(*seen, " ")
+	if strings.Contains(got, "/private") {
+		t.Errorf("pediu um caminho proibido pelo robots: %s", got)
+	}
+	if n := strings.Count(got, "/leak"); n != 1 {
+		t.Errorf("/leak pedido %d vezes; um redirect proibido não se repete", n)
+	}
+}
+
 func TestPercentile(t *testing.T) {
 	s := Stats{Latencies: []time.Duration{5, 1, 4, 2, 3, 10, 6, 7, 8, 9}}
 	if got := s.Percentile(50); got != 5 {

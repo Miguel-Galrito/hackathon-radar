@@ -1230,6 +1230,75 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Decisão (a pré-registada):** o aluno fica a mais de 0,05 do professor nos dois campos, por isso **a destilação fica parada** até haver mais dados ou um professor adotado. Não se adota nada; o ranking não muda.
 - **O que mudaria isto:** a D35 só pode correr com labels fora do gold. Os itens novos que entram todos os dias (Fase 5) podem ser rotulados com o x4 quando houver quota, mas, ao ritmo atual, chegar aos 1 000 labels leva semanas [?]. Uma alternativa mais barata é dar ao aluno só as frases com palavras de elegibilidade, em vez do texto todo.
 
+## D67. Concorrência prevista: histórico de eventos terminados e pré-registo do modelo (Fase 4, ponto 1; 13 dez 2026)
+
+- **Pergunta:** o ranking (`rank-v2`) divide o prémio pelos inscritos, com chances iguais. Muitos inscritos nunca submetem. A Fase 4 quer prever as **submissões** a partir dos inscritos, com eventos já terminados, e daí tirar P(ganhar) ≈ nº de prémios ÷ submissões previstas.
+- **O plano original não serve:** o backfill de ~4 000 hackathons do Devpost está fora, porque os termos do Devpost proíbem a recolha automática (TERMOS.md). Procurou-se nas fontes com ler = "permitido" ou "cinzento, a favor".
+
+**O que cada fonte dá para eventos terminados (13 dez, pedidos HTTP com o User-Agent do projeto e ≥ 1,2 s entre pedidos) [M]:**
+
+| Fonte | Ler (TERMOS) | Inscritos | Submissões | Eventos terminados | Usada |
+|---|---|---|---|---|---|
+| **Topcoder** | cinzento, a favor | `numOfRegistrants` | `numOfSubmitters` (pessoas) e `numOfSubmissions` | **34 017** `COMPLETED` (`X-Total`); 100 por página, 1,3–1,8 MB cada | **sim** |
+| **Hackster** | cinzento, a favor | separador "Participants" | separador "Submissions" (projetos) | a lista só mostra 3 julgados e não há sitemap (404); `/contests/{id}` redireciona para a página, ids até ~554 | **sim** |
+| Kaggle (API oficial) | cinzento, a favor | **não dá** | `teamCount` (equipas) | a lista tem as terminadas, mas só com uma contagem | não: falta o denominador |
+| Zindi | **cinzento, contra** | `participations_count` | `leaderboard_participations_count` (no detalhe) | 519 fechadas (fixture gravada a 8 dez) | **não**: os termos apontam contra ("replicar"); é a melhor fonte de ML, decide o Miguel |
+| Devfolio | cinzento, a favor | `participants_count` | ? | — | não: **HTTP 403 da Cloudflare** a 13 dez, também no endpoint do ingest (`filter=application_open`), com o cliente Go e com curl |
+| DrivenData | **proibido** | — | — | — | nunca |
+| Unstop, Luma | cinzento, a favor | Unstop: `registerCount` | ? | Unstop: 7 167 no total (8 dez) | não medidas hoje (outro agente usa esses hosts); o Luma não tem submissões |
+| MLH, Hack Club, hackathonmaxxing, Técnico, dev.events | — | não | não | — | não: sem contagens |
+| HackQuest | cinzento, a favor (uso pessoal) | ? | ? | 115 no sitemap | não: a fonte espera pelo OK do Miguel (T15) |
+| Devpost | **proibido** | — | — | — | nunca (repo privado) |
+
+- **Kaggle:** as chaves da resposta (`list_p1.json`, 13 dez) não têm inscritos ("entrants"); o `teamCount` deve contar as equipas que submeteram **[?]**, e nesse caso o `rank-v2` já divide pelos que competem.
+- **Correção no cliente HTTP (`httpx`):** um redirect seguia logo, sem esperar pela vez do host, e sem passar pelo robots.txt. No Hackster, cada `/contests/{id}` dava 2 pedidos no mesmo instante. Agora o salto do redirect é um pedido como os outros (espera, robots, conta nas estatísticas), e um redirect para um caminho proibido não se repete. Com teste (`TestRedirectWaitsAndChecksRobots`).
+
+**O backfill (Go):** a migração `0007_past_events.sql` cria a tabela `past_events` (só factos; ver BLUEPRINT), escrita por `radar backfill --source topcoder,hackster [--pages N] [--ids de-até]`. Upsert por `(source, source_id)` com `content_hash`; 0 eventos = erro, sem escrever (regra 5). Não escreve em `runs`. Fixtures reais cortadas (sem descrições nem nomes de vencedores) e testes em tabela sem rede.
+
+**Pré-registo (escrito e posto no git antes de treinar e de ver qualquer resultado):**
+- **Dados:** a tabela `past_events` da cópia `out/hist-d67.db`. Alvo = `submitters` se existir, senão `submissions`. Só eventos com `ends_at`.
+- **Divisão temporal:** o corte é o quantil 80% do `ends_at` de todos os eventos. Teste = os que acabam depois do corte; treino = os outros. Dentro do treino, os últimos 20% (pelo `ends_at`) são a validação, para afinar e parar o treino; depois o modelo volta a treinar no treino todo.
+- **Métrica:** MAE em submissões no teste, e o MAE relativo = Σ|erro| ÷ Σ submissões reais. Também por fonte.
+- **Baselines (só com o treino):** **B1** = mediana da razão submissões ÷ inscritos, por fonte (a do plano); B2 = a mesma mediana por fonte e categoria (mais forte, informativa).
+- **Candidato:** um LightGBM que prevê a razão com perda L1 e peso = inscritos (assim minimiza o MAE em submissões), com os atributos: log dos inscritos, fonte, categoria, `kind`, duração em dias, log do prémio em USD e nº de prémios. Um MLP pequeno em PyTorch com os mesmos atributos é **só informativo** (não pode ser escolhido depois de ver o teste).
+- **Regra de ganho:** o LightGBM só conta como ganho se o MAE no teste for menor do que o da B1 **e** o IC 95% do bootstrap emparelhado (2 000 reamostragens, semente 67) da diferença MAE(LightGBM) − MAE(B1) ficar todo abaixo de 0. O teste usa-se uma vez.
+- **Ranking:** só com ganho se propõe um `rank-v3`, num commit à parte. Sem ganho, regista-se o resultado e o ranking não muda.
+
+**O backfill (13 dez, na cópia `out/hist-d67.db`, feita da `out/kaggle-ingest.db`) [M]:**
+
+| Corrida | Pedidos | Duração | p50 / p95 | Eventos | Novos / mudados / iguais | Fora | Falhas |
+|---|---|---|---|---|---|---|---|
+| Topcoder, 20 páginas | 21 | 34 s | 1,5 s / 2,6 s | 1 991 (jul 2021 – dez 2026) | 1 991 / 0 / 0 | 7 nomes de teste, 2 sem inscritos | 0 |
+| Topcoder, 2.ª corrida | 21 | 35 s | 1,5 s / 2,5 s | 1 991 | **0 / 0 / 1 991** | igual | 0 |
+| Hackster, ids 1–560, 1 pedido/s | 968 | 25 min 26 s | 0,2 s / 1,5 s | 109 | 109 / 0 / 0 | 281 ids com 404, 23 rascunhos, 11 sem inscritos, 6 sem o separador Submissions, 5 por acabar | **121 ids com 429** depois dos 2 retries, 4 páginas sem o `ContestBriefPage` |
+| Hackster, os 121 ids, 1 min depois | 3 | — | — | 0 | — | — | o próprio robots.txt deu 429, por isso tudo ficou proibido (RFC 9309) e a guarda de 0 eventos não escreveu nada |
+| Hackster, os 121 ids, 10 min depois, 1 pedido a cada 3 s | 168 | 8 min 21 s | 0,3 s / 3,6 s | 30 | 30 / 0 / 0 | 75 com 404, 7 rascunhos, 6 sem Submissions | **0 × 429**, 3 sem o `ContestBriefPage` |
+| Hackster, 2.ª corrida nos ids 500–554 (3 s) | 76 | 3 min 45 s | 0,3 s / 3,4 s | 6 | **0 / 0 / 6** | 35 com 404, 5 rascunhos, 5 por acabar, 4 sem Submissions | 0 |
+
+- **No total: 2 130 eventos** (Topcoder 1 991, Hackster 139 de dez 2015 a dez 2026). As 7 páginas sem `ContestBriefPage` (ids 99, 373, 412, 415, 461, 468 e 556) contam como falhas e ficaram de fora; não se abriram para ver porquê **[?]**.
+
+**A medição única (pré-registada acima; código no commit `553a372`, corrida a 13 dez) [M]:**
+- Corte `2023-06-30T08:55:53Z`. Treino 1 704 (Hackster 119, Topcoder 1 585); teste 426 (Hackster 20, Topcoder 406).
+
+| Modelo | MAE | MAE relativo | Hackster (n = 20) | Topcoder (n = 406) |
+|---|---|---|---|---|
+| B1: mediana da razão por fonte | 11,26 | 72,4% | 67,70 (87%) | 8,48 (68%) |
+| B2: mediana por fonte e categoria | 11,83 | 76,1% | 67,70 (87%) | 9,08 (73%) |
+| **LightGBM (candidato)** | **8,60** | **55,3%** | 35,69 (46%) | 7,27 (58%) |
+| MLP (informativo) | 8,44 | 54,3% | 33,09 (42%) | 7,22 (58%) |
+
+- **LightGBM − B1 = −2,66 submissões, IC 95% [−5,25; −0,72]: passa a regra de ganho.** Contra a B2: −3,23 [−6,46; −0,49].
+- B2 − B1 = +0,57 [−0,87; +2,24]: a mediana por categoria **não** é melhor do que a por fonte fora do tempo do treino.
+- Escolhido na validação: 31 folhas e 39 árvores (MAE de validação 2,86). O MLP parou às 78 épocas; fica só como informação, como o pré-registo dizia.
+- Razões da B1 no treino: Hackster 0,107, Topcoder 0,188.
+
+**Como ler:**
+- O ganho é real, mas o modelo continua a errar muito: o MAE relativo de 55% quer dizer que erra, em média, metade das submissões reais. É melhor do que a mediana, não é uma previsão precisa.
+- O Hackster tem só 20 eventos no teste. A melhoria lá (87% → 46%) é grande, mas com esse n não se separa por fonte com confiança **[?]**.
+- **O que o modelo aprendeu:** o modelo final volta a treinar com os 2 130 eventos (o mesmo procedimento: validação nos últimos 20%): 15 folhas, 72 árvores. Importância por ganho: log dos inscritos 0,69, duração 0,19, categoria 0,05, prémio 0,05, nº de prémios 0,02, `kind` 0,01, **fonte 0,00**. A razão prevista desce com o tamanho: ~0,26 com 30–100 inscritos, ~0,18 com 300, ~0,11 com 1 000 e ~0,06 com 10 000 (de 2 a 30 dias). Bate com o exemplo do Devpost medido a 8 dez (~8% com 29 839 participantes, FONTES.md).
+- **Competições de ML:** as 103 do histórico (Topcoder Data Science) têm a razão mediana 0,336, com 17 a 1 709 inscritos (mediana 109). O Zindi, nas fixtures de 8 dez (9 competições abertas com submissões), tem 0,13–0,58, mediana 0,38, e ~0,5 nas que acabavam a 13–14 dez. As árvores dariam ~0,12 a esses tamanhos: o efeito do tamanho aprendido nos hackathons **não passa** para as competições de ML com leaderboard.
+- **Exportação:** as árvores vão para `py/radar/ml/concurrency_model.json` (181 KB, só estatísticas: nenhum nome, URL nem contagem de um evento) e avaliam-se em Python puro, sem o LightGBM. Diferença máxima para o LightGBM nos 2 130 eventos: 1,7 × 10⁻¹⁶.
+
 ## D68. T11: prompt x5 com trilhas e a camada pp9, o candidato para o teste 3 (13 dez 2026)
 
 - **Contexto:** o x4 + pp8 falhou a D30 no teste 2 (`eligibility` 84%, Wilson 78%; D58). O teste 2 está gasto e passa a ser afinação: são **346 itens de afinação** (os 150 antigos e os 196 do teste 2). O x5 afina-se só nesses; a medição de adoção precisa de um teste 3 novo e de um pré-registo (abaixo, em rascunho).

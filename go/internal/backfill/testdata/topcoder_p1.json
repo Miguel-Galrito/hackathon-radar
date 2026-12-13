@@ -1,0 +1,189 @@
+[
+ {
+  "id": "fdf4e58a-d97f-4936-8e67-5746e24db6b3",
+  "name": "Marathon Match 168",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Data Science"
+  },
+  "type": {
+   "name": "Marathon Match"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": true,
+  "startDate": "2026-11-25T06:00:02.136Z",
+  "endDate": "2026-12-03T15:01:41.376Z",
+  "numOfRegistrants": 87,
+  "numOfSubmitters": 52,
+  "numOfSubmissions": 52,
+  "prizeSets": []
+ },
+ {
+  "id": "fed5be1e-1dbd-43b9-b74d-df1d936b1e1a",
+  "name": "Combinator: Build the Best-of-All Submission Agent",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Development"
+  },
+  "type": {
+   "name": "Challenge"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": false,
+  "startDate": "2026-11-20T07:35:19.601Z",
+  "endDate": "2026-11-28T08:01:11.817Z",
+  "numOfRegistrants": 67,
+  "numOfSubmitters": 35,
+  "numOfSubmissions": 35,
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 300
+     },
+     {
+      "type": "USD",
+      "value": 200
+     },
+     {
+      "type": "USD",
+      "value": 100
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "e68b8eaf-48d9-4f9a-86a2-1f7f3fab9e83",
+  "name": "FAST - Premium Fashion Storefront Design Challenge (48 hrs)",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Design"
+  },
+  "type": {
+   "name": "Challenge"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": false,
+  "startDate": "2026-10-23T15:46:46.712Z",
+  "endDate": "2026-11-09T17:26:13.452Z",
+  "numOfRegistrants": 59,
+  "numOfSubmitters": 29,
+  "numOfSubmissions": 56,
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 600
+     },
+     {
+      "type": "USD",
+      "value": 300
+     },
+     {
+      "type": "USD",
+      "value": 150
+     }
+    ]
+   },
+   {
+    "type": "COPILOT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 300
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "75cc9178-1789-4870-82dc-821bd5491f11",
+  "name": "Airport Retail Media Platform",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Development"
+  },
+  "type": {
+   "name": "Challenge"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": false,
+  "startDate": "2026-10-23T08:30:00.000Z",
+  "endDate": "2026-10-30T10:13:34.493Z",
+  "numOfRegistrants": 69,
+  "numOfSubmitters": 39,
+  "numOfSubmissions": 39,
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 400
+     },
+     {
+      "type": "USD",
+      "value": 200
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c074003a-b1d4-4bce-affe-2bce305da955",
+  "name": "Enterprise AI Customer Experience Resolution System: Gemini CX & Telco",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Development"
+  },
+  "type": {
+   "name": "Challenge"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": false,
+  "startDate": "2026-10-16T06:31:06.170Z",
+  "endDate": "2026-10-27T11:24:17.480Z",
+  "numOfRegistrants": 67,
+  "numOfSubmitters": 34,
+  "numOfSubmissions": 34,
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 300
+     },
+     {
+      "type": "USD",
+      "value": 200
+     },
+     {
+      "type": "USD",
+      "value": 100
+     }
+    ]
+   }
+  ]
+ }
+]

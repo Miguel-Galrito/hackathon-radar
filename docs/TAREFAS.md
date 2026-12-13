@@ -185,4 +185,18 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 
 - **Proposta (D59):** ler o `sitemap.xml` (115 URLs `/hackathons/<alias>`), pedir só as páginas que ainda não estão na base ou que mudaram (1 pedido/s, ~2 min na 1.ª corrida) e tirar do RSC (`self.__next_f`) o nome, as datas, `registrationClose` e o prémio total. Nunca o `/api/`. Só para uso pessoal (ranking e Sheet), fora da página pública.
 - **Feito a 13 dez, com o OK do Miguel (D62):** o sitemap ficou de fora (16,5 MB, e o `lastmod` não distingue os que acabaram). A página `/hackathons` já traz no RSC a lista dos ativos (2 a 13 dez), por isso o adaptador `go/internal/sources/hackquest` pede a lista e a página de cada ativo com inscrições abertas: 4 pedidos por corrida. Há fixtures reais cortadas, testes em tabela (List, Normalize, paginação, falhas, RSC) e um teste do ingest de ponta a ponta (idempotência e guarda de 0 itens). O ingest numa cópia da base deu 2 itens, 0 erros, p95 1,2 s e 0 mudanças na 2.ª corrida [M].
-- **Falta (Miguel):** decidir se as stablecoins de dólar contam como USD (o Arbitrum São Paulo tem 100 000 em USDG e fica com o prémio vazio) e se 0 abertos deve falhar o run (D62).
+- **Decidido pelo Miguel (13 dez, D62):** as stablecoins de dólar contam como USD 1:1 (também no Devfolio), e o HackQuest aceita dias com 0 abertos (`EmptyOK`).
+
+## T16. Concorrência prevista (Fase 4, ponto 1; feita a 13 dez, D67)
+
+- **Feito:** o histórico vem do Topcoder e do Hackster, as fontes com ler "cinzento, a favor" que dão inscritos **e** submissões de eventos terminados. O Devpost está proibido; o Zindi tem as duas contagens, mas os termos apontam contra; o Kaggle só dá equipas; o Devfolio deu 403 da Cloudflare. Tabela `past_events` (migração 0007), `radar backfill` e `radar-py concurrency`.
+- **Resultado (D67) [M]:** 2 130 eventos (Topcoder 1 991, Hackster 139). No teste temporal pré-registado (426 eventos), o LightGBM dá MAE 8,60 (55%) contra 11,26 (72%) da mediana por fonte: −2,66, IC 95% [−5,25; −0,72]. Passa a regra de ganho, mas continua a errar ~metade das submissões.
+- **Proposto, por decidir:** o `rank-v3` (submissões previstas no denominador e P(ganhar)), num commit à parte do ramo.
+- **Como repetir:**
+  ```bash
+  cp out/kaggle-ingest.db out/hist-d67.db
+  go run ./go/cmd/radar backfill --db out/hist-d67.db --source topcoder --pages 20    # ~35 s
+  go run ./go/cmd/radar backfill --db out/hist-d67.db --source hackster --ids 1-560 --interval 3s   # ~45 min; a 1 s houve 429
+  cd py && uv sync --group ml && uv run radar-py concurrency --db ../out/hist-d67.db [--export radar/ml/concurrency_model.json]
+  ```
+- **Decide o Miguel:** (1) adotar o `rank-v3`; (2) se o Zindi entra no histórico (é a melhor fonte de competições de ML, mas os termos são "cinzento, contra"); (3) o Devfolio a dar 403 também no ingest diário.

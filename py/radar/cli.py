@@ -7,6 +7,7 @@
     radar-py health  [--db] [--out out/site]         só a página de saúde (saude.html)
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
+    radar-py concurrency [--db] [--no-ml]           Fase 4: concorrência prevista (D67)
     radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
     radar-py rejected-build | rejected-check | rejected-eval  T7 (ver radar/cli_rejected.py)
     radar-py dedup-pairs | dedup-check | dedup-eval | distill  Fase 4 (radar/ml/cli_embed.py)
@@ -223,6 +224,40 @@ def cmd_fx(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_concurrency(args: argparse.Namespace) -> int:
+    from radar.ml import concurrency
+
+    conn = db.connect(args.db)
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'past_events'").fetchone():
+        print(f"{args.db} sem past_events: corre `radar backfill` (Go) antes", file=sys.stderr)
+        return 2
+    events = concurrency.load_events(conn)
+    rep = concurrency.compare(events, with_ml=not args.no_ml)
+    print(concurrency.format_report(rep))
+    if not args.export:
+        return 0
+    if not rep.gain:
+        print("sem ganho sobre a B1 (D67): não se exporta nenhum modelo", file=sys.stderr)
+        return 1
+    # O modelo final treina com o histórico todo (o teste já foi usado, uma vez).
+    final = concurrency.LGBMRatio().fit(events)
+    test = {r.name: {"mae": round(r.mae, 3), "rel_mae": round(r.rel_mae, 4)} for r in rep.rows}
+    model = concurrency.export_model(final, events, test)
+    tree = concurrency.TreeModel.from_dict(model)
+    diff = max(
+        abs(a - tree.ratio(e)) for a, e in zip(final.predict_ratio(events), events, strict=True)
+    )
+    print(f"final: {model['params']} · importância {concurrency.feature_gain(final)}")
+    print(f"Python puro contra o LightGBM: diferença máxima na razão {diff:.2e}")
+    if diff > 1e-6:
+        print("o avaliador em Python puro não bate com o LightGBM", file=sys.stderr)
+        return 1
+    text = json.dumps(model, ensure_ascii=False, separators=(",", ":"))
+    Path(args.export).write_text(text + "\n", encoding="utf-8")
+    print(f"modelo escrito em {args.export} ({Path(args.export).stat().st_size} bytes)")
+    return 0
+
+
 def load_dotenv(path: Path = REPO / ".env") -> None:
     """Lê VAR=valor do .env da raiz (privado), sem sobrepor o ambiente."""
     if not path.exists():
@@ -275,6 +310,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("fx-update", help="taxas de câmbio do BCE")
     p.set_defaults(func=cmd_fx)
+
+    p = sub.add_parser("concurrency", help="Fase 4: concorrência prevista (D67)")
+    common(p, perfil=False)
+    p.add_argument("--no-ml", action="store_true", help="só as baselines (sem LightGBM nem MLP)")
+    p.add_argument("--export", help="com ganho, escreve o modelo final (JSON) neste caminho")
+    p.set_defaults(func=cmd_concurrency)
 
     cli_llm.register(sub, common)
     cli_rejected.register(sub, common)

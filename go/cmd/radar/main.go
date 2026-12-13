@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Miguel-Galrito/hackathon-radar/go/internal/backfill"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/httpx"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/ingest"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/runs"
@@ -34,6 +35,10 @@ Uso:
   radar fetch   [-o ficheiro] [--accept tipo] URL  GET com o cliente do projeto
                                                   (robots, User-Agent, retry),
                                                   para gravar fixtures
+  radar backfill [--db out/radar.db] --source topcoder,hackster
+                 [--pages 20] [--ids 1-560[,a-b]] [--interval 1s]
+                                                  eventos terminados com inscritos
+                                                  e submissões (past_events, D67)
 `
 
 func main() {
@@ -61,6 +66,8 @@ func main() {
 		err = runIngest(ctx, os.Args[2:])
 	case "fetch":
 		err = runFetch(ctx, os.Args[2:])
+	case "backfill":
+		err = runBackfill(ctx, os.Args[2:])
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 	default:
@@ -180,6 +187,55 @@ func runFetch(ctx context.Context, args []string) error {
 	slog.Info("fetch", "url", resp.URL, "status", resp.Status, "bytes", len(resp.Body),
 		"content_type", resp.Header.Get("Content-Type"))
 	return err
+}
+
+func runBackfill(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("backfill", flag.ContinueOnError)
+	dbPath := fs.String("db", "out/radar.db", "caminho da base SQLite")
+	only := fs.String("source", "topcoder,hackster", "fontes separadas por vírgulas")
+	pages := fs.Int("pages", 20, "topcoder: páginas de 100 desafios, do fim mais recente para trás")
+	ids := fs.String("ids", "1-560", "hackster: intervalos de ids de concurso (de-até, separados por vírgulas)")
+	interval := fs.Duration("interval", time.Second, "intervalo mínimo entre pedidos ao mesmo host (≥ 1s)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *interval < time.Second {
+		return fmt.Errorf("--interval %s abaixo de 1s (regra 2: no máximo 1 pedido por segundo por host)", *interval)
+	}
+	idList, err := backfill.ParseIDs(*ids)
+	if err != nil {
+		return err
+	}
+	var srcs []backfill.Source
+	for _, name := range strings.Split(*only, ",") {
+		switch strings.TrimSpace(name) {
+		case "topcoder":
+			srcs = append(srcs, backfill.NewTopcoder(*pages))
+		case "hackster":
+			srcs = append(srcs, backfill.NewHackster(idList))
+		default:
+			return fmt.Errorf("backfill: fonte sem histórico %q (há: topcoder, hackster)", name)
+		}
+	}
+	db, err := openDB(ctx, *dbPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := store.Migrate(ctx, db); err != nil {
+		return err
+	}
+	for _, s := range srcs {
+		res, err := backfill.Run(ctx, db, s, httpx.New(httpx.Options{MinInterval: *interval}), time.Now)
+		slog.Info("backfill", "source", s.Name(), "seen", res.Seen, "new", res.New,
+			"changed", res.Changed, "unchanged", res.Same, "skipped", res.Skipped, "errors", res.Errors,
+			"requests", res.Requests, "p50_ms", res.P50.Milliseconds(), "p95_ms", res.P95.Milliseconds(),
+			"duration_ms", res.Duration.Milliseconds())
+		if err != nil {
+			return fmt.Errorf("%s: %w", s.Name(), err)
+		}
+	}
+	return nil
 }
 
 func pick(only string) ([]sources.Source, error) {

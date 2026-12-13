@@ -32,7 +32,10 @@ type Options struct {
 	MaxRetryAfter time.Duration // Retry-After acima disto → desiste; por omissão 60 s
 	Timeout       time.Duration // por pedido; por omissão 30 s
 	MaxBodyBytes  int64         // por omissão 10 MiB
-	HTTPClient    *http.Client  // por omissão, um cliente sem cookies e com no máximo 5 redirects
+	// Por omissão, um cliente sem cookies e com no máximo 5 redirects. Cada
+	// redirect é outro pedido: passa pelo robots.txt e espera pela vez do host,
+	// como um Get (D67). Um HTTPClient próprio não tem esta garantia.
+	HTTPClient *http.Client
 }
 
 func (o Options) withDefaults() Options {
@@ -100,23 +103,38 @@ type Client struct {
 // New cria um cliente.
 func New(opt Options) *Client {
 	opt = opt.withDefaults()
-	hc := opt.HTTPClient
-	if hc == nil {
-		hc = &http.Client{CheckRedirect: func(_ *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return errors.New("mais de 5 redirects")
-			}
-			return nil
-		}}
-	}
-	return &Client{
-		opt: opt, hc: hc,
+	c := &Client{
+		opt: opt, hc: opt.HTTPClient,
 		next:   map[string]time.Time{},
 		delay:  map[string]time.Duration{},
 		robots: map[string]*robotsRules{},
 		now:    time.Now,
 		sleep:  sleepCtx,
 	}
+	if c.hc == nil {
+		c.hc = &http.Client{CheckRedirect: c.checkRedirect}
+	}
+	return c
+}
+
+// checkRedirect trata o salto de um redirect como um pedido novo: o robots.txt
+// do destino tem de o deixar e espera-se pela vez do host (regra 2: no máximo
+// 1 pedido por segundo por host). Antes de 13/12/2026 o salto seguia logo, e um
+// /contests/{id} do Hackster dava 2 pedidos no mesmo instante (D67).
+func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("mais de 5 redirects")
+	}
+	if err := c.checkRobots(req.Context(), req.URL); err != nil {
+		return err
+	}
+	if err := c.wait(req.Context(), req.URL.Host); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.stats.Requests++
+	c.mu.Unlock()
+	return nil
 }
 
 // Get faz um GET a rawURL, se o robots.txt deixar. header pode ser nil.
@@ -253,9 +271,10 @@ func (c *Client) Stats() Stats {
 
 func retryable(err error, resp *Response) bool {
 	if err != nil {
-		// Um certificado inválido não se resolve a repetir.
+		// Um certificado inválido, ou um redirect para um caminho que o robots.txt
+		// proíbe, não se resolve a repetir.
 		var certErr *tls.CertificateVerificationError
-		return !errors.Is(err, errTooLarge) && !errors.As(err, &certErr)
+		return !errors.Is(err, errTooLarge) && !errors.Is(err, ErrDisallowed) && !errors.As(err, &certErr)
 	}
 	return resp.Status == http.StatusTooManyRequests || resp.Status >= 500
 }
@@ -291,7 +310,7 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 
 // Stats são os números de um cliente para a tabela runs.
 type Stats struct {
-	Requests  int // tentativas feitas, incluindo retries e robots.txt
+	Requests  int // tentativas feitas, incluindo retries, robots.txt e saltos de redirect
 	Retries   int
 	Latencies []time.Duration
 }

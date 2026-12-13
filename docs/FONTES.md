@@ -204,3 +204,15 @@ Ingest real numa cópia da base (`out/fontes-novas.db`), com o User-Agent do pro
 - **Na base:** 255 → 481 eventos; abertos no perfil pessoal ≈ 50 → 68; 10 duplicados entre fontes apanhados pelo `dedup.py`.
 - **Novo em Lisboa:** "Build & Pitch: No-Code Hackathon" (Luma), que o radar não apanhava.
 - **Idempotência:** a 2.ª corrida deu 0 novos e 0 mudados nas duas fontes (175 e 46 iguais), e a guarda passou sem exceção.
+
+## Histórico para a Fase 4: inscritos e submissões de eventos terminados (13 dez 2026) [M]
+
+Para treinar a previsão da concorrência (D67) é preciso, por evento já terminado, o número de inscritos **e** o de submissões. Só se testaram fontes com ler = "permitido" ou "cinzento, a favor" (TERMOS.md), com o User-Agent do projeto e ≥ 1,2 s entre pedidos.
+
+| Fonte | Como | O que se viu |
+|---|---|---|
+| **Topcoder** | `GET api.topcoder.com/v6/challenges?status=COMPLETED&sortBy=endDate&sortOrder=desc&perPage=100&page=N` | `X-Total` 34 017. Cada desafio traz `numOfRegistrants`, `numOfSubmitters` e `numOfSubmissions`. 1,3–1,8 MB por página (vem a descrição inteira; a API não deixa escolher campos). 20 páginas = 1 991 desafios de jul 2021 a dez 2026, 21 pedidos, 34 s |
+| **Hackster** | `GET www.hackster.io/contests/{id}` → 302 → `/contests/{slug}` | Os concursos julgados têm os separadores "Submissions N" e "Participants N" e o JSON `ContestBriefPage` (estado e datas). A lista `/contests` só mostra 3 julgados e o `/sitemap.xml` dá 404, por isso percorrem-se os ids (até ~554). Nos julgados, o banner do prémio dá lugar aos vencedores. **A 1 pedido/s, respondeu 429 em rajadas** de 8 a 30 ids a cada 70–100 (121 de 560 ids falharam depois dos 2 retries); os que falharam repetiram-se a 1 pedido a cada 3 s |
+| Kaggle | API oficial (a mesma do ingest) | Só `teamCount`; não há inscritos ("entrants") nas chaves da resposta |
+| Devfolio | `api.devfolio.co/api/hackathons?filter=past` e `?filter=application_open` | **HTTP 403 da Cloudflare** ("Attention Required") nos dois, com curl e com o cliente Go. O robots.txt responde 200 e só proíbe bots de treino de IA, mas avisa que "bulk data collectors are not allowed". Afeta também o ingest diário |
+| Zindi | (não pedido: termos "cinzento, contra") | O detalhe tem `participations_count` e `leaderboard_participations_count` (fixtures de 8 dez) |

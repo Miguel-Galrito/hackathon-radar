@@ -78,10 +78,21 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Expectativa (por medir):** ganha muito em formato e convenções, pouco nos casos de julgamento, e nada em velocidade (o modelo continua do mesmo tamanho).
 - **Feito quando:** há uma tabela base contra LoRA nos 50 do dev e uma entrada em DECISOES.
 
-## T7. Guardar os itens que o filtro do Go rejeita (precisa do OK do Miguel)
+## T7. Guardar os itens que o filtro do Go rejeita — gravação feita a 13 dez (D63); falta a medição
 
-- **Objetivo:** medir a revocação do filtro "é um hackathon?". Hoje os rejeitados não ficam gravados (D34).
-- **Mexe em:** `go/internal/sources/` (luma e unstop) e numa migração nova. **Pergunta ao Miguel antes de começar.**
+- **Objetivo:** medir a revocação do filtro "é um hackathon?". Até aqui, os rejeitados não ficavam gravados (D34).
+- **Feito (OK do Miguel a 13 dez, D63):**
+  - a migração 0006 (tabela `rejected`: só o Go escreve; o Python só lê);
+  - o Luma e o Unstop guardam os rejeitados com a regra e um excerto de até 2 000 caracteres (`sources.Rejecter`), e o que entra em `hackathons` não mudou.
+  - Na cópia `out/rej-ingest.db` **[M]**: 139 rejeitados (Luma 86, Unstop 53), todos pela regra `no_hack_term`; a 2.ª corrida deu 0 mudanças em `hackathons` e em `rejected`.
+- **Falta (agente principal):** os dois juízes nos 6 lotes de `dados/gold/juizes/rejeitados/` (`r1`…`r6`), com o prompt de `docs/PROMPT_JUIZES_REJEITADOS.md`. Depois:
+  ```bash
+  cd py
+  uv run radar-py rejected-check r1 out          # cada juiz, cada lote, até "0 problemas"
+  uv run radar-py rejected-eval --db ../out/rej-ingest.db --report ../out/rejeitados-d63.md
+  ```
+  Os desacordos (`desacordos.json`) vão ao Miguel por pergunta; com as decisões dele, `--decisions <ficheiro>`. O número final vai para o fim da D63.
+- **Decide o Miguel, depois da medição:** se a fração de hackathons nos rejeitados justificar, alargar a lista de termos do filtro (por exemplo, "hack" ou "hacks" como palavra: 9 dos 86 do Luma têm "hack" no nome). Isso muda o que entra em `hackathons` e é uma decisão nova.
 
 ## T8. Fase 5: automação e observabilidade — feita a 13 dez (D64); o cron liga com o push
 

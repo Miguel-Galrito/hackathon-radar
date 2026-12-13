@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/httpx"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/model"
@@ -112,5 +113,91 @@ func TestDedupe(t *testing.T) {
 	out, dups := dedupe(in)
 	if len(out) != 2 || dups != 1 || out[0].SourceID != "a" || out[1].SourceID != "b" {
 		t.Errorf("dedupe = %v, %d", out, dups)
+	}
+}
+
+// rejecter é um fake com filtro: além dos n itens aceites, diz que deitou fora
+// os ids em rejects (D63).
+type rejecter struct {
+	fake
+	rejects []string
+	excerpt string
+}
+
+func (f *rejecter) Rejected() []sources.Rejection {
+	var out []sources.Rejection
+	for _, id := range f.rejects {
+		out = append(out, sources.Rejection{
+			Raw:  sources.Raw{SourceID: id, URL: "https://x.test/" + id, Body: []byte(`{"id":"` + id + `"}`)},
+			Rule: sources.RuleNoHackTerm, Excerpt: f.excerpt,
+		})
+	}
+	return out
+}
+
+func TestRunRejected(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "radar.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := store.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	// Um relógio que avança um minuto por leitura: o changed_at de um run é
+	// sempre posterior ao início do run anterior.
+	clock := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	cfg := Config{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { clock = clock.Add(time.Minute); return clock }}
+
+	type count struct{ hackathons, rejected, changed int }
+	steps := []struct {
+		name string
+		src  *rejecter
+		want runs.Result
+		rows count // linhas em hackathons e em rejected, e rejeitados com changed_at deste run
+	}{
+		{"1.º run: 3 aceites e 2 rejeitados", &rejecter{fake: fake{n: 3}, rejects: []string{"x1", "x2"}, excerpt: "a"},
+			runs.Result{Status: runs.StatusOK, ItemsSeen: 3, ItemsNew: 3}, count{3, 2, 2}},
+		{"2.º run igual: 0 mudanças nas duas tabelas", &rejecter{fake: fake{n: 3}, rejects: []string{"x1", "x2"}, excerpt: "a"},
+			runs.Result{Status: runs.StatusOK, ItemsSeen: 3, ItemsUnchanged: 3}, count{3, 2, 0}},
+		// Um id repetido conta uma vez; um id que também veio nos aceites não entra; um
+		// rejeitado que não normaliza fica de fora sem contar nos erros do run; o excerto
+		// mudou em x1.
+		{"repetidos, aceites e falhas", &rejecter{fake: fake{n: 3, bad: map[string]bool{"xbad": true}},
+			rejects: []string{"x1", "x1", "0", "xbad"}, excerpt: "b"},
+			runs.Result{Status: runs.StatusOK, ItemsSeen: 3, ItemsUnchanged: 3}, count{3, 2, 1}},
+		// Com a guarda a falhar, não se escreve nada, nem os rejeitados.
+		{"guarda: nada escrito", &rejecter{fake: fake{n: 0}, rejects: []string{"x9"}},
+			runs.Result{Status: runs.StatusGuardFailed}, count{3, 2, 0}},
+	}
+	for i, st := range steps {
+		runID := fmt.Sprintf("r%d", i)
+		got, err := Run(ctx, db, st.src, httpx.New(httpx.Options{}), runID, cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", st.name, err)
+		}
+		if got.Status != st.want.Status || got.ItemsSeen != st.want.ItemsSeen || got.ItemsNew != st.want.ItemsNew ||
+			got.ItemsChanged != st.want.ItemsChanged || got.ItemsUnchanged != st.want.ItemsUnchanged || got.Errors != st.want.Errors {
+			t.Errorf("%s:\n got  %+v\n want %+v", st.name, got, st.want)
+		}
+		var c count
+		if err := db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM hackathons), (SELECT count(*) FROM rejected),
+			(SELECT count(*) FROM rejected r JOIN runs u ON u.run_id = ? AND u.source = r.source
+			 WHERE r.changed_at >= u.started_at)`, runID).Scan(&c.hackathons, &c.rejected, &c.changed); err != nil {
+			t.Fatal(err)
+		}
+		if c != st.rows {
+			t.Errorf("%s: linhas %+v, want %+v", st.name, c, st.rows)
+		}
+	}
+	var excerpt, rule, name string
+	if err := db.QueryRowContext(ctx, `SELECT excerpt, rule, name FROM rejected WHERE source_id = 'x1'`).
+		Scan(&excerpt, &rule, &name); err != nil {
+		t.Fatal(err)
+	}
+	if excerpt != "b" || rule != sources.RuleNoHackTerm || name != "Hack x1" {
+		t.Errorf("x1: excerpt=%q rule=%q name=%q", excerpt, rule, name)
 	}
 }

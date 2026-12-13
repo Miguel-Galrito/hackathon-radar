@@ -1,5 +1,6 @@
 // Package ingest corre uma fonte de ponta a ponta: List → guardas →
-// Normalize → upsert idempotente, tudo numa transação, e regista o run.
+// Normalize → upsert idempotente, tudo numa transação, e regista o run. Os
+// itens que o filtro da fonte deitou fora vão para a tabela rejected (D63).
 package ingest
 
 import (
@@ -144,6 +145,14 @@ func Run(ctx context.Context, db *sql.DB, src sources.Source, client *httpx.Clie
 			res.ItemsUnchanged++
 		}
 	}
+	if err := saveRejected(ctx, tx, src, rejectedOf(src, raws), runID, now, log); err != nil {
+		_ = tx.Rollback()
+		res.Status, res.ErrorMessage = runs.StatusError, err.Error()
+		if _, ferr := finish(); ferr != nil {
+			log.Error("não consegui fechar o run", "err", ferr)
+		}
+		return res, err
+	}
 	if err := tx.Commit(); err != nil {
 		return res, err
 	}
@@ -151,6 +160,64 @@ func Run(ctx context.Context, db *sql.DB, src sources.Source, client *httpx.Clie
 		res.Status, res.ErrorMessage = runs.StatusError, "todos os itens falharam a normalização"
 	}
 	return finish()
+}
+
+// rejectedOf devolve o que o filtro da fonte deitou fora no List (D63), sem
+// ids repetidos nem ids que também vieram entre os aceites.
+func rejectedOf(src sources.Source, accepted []sources.Raw) []sources.Rejection {
+	r, ok := src.(sources.Rejecter)
+	if !ok {
+		return nil
+	}
+	skip := make(map[string]bool, len(accepted))
+	for _, a := range accepted {
+		skip[a.SourceID] = true
+	}
+	var out []sources.Rejection
+	for _, x := range r.Rejected() {
+		if x.Raw.SourceID == "" || skip[x.Raw.SourceID] {
+			continue
+		}
+		skip[x.Raw.SourceID] = true
+		out = append(out, x)
+	}
+	return out
+}
+
+// saveRejected grava os rejeitados na tabela rejected, na transação do run.
+// O Normalize da fonte dá os factos (nome, link, datas, formato); um
+// rejeitado que não normalize fica só no log. Os rejeitados não contam nos
+// itens nem nos erros do run: só uma falha da base faz falhar o run.
+func saveRejected(ctx context.Context, tx *sql.Tx, src sources.Source, rej []sources.Rejection,
+	runID string, now time.Time, log *slog.Logger) error {
+	if len(rej) == 0 {
+		return nil
+	}
+	n := map[store.Outcome]int{}
+	skipped := 0
+	for _, x := range rej {
+		h, err := src.Normalize(x.Raw)
+		if err != nil {
+			skipped++
+			log.Warn("rejeitado ignorado", "source_id", x.Raw.SourceID, "err", err)
+			continue
+		}
+		url := h.URL
+		if url == "" {
+			url = x.Raw.URL
+		}
+		out, err := store.UpsertRejected(ctx, tx, store.Rejected{
+			Source: src.Name(), SourceID: x.Raw.SourceID, Name: h.Name, URL: url, Format: h.Format,
+			StartsAt: h.StartsAt, EndsAt: h.EndsAt, Rule: x.Rule, Excerpt: x.Excerpt,
+		}, runID, now)
+		if err != nil {
+			return err
+		}
+		n[out]++
+	}
+	log.Info("rejeitados pelo filtro", "vistos", len(rej), "novos", n[store.New],
+		"mudados", n[store.Changed], "iguais", n[store.Unchanged], "ignorados", skipped)
+	return nil
 }
 
 func guard(src sources.Source, n, prev int, hasPrev bool, cfg Config) string {

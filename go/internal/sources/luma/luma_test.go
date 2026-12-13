@@ -43,6 +43,8 @@ var routes = map[string]string{
 const (
 	novaAINight     = "evt-qAg545PPVHpnlaH"
 	aiBuildersJan27 = "evt-MOH3x0I81O80EUB"
+	sudoCrime       = "evt-1PW6s9ZKYch5ZmH" // "1.º Torneio SudoCrime": sem termo de hackathon
+	coworking       = "evt-a8B1YpmkXGu3d0M" // "Co-working for Developers": idem
 )
 
 func TestList(t *testing.T) {
@@ -53,7 +55,8 @@ func TestList(t *testing.T) {
 		maxPages int
 		now      time.Time
 		wantIDs  []string
-		wantReqs int // robots.txt + pesquisa + páginas de eventos
+		wantRej  []string // os que o filtro deitou fora (D63)
+		wantReqs int      // robots.txt + pesquisa + páginas de eventos
 	}{
 		{
 			// 2 dos 6 já acabaram a 10/12 e nem se pede a página. Dos 4 que
@@ -61,10 +64,12 @@ func TestList(t *testing.T) {
 			// hackathon" na descrição) e o AI Builders Lisbon, um meetup cuja
 			// descrição diz que a comunidade organiza "meetups and hackathons".
 			// Este falso positivo fica de propósito: é a base para medir o
-			// classificador da Fase 3.
+			// classificador da Fase 3. Os outros 2 ficam nos rejeitados; os 2
+			// passados não (não chegam ao filtro).
 			name: "pesquisa, eventos passados e filtro", query: "hackathon", pageSize: 100, maxPages: 3,
 			now:     time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC),
-			wantIDs: []string{novaAINight, aiBuildersJan27}, wantReqs: 1 + 1 + 4,
+			wantIDs: []string{novaAINight, aiBuildersJan27}, wantRej: []string{sudoCrime, coworking},
+			wantReqs: 1 + 1 + 4,
 		},
 		{
 			// A 2.ª página ainda diz has_more, mas o teto de 2 páginas pára aí.
@@ -94,6 +99,9 @@ func TestList(t *testing.T) {
 			}
 			if !reflect.DeepEqual(ids, tt.wantIDs) {
 				t.Errorf("ids = %q, want %q", ids, tt.wantIDs)
+			}
+			if got := rejectedIDs(t, s); !reflect.DeepEqual(got, tt.wantRej) {
+				t.Errorf("rejeitados = %q, want %q", got, tt.wantRej)
 			}
 			if got := c.Stats().Requests; got != tt.wantReqs {
 				t.Errorf("pedidos = %d, want %d", got, tt.wantReqs)
@@ -274,6 +282,10 @@ func TestListGlobal(t *testing.T) {
 	if !reflect.DeepEqual(ids, want) {
 		t.Errorf("ids = %q, want %q", ids, want)
 	}
+	// Os 3 globais passam; os rejeitados são os 2 de Lisboa, uma vez cada.
+	if got := rejectedIDs(t, s); !reflect.DeepEqual(got, []string{sudoCrime, coworking}) {
+		t.Errorf("rejeitados = %q", got)
+	}
 	// robots + 2 pesquisas + 4 páginas de Lisboa + 3 páginas novas (o repetido não).
 	if got := c.Stats().Requests; got != 1+2+4+3 {
 		t.Errorf("pedidos = %d, want %d", got, 1+2+4+3)
@@ -288,5 +300,50 @@ func TestListGlobal(t *testing.T) {
 	}
 	if h.Name != "Kaoly Hackathon" || h.CountryCode != "FR" || h.Format != model.FormatInPerson {
 		t.Errorf("Kaoly: %+v", h)
+	}
+}
+
+// rejectedIDs devolve os ids que o último List deitou fora, e confirma que cada
+// rejeitado tem a regra, um excerto dentro do limite e um Raw que normaliza
+// (o ingest tira dele os factos para a tabela rejected).
+func rejectedIDs(t *testing.T, s *Source) []string {
+	t.Helper()
+	var ids []string
+	for _, r := range s.Rejected() {
+		ids = append(ids, r.Raw.SourceID)
+		if r.Rule != sources.RuleNoHackTerm {
+			t.Errorf("%s: regra %q", r.Raw.SourceID, r.Rule)
+		}
+		if n := len([]rune(r.Excerpt)); n > sources.ExcerptMax || r.Raw.Volatile != nil {
+			t.Errorf("%s: excerto com %d caracteres, Volatile %s", r.Raw.SourceID, n, r.Raw.Volatile)
+		}
+		h, err := s.Normalize(r.Raw)
+		if err != nil {
+			t.Fatalf("%s: %v", r.Raw.SourceID, err)
+		}
+		sourcetest.MustValidate(t, h)
+	}
+	return ids
+}
+
+// TestRejectedResets: cada List recomeça a lista dos rejeitados.
+func TestRejectedResets(t *testing.T) {
+	srv := sourcetest.Server(t, routes)
+	s := &Source{APIURL: srv.URL, EventURL: srv.URL, PlaceID: "discplace-mgGFFo5EDdyekyE",
+		Query: "hackathon", PageSize: 100, MaxPages: 3,
+		Now: func() time.Time { return time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC) }}
+	for range 2 {
+		if _, err := s.List(context.Background(), sourcetest.Client()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := rejectedIDs(t, s); !reflect.DeepEqual(got, []string{sudoCrime, coworking}) {
+		t.Errorf("rejeitados depois de 2 List = %q", got)
+	}
+	// O excerto é o início da descrição do JSON-LD, que o filtro leu.
+	for i, prefix := range []string{"Olá, detetives!", "If you are new to Lisbon"} {
+		if ex := s.Rejected()[i].Excerpt; !strings.HasPrefix(ex, prefix) {
+			t.Errorf("excerto %d = %.40q…, want %q…", i, ex, prefix)
+		}
 	}
 }

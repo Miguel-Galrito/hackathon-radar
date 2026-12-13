@@ -907,3 +907,25 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **dev.events:** não há termos (`/terms` e `/privacy` redirecionam para a página inicial). O FAQ convida a seguir o RSS, e o robots permite tudo menos os bots da Meta. **Publicar = cinzento, a favor**, com o crédito "via dev.events" e link. **Entrou no `PUBLISHABLE`** (`py/radar/publish/site.py`), com teste.
 - **HackQuest:** termos de 13 jul 2026, com licença "solely for personal, educational, and non-commercial" e uma proibição de scraping "to artificially inflate participation metrics". **Ler = cinzento, a favor** (uso pessoal, pelo sitemap e pelas páginas, nunca pelo `/api/`); **publicar = cinzento, contra**. Fica fora da página pública. O adaptador (sitemap + RSC) está proposto, mas não se implementa sem o OK do Miguel.
 - **Kaggle:** termos e AUP de 22 jun 2025: uso "internal, personal, non-commercial"; proíbem "crawls, scrapes or spiders" e publicar conteúdo sem o consentimento do dono. **Ler = cinzento, a favor**, só pela API oficial e com a chave pessoal; **publicar = proibido**. Sem chave, a API dá 401 [M].
+
+## D60. Kaggle ligado pela API oficial (T14, 13 dez 2026)
+
+- **Chave:** o token novo do Miguel (`KGAT_…`), num ficheiro fora do repo (`C:\Users\mapga\.kaggle\access_token`; no WSL, `KAGGLE_CONFIG_DIR=/mnt/c/Users/mapga/.kaggle`). O adaptador passou a ler esse ficheiro, além de `KAGGLE_API_TOKEN` e do `kaggle.json`, e aceita o BOM e o CRLF do Bloco de Notas. O token nunca passou pelo chat nem pelo git.
+- **O pedido real (13 dez) mudou três coisas:**
+  - `category=all` dá HTTP 400 ("Unrecognized HostSegment enum value: all"). Sem `category`, a API já dá todas as categorias.
+  - Não há `newEntrantDeadline` na resposta, por isso `registration_deadline` fica vazio. O `mergerDeadline` é o prazo para juntar equipas, não para entrar, e não se usa.
+  - O `ref` vem como URL inteiro (`https://www.kaggle.com/competitions/titanic`); o `slugOf` já o cortava. O prémio vem como "50,000 Usd" e o `extract.Money` lê-o.
+- **As "Getting Started" ficam de fora.** São 11 das 22 abertas [M]: Titanic, House Prices, Digit Recognizer e afins, com "Knowledge" como prémio e prazo em 2030. São tutoriais permanentes, não competições com fim, e só enchiam a Sheet. Contam para a regra de paragem da paginação, para uma página só com elas não a parar.
+- **Fixtures:** as 3 páginas reais, cortadas antes do git. Saíram as descrições (da competição e das tags), os campos da conta (`userHasEntered`, `userRank`) e a miniatura, porque os termos não deixam republicar o conteúdo (D59). O resto é o JSON tal como veio.
+- **Ingest numa cópia da base (`out/kaggle-ingest.db`) [M]:**
+
+| corrida | vistos | novos | mudados | iguais | erros | pedidos | p50 | p95 | duração |
+|---|---|---|---|---|---|---|---|---|---|
+| 1.ª | 11 | 11 | 0 | 0 | 0 | 4 | 241 ms | 404 ms | 3,4 s |
+| 2.ª | 11 | 0 | 0 | 11 | 0 | 4 | 268 ms | 329 ms | 3,4 s |
+
+  - Os 4 pedidos são o `robots.txt` (404, sem restrições) e 3 páginas de 20 (20, 2 e 0 itens).
+  - Das 11, 8 têm prémio em dinheiro (de $50 000 a $400 000) e 3 não ("Kudos", "Swag", "3 Swag").
+- **No ranking:** com o `rank-v1` tal como está, o Kaggle ocupa os 3 primeiros lugares. O 1.º é o "Physical Engineering's Last Exam" (Google, $400 000, 257 equipas), com score 71,8 contra 2,2 do 2.º [M]. O `participants` do Kaggle conta **equipas**, não pessoas, e o prémio vai só para os primeiros lugares. Afinar o ranking para `ml_competition` fica para quando o Miguel decidir; não se mudou nada.
+- **Actions:** o ingest lê o segredo `KAGGLE_API_TOKEN`. Sem ele, o Kaggle é saltado com um aviso, e o resto corre.
+- **Página pública:** nunca (D59). O `test_site.py` garante que o `kaggle` não está no `PUBLISHABLE`.

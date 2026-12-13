@@ -140,11 +140,12 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **2. Teste novo:** os eventos que ainda não estão no gold. Hoje há 31 na `dia2.db`, mas **196 na `out/fontes-novas.db`**, com o Luma global e o dev.events (12 dez): já dá para construir. Quando houver ≥ 100, os dois juízes (Opus e Sonnet, guia v3) marcam-nos, o Miguel decide os desacordos por pergunta e mede-se **uma vez** (pré-registo antes).
 - **3. Ranking:** "pode participar" = regras não excluem **e** (`remote`, ou local presencial em Portugal), com a nota "final presencial em X" na Sheet (D55).
 
-## T14. Fonte Kaggle (à espera da decisão do Miguel)
+## T14. Fonte Kaggle (feita a 13 dez, D60)
 
 - **Feito:** os termos foram lidos (D59: ler pela API oficial = cinzento a favor; publicar = proibido). O adaptador `go/internal/sources/kaggle` está escrito, num ramo à parte. Lê `/api/v1/competitions/list`, aceita o token novo ou o `kaggle.json` antigo e, sem chave, o ingest salta a fonte em vez de falhar.
-- **Falta:** a chave do Miguel. Depois: gravar as fixtures reais em `testdata/`, escrever os testes em tabela, medir um ingest numa cópia da base (itens, p95, 0 erros, 0 mudanças na 2.ª corrida) e pôr o segredo no `daily.yml`.
-- **Onde guardar a chave:** um `kaggle.json` vai para `C:\Users\mapga\.kaggle\kaggle.json` (no WSL, `KAGGLE_CONFIG_DIR=/mnt/c/Users/mapga/.kaggle`); um token novo vai para a linha `KAGGLE_API_TOKEN=` do `.env`. No Actions usa-se o segredo `KAGGLE_API_TOKEN`.
+- **Feito a 13 dez (D60):** a chave do Miguel está em `C:\Users\mapga\.kaggle\access_token`. Há fixtures reais em `testdata/` (cortadas: sem descrições nem campos da conta) e testes em tabela de List e Normalize. O ingest numa cópia da base deu 11 itens, 0 erros, p95 404 ms e 0 mudanças na 2.ª corrida [M]. O `daily.yml` lê o segredo `KAGGLE_API_TOKEN`.
+- **Falta (Miguel):** pôr o token nos GitHub Secrets (`KAGGLE_API_TOKEN`) antes do próximo push. Por decidir: o ranking trata as equipas do Kaggle como inscritos, e o Kaggle fica com os 3 primeiros lugares (D60).
+- **Onde guardar a chave:** um `kaggle.json` vai para `C:\Users\mapga\.kaggle\kaggle.json` (no WSL, `KAGGLE_CONFIG_DIR=/mnt/c/Users/mapga/.kaggle`); um token novo vai para `C:\Users\mapga\.kaggle\access_token` (só o token) ou para `KAGGLE_API_TOKEN`. No Actions usa-se o segredo `KAGGLE_API_TOKEN`.
 
 ## T15. Fonte HackQuest (proposta, por decidir)
 

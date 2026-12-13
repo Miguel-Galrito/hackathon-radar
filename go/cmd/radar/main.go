@@ -188,7 +188,19 @@ func pick(only string) ([]sources.Source, error) {
 		if len(all) == 0 {
 			return nil, fmt.Errorf("não há fontes registadas")
 		}
-		return all, nil
+		// Uma fonte sem a configuração de que precisa (a chave do Kaggle) fica de fora
+		// desta corrida, com um aviso, em vez de a fazer falhar.
+		var out []sources.Source
+		for _, s := range all {
+			if c, ok := s.(sources.Configured); ok {
+				if ready, why := c.Configured(); !ready {
+					slog.Warn("fonte saltada: falta configuração", "source", s.Name(), "why", why)
+					continue
+				}
+			}
+			out = append(out, s)
+		}
+		return out, nil
 	}
 	var out []sources.Source
 	for _, name := range strings.Split(only, ",") {

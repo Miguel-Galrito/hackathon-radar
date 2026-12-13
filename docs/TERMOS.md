@@ -194,8 +194,8 @@ Legenda:
 - **Uso:** "You will only use the Services for your own internal, personal, non-commercial use".
 - **Proibido:** fazer "crawls, scrapes or spiders" de qualquer página ou dado, e "Copies or stores any significant portion of the Content". A AUP proíbe também "excessive crawling".
 - **Publicar:** os termos proíbem publicar ou mostrar conteúdo que não é teu sem o consentimento do dono.
-- **A API oficial:** o cliente `kaggle` (Apache 2.0) existe para listar competições com a chave pessoal de cada utilizador. Sem chave, `/api/v1/competitions/list` dá 401 (medido a 12 dez).
-- **Conclusão:** ler = cinzento, a favor, só pela API oficial, com a chave do Miguel e para uso pessoal (o ranking e a Sheet dele); são ~30 competições abertas, longe de uma "significant portion". Publicar = **proibido**: o Kaggle nunca entra no `PUBLISHABLE`.
+- **A API oficial:** o cliente `kaggle` (Apache 2.0) existe para listar competições com a chave pessoal de cada utilizador. Sem chave, `/api/v1/competitions/list` dá 401 (medido a 12 dez); com a chave do Miguel, dá 200 (13 dez). O `robots.txt` de www.kaggle.com dá 404, ou seja, sem restrições (13 dez).
+- **Conclusão:** ler = cinzento, a favor, só pela API oficial, com a chave do Miguel e para uso pessoal (o ranking e a Sheet dele); são ~30 competições abertas, longe de uma "significant portion" (22 abertas a 13 dez, 11 depois de tirar as "Getting Started"; só factos no Body, sem descrições; D60). Publicar = **proibido**: o Kaggle nunca entra no `PUBLISHABLE`.
 
 ## O que a página pública mostra (todas as fontes)
 

@@ -6,6 +6,7 @@
     radar-py site    [--db] [--out out/site]         página pública (perfil genérico)
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
+    radar-py concurrency [--db] [--no-ml]           Fase 4: concorrência prevista (D67)
     radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
 
 O caminho da base vem de --db ou de RADAR_DB (por omissão, out/radar.db na raiz).
@@ -197,6 +198,18 @@ def cmd_fx(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_concurrency(args: argparse.Namespace) -> int:
+    from radar.ml import concurrency
+
+    conn = db.connect(args.db)
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'past_events'").fetchone():
+        print(f"{args.db} sem past_events: corre `radar backfill` (Go) antes", file=sys.stderr)
+        return 2
+    events = concurrency.load_events(conn)
+    print(concurrency.format_report(concurrency.compare(events, with_ml=not args.no_ml)))
+    return 0
+
+
 def load_dotenv(path: Path = REPO / ".env") -> None:
     """Lê VAR=valor do .env da raiz (privado), sem sobrepor o ambiente."""
     if not path.exists():
@@ -244,6 +257,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("fx-update", help="taxas de câmbio do BCE")
     p.set_defaults(func=cmd_fx)
+
+    p = sub.add_parser("concurrency", help="Fase 4: concorrência prevista (D67)")
+    common(p, perfil=False)
+    p.add_argument("--no-ml", action="store_true", help="só as baselines (sem LightGBM nem MLP)")
+    p.set_defaults(func=cmd_concurrency)
 
     cli_llm.register(sub, common)
 

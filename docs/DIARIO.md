@@ -14,7 +14,7 @@ Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 - **Fontes:** Kaggle (D60) e HackQuest (D62) ligados; as stablecoins de dólar contam como USD (D62). O **Devfolio dá 403 da Cloudflare desde 13 dez**: pelas regras, não se contorna.
 
 **Onde está cada coisa:**
-- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D70 (a D71, o Zindi no histórico, pode estar a chegar). As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D71 (a D71: o histórico do Zindi não melhorou o modelo de submissões, por isso nada mudou no ranking). As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
 - **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
 - **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
 - **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).
@@ -231,4 +231,5 @@ uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --cou
 - **Juízes LLM em dois pontos novos** (Opus e Sonnet, às cegas): os 139 rejeitados (κ 0,97; 1 desacordo, decidido pelo Miguel) e 197 pares de duplicados (κ 1,00) **[M]**.
 - **Decisões do Miguel:** stablecoins de dólar = USD; HackQuest aceita 0 abertos; filtro alargado no nome; guia v3.2 aprovado; uma instituição na regra de quem participa dá `false` (2 itens do gold mudaram); as trilhas partilham o Rank; `rank-v3` adotado, com o modelo no repo público; o Zindi entra no histórico "por conta dele".
 - **Ingest de 13 dez à noite (`out/teste3.db`)** **[M]**: 30 eventos novos (Luma 20, Unstop 4, MLH 2, HackQuest 2, Hack Club 1, Topcoder 1), 0 erros fora do Devfolio (403) e do watch (NASA). Para o teste 3 há 55 eventos com texto fora do gold.
+- **Zindi no histórico (D71):** 233 competições terminadas (245 pedidos, 0 falhas, 0 mudanças na 2.ª corrida). Com elas, o modelo perde no teste temporal pré-registado (+2,64 de MAE, IC [−0,90; +6,28]), por isso o `concurrency_model.json` e o rank-v3 ficaram iguais **[M]**.
 - **Lição:** juntar as decisões no fim do DECISOES em paralelo dá conflitos em todos os merges. Um script ordena as secções por número (D60…) e resolve-os sem perder texto.

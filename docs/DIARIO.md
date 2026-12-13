@@ -4,28 +4,28 @@ O que se fez, o que se descobriu e como retomar. Escrito para quem pega no proje
 
 Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 
-## Como retomar (estado a 12 dez 2026, 23:45)
+## Como retomar (estado a 13 dez 2026, 13:30)
 
-**Num minuto:** as Fases 0–3 estão feitas, e falta só a medição única que decide a adoção.
-- **Candidato:** o prompt **x4** com a camada **pp8** (D57).
-- **Teste 2 (D58):** os 196 eventos fora do gold (Luma 165, Unstop 30, Devfolio 1) estão no gold com `split = "test2"`. Foram marcados por dois juízes LLM às cegas (κ ≥ 0,87 nos 4 campos) e os 35 desacordos foram decididos pelo Miguel. O pré-registo está no commit `7edae0a`.
-- **O que falta:** extrair o x4 em 39 itens (a quota grátis do Gemini acabou) e correr **uma vez** `radar-py finalize --db ../out/fontes-novas.db --split test2 --write --count-validated` ([TAREFAS.md](TAREFAS.md), T13).
-- **Fontes:** o dev.events está na página pública (D59). O Kaggle (T14) espera a chave e a decisão do Miguel, num ramo à parte; o HackQuest (T15) está proposto.
+**Num minuto:** as Fases 0–3 estão feitas. A medição única do teste 2 correu e **não passou**, por isso a extração com LLM não foi adotada.
+- **Resultado (D58):** o x4 + pp8 deu `is_hackathon` 98% e `eligibility` 84% (Wilson 78%) nos 196 itens do teste 2 **[M]**. A D30 pede 90% e 80%. Nada adotado; o ranking, a página e a Sheet continuam com as regras.
+- **O teste 2 está gasto.** Outra tentativa (T11, prompt x5) afina nos itens de afinação e precisa de um teste 3 novo, com pré-registo. Decide o Miguel.
+- **Fontes:** o Kaggle está ligado pela API oficial (D60): 11 competições, só no ranking e na Sheet. O dev.events está na página pública (D59). O HackQuest (T15) está proposto, à espera do OK.
 
 **Onde está cada coisa:**
-- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D59. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2; a D59 são os termos do dev.events, do HackQuest e do Kaggle.
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D60. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado.
 - **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
 - **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
 - **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).
 - **Diagrama:** [arquitetura.html](arquitetura.html), animado (abre no browser).
 
-**No git (público):** o código Go (ingest, 17 fontes) e Python (ranking, Sheet, página, extração, evals, juízes), as migrações 0001–0005, os docs, o `adopted.json` (ainda vazio) e o `Modelfile` do Ollama.
+**No git (público):** o código Go (ingest e fontes, agora com o Kaggle) e Python (ranking, Sheet, página, extração, evals, juízes), as migrações 0001–0005, os docs, o `adopted.json` (ainda vazio) e o `Modelfile` do Ollama.
 
 **Fora do git (privado), que não chega a outra máquina com `git pull`:**
 
 | O quê | Onde | Como se recria |
 |---|---|---|
 | Chave do Gemini | `.env` na raiz | copiar `.env.example` e pôr a chave |
+| Token do Kaggle | `C:\Users\mapga\.kaggle\access_token` (no WSL, `KAGGLE_CONFIG_DIR=/mnt/c/Users/mapga/.kaggle`) | kaggle.com → Settings → API → novo token |
 | Perfil pessoal | `perfil.yaml` | à mão; o modelo é `perfil.example.yaml` |
 | Bases SQLite | `out/*.db` (`fase3.db` = avaliação com o gold; `fontes-novas.db` = com o Luma global e o dev.events) | `go run ./go/cmd/radar ingest --db out/radar.db` (~7 min com o Luma global) |
 | Gold v3, juízes, decisões do Miguel | `dados/gold/` (`gold.jsonl`, cópias `gold.antes-*`, `juizes/guia-v1-v2` e `juizes/guia-v3` com os lotes e as marcações do Opus e do Sonnet, `opus_mapping.json`, `decisoes_miguel_d54.json`) | **não se recria**: copiar à mão |
@@ -42,7 +42,7 @@ uv run radar-py new-test --db ../out/fontes-novas.db [--build <pasta>]  # T13
 uv run radar-py judges-agreement|judges-merge --db ../out/fontes-novas.db --dir ../dados/gold/juizes/teste2 --prefix n [--new-test]  # D58
 uv run radar-py extract --db ../out/fontes-novas.db --providers gemini --ids ../dados/gold/teste2.txt
 uv run radar-py judges-agreement|judges-merge --db ../out/fase3.db --dir <pasta dos lotes>
-uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --count-validated   # UMA vez (D58)
+uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --count-validated   # já corrido a 13 dez (D58); não repetir
 ```
 
 **Cuidados aprendidos:**
@@ -207,3 +207,11 @@ uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --cou
 - **Extração x4 do teste 2:** 157 de 196, 0 inválidas, p95 3,4 s; a quota grátis acabou (`Retry-After` de 8,6 h) **[M]**. A medição única espera pelo resto.
 - **Descoberta:** muitos eventos do Luma com "hack" no nome são workshops, meetups ou "hack nights" sociais. Pela regra "a palavra decide" (guia v3), os dois juízes marcaram-nos como hackathon (191 de 196). Isto é uma escolha do guia, não um erro; se o ranking precisar de os separar, é uma conversa para depois do teste.
 - **Termos (D59):** o dev.events não tem termos e o FAQ convida a seguir o RSS, por isso entrou na página pública com crédito. O HackQuest só licencia uso pessoal (fica fora da página; o adaptador está proposto na T15). O Kaggle (termos lidos no browser da app, porque são só JavaScript) permite uso pessoal pela API e proíbe publicar.
+
+## 13 dez 2026: a medição única do teste 2 (falha) e o Kaggle ligado
+
+- **A espera pela quota falhou:** o processo em segundo plano que esperava pelas 08:05 morreu antes de correr. A extração correu às 13:05: 39 chamadas, 38 ok e 1 erro (repetido a seguir), 0 inválidas, p95 4,6 s. A 3.ª corrida deu 0 chamadas **[M]**.
+- **Medição única (D58):** o x4 + pp8 dá `is_hackathon` 98%, `eligibility` 84% [78%–89%], `open_to_portugal` 94%, `students_ok` 89%, `format` 88%, citações 97%, 0 inválidas, p95 3,8 s e cobertura 100% **[M]**. Falha a D30 na `eligibility`. Nada adotado e nada afinado a olhar para o teste.
+- **Kaggle (D60):** o Miguel criou um token novo e guardou-o em `~/.kaggle/access_token`, sem o pôr no chat. O pedido real obrigou a três mudanças: a API recusa `category=all` (HTTP 400), não dá `newEntrantDeadline` e devolve o `ref` como URL inteiro. Das 22 abertas, 11 são "Getting Started" permanentes e ficam de fora. Ingest numa cópia: 11 itens, 0 erros, p95 404 ms, 0 mudanças na 2.ª corrida **[M]**.
+- **Descoberta:** com o `rank-v1` atual, o Kaggle fica com os 3 primeiros lugares. O "Physical Engineering's Last Exam" (Google, $400 000, 257 equipas) tem score 71,8, contra 2,2 do 2.º **[M]**. O `participants` do Kaggle conta equipas e o prémio vai só para os primeiros, por isso o "prémio por inscrito" exagera. Não se mudou o ranking: decide o Miguel.
+- **Lição [?]:** o processo saiu com o código 4 logo depois de começar a esperar; um `sleep` de 8 h em segundo plano pode não sobreviver à sessão. Para esperar pela quota, é melhor uma tarefa agendada ou correr à mão no dia seguinte.

@@ -900,6 +900,24 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
     - `format` (16): indícios soltos sem local nem modo ("bring your laptop", "snacks provided") → null (o guia). Um sítio que é o local do evento ("in the San Francisco Bay Area", "Set in Goa") → in_person; "IIT Patna" num título e "at Northeastern" → null. Uma 1.ª ronda de submissão à distância e "Mode: Online" → remote.
   - **Gold:** 196 itens novos com `split = "test2"`; 1 141 campos com os dois juízes de acordo, 35 decididos pelo Miguel, 0 desempates do Opus, 0 falhas. Os 150 itens de afinação ficaram iguais, e o bake-off de afinação repete os números da D57 (x4+pp8: 99%, 92%, 94%). Cópia antes em `dados/gold/gold.antes-teste2.jsonl`.
   - **Extração x4 do teste 2 (1.ª corrida):** 157 chamadas, 157 ok, 0 inválidas, 0 erros, p95 3,4 s; a quota grátis acabou com 39 por fazer (`Retry-After` de 30 896 s). A medição espera pelo resto, como pré-registado.
+  - **Extração (13 dez):** a espera em segundo plano para as 08:05 morreu antes de correr, e a extração correu às 13:05. Foram 39 chamadas: 38 ok, 1 erro (repetido na corrida seguinte), 0 inválidas, p95 4,6 s. A 3.ª corrida deu 0 chamadas, com os 196 extraídos **[M]**.
+- **Resultado da medição única (13 dez, 13:11 UTC; `out/finalize-teste2.log`, privado) [M]:**
+
+| Campo (196 itens) | regras | Gemini x4 | **x4 + pp8** | D30 |
+|---|---|---|---|---|
+| `is_hackathon` | 97% | 89% | **98%** [96%–99%] | passa |
+| `eligibility` | 30% | 70% | **84%** [78%–89%] | **falha**: < 90%, Wilson 78% < 80% |
+| `eligibility.open_to_portugal` | 89% | 78% | 94% | — |
+| `eligibility.students_ok` | 33% | 89% | 89% | — |
+| `format` | 16% | 86% | 88% | — |
+| citações válidas | 100% | 97% | 97% | passa (≥ 95%) |
+| inválidas | 0% | 0% | 0% | passa |
+| p95 | — | 3 814 ms | 3 814 ms | passa (≤ 15 s) |
+| cobertura | 100% | 100% | 100% | passa |
+
+  - **Veredito: o x4 + pp8 não passa a D30.** Falha só na `eligibility`, que exige os 4 subcampos certos (`students_ok`, `open_to_portugal`, `min_age`, `partners_only`). Nada adotado: o `adopted.json` não mudou, e o ranking, a página e a Sheet continuam com as regras (o `finalize` correu-os assim: 481 itens no ranking, 91 eventos na página, Sheet em dry-run).
+  - Como pré-registado, **não se afina nada a olhar para o teste 2**. O teste 2 está gasto: uma nova tentativa precisa de um teste 3 (eventos que entrem depois de 13 dez) e de um pré-registo novo.
+  - **Nota sobre o relatório:** o cabeçalho diz "0 revistos por um humano, 196 com desacordos adjudicados por um LLM-juiz", porque o texto ainda não distingue o protocolo D58. Na verdade, os 35 desacordos foram decididos pelo Miguel. Para o mínimo de 100 contou o `--count-validated`, como pré-registado, e a regra não falhou por isso.
 
 ## D59. Termos do dev.events, do HackQuest e do Kaggle (12 dez 2026)
 

@@ -125,6 +125,9 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 
 ## T13. Passar a D30 com um teste novo (depois da D56)
 
+- **Resultado (13 dez, D58): não passou.** O x4 + pp8 deu `is_hackathon` 98%, `eligibility` **84%** (Wilson 78%), citações 97%, p95 3,8 s e cobertura 100% nos 196 itens do teste 2 **[M]**. Falha só a `eligibility`. Nada adotado, nada afinado a olhar para o teste 2.
+- **Próximo passo (decide o Miguel):** o teste 2 está gasto. Outra tentativa é a T11 (prompt x5), afinada só nos itens de afinação (os 150 e, agora, também os 196 do teste 2), mais um teste 3 com eventos que entrem depois de 13 dez e um pré-registo novo.
+
 - **Estado (12 dez, 23:30, D58):** o teste 2 está construído e marcado. São 196 itens (Luma 165, Unstop 30, Devfolio 1). Os dois juízes passam o alvo nos 4 campos, e os 35 desacordos foram decididos pelo Miguel. O gold tem agora 346 itens: 150 de afinação e 196 com `split = "test2"`. Falta extrair o x4 em 39 itens, porque a quota grátis do Gemini acabou (volta ~08:00).
 - **Para acabar** (o pré-registo está no commit `7edae0a`):
   ```bash

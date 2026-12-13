@@ -35,6 +35,9 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Ingest (Go)
+        env:
+          # Sem o segredo, o Kaggle é saltado com um aviso (D60).
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: go run ./go/cmd/radar ingest --db out/radar.db
 
       - uses: astral-sh/setup-uv@v10.4.2

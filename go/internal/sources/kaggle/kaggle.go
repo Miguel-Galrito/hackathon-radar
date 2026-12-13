@@ -20,7 +20,10 @@ import (
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/sources"
 )
 
-const name = "kaggle"
+const (
+	name           = "kaggle"
+	gettingStarted = "Getting Started"
+)
 
 // Credentials é a chave pessoal: um token novo (Bearer) ou o par antigo
 // utilizador + chave (Basic). Nunca vai para logs nem para o Body.
@@ -47,7 +50,9 @@ func (c Credentials) header() http.Header {
 var ErrNoCredentials = errors.New("kaggle: sem chave (KAGGLE_API_TOKEN, KAGGLE_USERNAME/KAGGLE_KEY, access_token ou kaggle.json)")
 
 // Source lê /api/v1/competitions/list, ordenado pelo prazo mais longe primeiro,
-// e pára na primeira página que já só tem competições fechadas.
+// e pára na primeira página que já só tem competições fechadas. As "Getting
+// Started" (Titanic e companhia) ficam de fora: são permanentes, sem prémio e
+// com prazo em 2030 (11 das 22 abertas a 13/12/2026, D60).
 type Source struct {
 	APIURL   string // por omissão https://www.kaggle.com/api/v1
 	SiteURL  string // por omissão https://www.kaggle.com
@@ -130,23 +135,22 @@ func EnvCredentials() (Credentials, error) {
 // apiItem é uma competição tal como a API a dá. Só se lê o que é facto; a
 // descrição, o userHasEntered e o userRank (dependem da conta) ficam de fora.
 type apiItem struct {
-	ID                 json.Number `json:"id"`
-	Ref                string      `json:"ref"`
-	Title              string      `json:"title"`
-	URL                string      `json:"url"`
-	OrganizationName   string      `json:"organizationName"`
-	Category           string      `json:"category"`
-	Reward             string      `json:"reward"`
-	Tags               []tag       `json:"tags"`
-	Deadline           string      `json:"deadline"`
-	EnabledDate        string      `json:"enabledDate"`
-	NewEntrantDeadline string      `json:"newEntrantDeadline"`
-	MergerDeadline     string      `json:"mergerDeadline"`
-	MaxTeamSize        *int        `json:"maxTeamSize"`
-	EvaluationMetric   string      `json:"evaluationMetric"`
-	KernelsOnly        bool        `json:"isKernelsSubmissionsOnly"`
-	SubmissionsOff     bool        `json:"submissionsDisabled"`
-	TeamCount          *int        `json:"teamCount"`
+	ID               json.Number `json:"id"`
+	Ref              string      `json:"ref"`
+	Title            string      `json:"title"`
+	URL              string      `json:"url"`
+	OrganizationName string      `json:"organizationName"`
+	Category         string      `json:"category"`
+	Reward           string      `json:"reward"`
+	Tags             []tag       `json:"tags"`
+	Deadline         string      `json:"deadline"`
+	EnabledDate      string      `json:"enabledDate"`
+	MergerDeadline   string      `json:"mergerDeadline"`
+	MaxTeamSize      *int        `json:"maxTeamSize"`
+	EvaluationMetric string      `json:"evaluationMetric"`
+	KernelsOnly      bool        `json:"isKernelsSubmissionsOnly"`
+	SubmissionsOff   bool        `json:"submissionsDisabled"`
+	TeamCount        *int        `json:"teamCount"`
 }
 
 type tag struct {
@@ -155,20 +159,19 @@ type tag struct {
 
 // body é o Raw.Body: os factos, sem o teamCount (cresce todos os dias).
 type body struct {
-	ID                 string   `json:"id"`
-	Ref                string   `json:"ref"`
-	Title              string   `json:"title"`
-	OrganizationName   string   `json:"organization_name,omitempty"`
-	Category           string   `json:"category,omitempty"`
-	Reward             string   `json:"reward,omitempty"`
-	Tags               []string `json:"tags,omitempty"`
-	Deadline           string   `json:"deadline,omitempty"`
-	EnabledDate        string   `json:"enabled_date,omitempty"`
-	NewEntrantDeadline string   `json:"new_entrant_deadline,omitempty"`
-	MergerDeadline     string   `json:"merger_deadline,omitempty"`
-	MaxTeamSize        *int     `json:"max_team_size,omitempty"`
-	EvaluationMetric   string   `json:"evaluation_metric,omitempty"`
-	KernelsOnly        bool     `json:"kernels_only,omitempty"`
+	ID               string   `json:"id"`
+	Ref              string   `json:"ref"`
+	Title            string   `json:"title"`
+	OrganizationName string   `json:"organization_name,omitempty"`
+	Category         string   `json:"category,omitempty"`
+	Reward           string   `json:"reward,omitempty"`
+	Tags             []string `json:"tags,omitempty"`
+	Deadline         string   `json:"deadline,omitempty"`
+	EnabledDate      string   `json:"enabled_date,omitempty"`
+	MergerDeadline   string   `json:"merger_deadline,omitempty"`
+	MaxTeamSize      *int     `json:"max_team_size,omitempty"`
+	EvaluationMetric string   `json:"evaluation_metric,omitempty"`
+	KernelsOnly      bool     `json:"kernels_only,omitempty"`
 }
 
 type volatile struct {
@@ -203,7 +206,10 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 				continue
 			}
 			seen[slug] = true
-			open++
+			open++ // conta para a paragem mesmo que fique de fora a seguir
+			if it.Category == gettingStarted {
+				continue
+			}
 			r, err := s.raw(slug, it)
 			if err != nil {
 				return nil, err
@@ -220,11 +226,12 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 }
 
 func (s *Source) page(ctx context.Context, c *httpx.Client, creds Credentials, page int) ([]apiItem, error) {
+	// Sem "category": a API recusa "all" (HTTP 400, "Unrecognized HostSegment
+	// enum value", 13/12/2026) e, sem ela, já dá todas as categorias.
 	q := url.Values{
-		"group":    {"general"},
-		"category": {"all"},
-		"sortBy":   {"latestDeadline"},
-		"page":     {fmt.Sprint(page)},
+		"group":  {"general"},
+		"sortBy": {"latestDeadline"},
+		"page":   {fmt.Sprint(page)},
 	}
 	u := s.APIURL + "/competitions/list?" + q.Encode()
 	resp, err := c.Get(ctx, u, creds.header())
@@ -276,8 +283,8 @@ func (s *Source) raw(slug string, it apiItem) (sources.Raw, error) {
 		ID: it.ID.String(), Ref: slug, Title: strings.TrimSpace(it.Title),
 		OrganizationName: strings.TrimSpace(it.OrganizationName), Category: it.Category,
 		Reward: strings.TrimSpace(it.Reward), Deadline: it.Deadline, EnabledDate: it.EnabledDate,
-		NewEntrantDeadline: it.NewEntrantDeadline, MergerDeadline: it.MergerDeadline,
-		MaxTeamSize: it.MaxTeamSize, EvaluationMetric: it.EvaluationMetric, KernelsOnly: it.KernelsOnly,
+		MergerDeadline: it.MergerDeadline,
+		MaxTeamSize:    it.MaxTeamSize, EvaluationMetric: it.EvaluationMetric, KernelsOnly: it.KernelsOnly,
 	}
 	for _, t := range it.Tags {
 		if n := strings.TrimSpace(t.Name); n != "" {
@@ -331,7 +338,8 @@ func (s *Source) Normalize(r sources.Raw) (model.Hackathon, error) {
 		{&h.StartsAt, b.EnabledDate},
 		{&h.EndsAt, b.Deadline},
 		{&h.SubmissionDeadline, b.Deadline},
-		{&h.RegistrationDeadline, b.NewEntrantDeadline},
+		// registration_deadline fica vazio: a API não dá o "entry deadline" e o
+		// mergerDeadline (fusão de equipas) não é a mesma coisa.
 	} {
 		if t, ok := parseTime(f.src); ok {
 			*f.dst = model.Timestamp(t)
@@ -339,7 +347,7 @@ func (s *Source) Normalize(r sources.Raw) (model.Hackathon, error) {
 			return model.Hackathon{}, fmt.Errorf("kaggle: %s: data inválida %q", b.Ref, f.src)
 		}
 	}
-	// "$50,000" é dinheiro; "Knowledge", "Kudos", "Swag" ou "Prizes" não.
+	// "50,000 Usd" é dinheiro; "Knowledge", "Kudos", "Swag" ou "3 Swag" não.
 	if amount, cur, ok := extract.Money(b.Reward); ok && cur != "" && amount > 0 {
 		h.PrizeTotal, h.PrizeCurrency = model.Ptr(amount), cur
 	}

@@ -1023,3 +1023,31 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Decisão pré-registada:** o aluno **não se adota** nesta medição, seja qual for o número: o professor não foi adotado e o desenho não é o da D35. O número decide outra coisa:
   - se o aluno ficar a ≤ 0,05 do F1 macro do x4 + pp8 nos dois campos, vale a pena rotular com o x4 os itens que entrarem depois de 13 dez (fora do gold), quando houver quota, e refazer a curva pela D35;
   - senão, a destilação fica parada até haver mais dados ou um professor adotado.
+- **Resultado (13 dez, uma corrida, `out/ml-distill.md`, privado) [M]:**
+  - **Modelo de embeddings:** o bge-small foi o escolhido, pela fidelidade ao professor (F1 macro contra o professor, média dos dois campos: 0,58 contra 0,56 do e5-small). No gold também fica à frente, mas a escolha não olhou para ele.
+  - **Curva** (bge-small, F1 macro contra o gold, média das 5 sementes, IC de bootstrap):
+
+| labels do professor | `is_hackathon` | `open_to_portugal` |
+|---|---|---|
+| 100 | 0,56 [0,49–0,65] | 0,47 [0,43–0,51] |
+| 250 | 0,63 [0,52–0,74] | 0,49 [0,44–0,54] |
+| todos (~276) | 0,65 [0,54–0,75] | 0,51 [0,45–0,56] |
+
+  - A curva ainda sobe (`is_hackathon` +7 pontos de 100 para 250, +2 de 250 para 276). A regra de paragem da D35 não chega a atuar: **acabam os itens**.
+  - **Comparação nos mesmos 346 itens** (F1 macro [IC] · exatidão):
+
+| | `is_hackathon` | `open_to_portugal` |
+|---|---|---|
+| regras (Fases 1–2) | 0,49 [0,49–0,49] · 96% | 0,42 [0,36–0,47] · 81% |
+| professor x4 | 0,84 [0,73–0,92] · 91% | 0,76 [0,69–0,82] · 83% |
+| professor x4 + pp8 | **0,94** [0,85–1,00] · 99% | **0,92** [0,86–0,97] · 97% |
+| aluno bge-small (todos) | 0,65 [0,54–0,75] · 95% | 0,51 [0,45–0,56] · 72% |
+| aluno treinado com o x4 sem camada | 0,58 [0,50–0,67] · 90% | 0,42 [0,37–0,46] · 55% |
+
+  - **O aluno fica muito longe do professor:** −0,29 em `is_hackathon` e −0,41 em `open_to_portugal`. Em `is_hackathon` acerta menos (95%) do que a regra "tudo é hackathon" (96%), mas apanha parte dos 13 que não são, e por isso o F1 macro sobe de 0,49 para 0,65. Em `open_to_portugal` a exatidão (72%) fica abaixo da das regras (81%).
+  - **Quando as fontes mudam, piora muito:** treinado com o professor nos 150 de afinação (quase todos do Unstop) e testado nos 196 do teste 2 (quase todos do Luma), dá `is_hackathon` 0,45 · 76% e `open_to_portugal` 0,33 · 52%. O professor, nos mesmos 196, dá 0,90 · 98% e 0,75 · 94%.
+  - **Um professor pior dá um aluno pior:** com o x4 sem a camada, o aluno perde 0,07 e 0,09.
+  - Porquê, em hipótese [?]: há muito poucos exemplos das classes que interessam (12 "não é hackathon" e 16 "aberto a Portugal" no professor), e a elegibilidade está numa frase de um texto longo; a média dos embeddings dos pedaços dilui-a. Os embeddings captam o tema do evento, não as regras de quem pode entrar.
+- **Latência (CPU, os dois campos, um item de cada vez) [M]:** bge-small p50 214 ms e p95 1 023 ms na corrida; numa 2.ª medição, com a máquina mais livre, p50 261 ms e p95 961 ms (`out/ml-distill-latencia.json`). O e5-small dá p50 271 ms e p95 818 ms. Quase tudo são os embeddings dos textos longos (até 8 pedaços); a regressão logística é desprezável. Em lote não ganha (195–293 ms por item no bge). É ~4 vezes menos do que o p95 do Gemini (3,8 s, D58), grátis e sem rede, mas **não são milissegundos**, que era o objetivo da T5. Carregar o modelo: 0,4–0,7 s (bge) e 4,9–8,2 s (e5).
+- **Decisão (a pré-registada):** o aluno fica a mais de 0,05 do professor nos dois campos, por isso **a destilação fica parada** até haver mais dados ou um professor adotado. Não se adota nada; o ranking não muda.
+- **O que mudaria isto:** a D35 só pode correr com labels fora do gold. Os itens novos que entram todos os dias (Fase 5) podem ser rotulados com o x4 quando houver quota, mas, ao ritmo atual, chegar aos 1 000 labels leva semanas [?]. Uma alternativa mais barata é dar ao aluno só as frases com palavras de elegibilidade, em vez do texto todo.

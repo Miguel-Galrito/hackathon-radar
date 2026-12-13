@@ -8,6 +8,7 @@ import (
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/eventbrite"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/hackathonmaxxing"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/hackclub"
+	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/hackquest"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/hackster"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/kaggle"
 	_ "github.com/Miguel-Galrito/hackathon-radar/go/internal/sources/luma"

@@ -1414,3 +1414,59 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Extração:** x5 só nos itens do teste 3 (`radar-py extract --ids`), repetida até 0 chamadas, antes da medição. Se a quota grátis acabar, continua no dia seguinte.
 - **A medição (uma só):** `radar-py finalize --split test3 --write --count-validated`, com o x5 + pp9, offline, contra o teste 3. Regra: **a D30 tal como está** (`is_hackathon` e `eligibility` com exatidão ≥ 90% e Wilson inferior ≥ 80%; citações válidas ≥ 95%; inválidas ≤ 5%; p95 ≤ 15 s; cobertura ≥ 95%; para o mínimo de 100, contam os itens marcados pelos dois juízes com os desacordos decididos pelo Miguel). A `eligibility` só conta certa com os 4 subcampos certos.
 - **Se passar:** o `adopted.json` fica com gemini, x5 e pp9, e o ranking, a página e a Sheet (com as trilhas) passam a usar as extrações. **Se falhar:** regista-se o número tal como sair, nada se adota e o teste 3 fica gasto; não se afina nada a olhar para ele.
+
+## D71. Pré-registo: o histórico do Zindi no modelo de concorrência (13 dez 2026)
+
+- **Contexto:** o modelo da D67 treinou só com o Topcoder e o Hackster, porque os termos do Zindi para ler são "cinzento, contra". O rank-v3 usa, nas competições de ML das fontes que contam pessoas (hoje, só o Zindi), a mediana 0,336 das 103 competições de ML do histórico (Topcoder Data Science), porque as árvores davam ~0,12.
+- **Decisão do Miguel (13 dez):** "Usa, por minha conta." O Zindi entra no histórico **só para o modelo**. Nunca vai para a página pública (publicar continua "cinzento, contra").
+- **Escrito e posto no git antes** do backfill do Zindi, antes de treinar e antes de ver qualquer resultado.
+
+**O que se junta:**
+- `radar backfill --source zindi`: a lista `api.zindi.world/v1/competitions?page=N&per_page=50` (todas as páginas) e, para cada competição terminada que passa os filtros, o detalhe `/v1/competitions/{id}`. O cliente `httpx` do projeto: no máximo 1 pedido/s, robots.txt, User-Agent do projeto, sem login nem cookies. Antes do backfill, mede-se a API com poucos pedidos.
+- **Cada competição:**
+  - `kind` = `ml_competition`;
+  - `registrants` ← `participations_count`;
+  - `submitters` ← `leaderboard_participations_count` (quem está no leaderboard, ou seja, quem submeteu; a medição da API confirma se conta pessoas ou equipas); `submissions` fica vazio;
+  - prémio ← `reward` com `reward_type = prize`, com o mesmo parser do ingest; `prize_count` vazio (o ingest também não o tem);
+  - datas ← `start_time` e `end_time`;
+  - `category` vazio: o ranking não sabe o tipo das competições abertas, e o modelo tem de ver o mesmo grupo no treino e no ranking (`zindi/-`).
+- **Ficam de fora:** as abertas, sem fim ou com o fim no futuro; as privadas (`is_access_restricted` ou `secret_code_required`); sem inscritos; sem `leaderboard_participations_count`.
+- **Base:** `out/hist-d71.db`, cópia da `out/hist-d67.db` (Topcoder 1 991 e Hackster 139, sem mudanças). A 2.ª corrida do backfill tem de dar 0 mudanças.
+
+**Divisão temporal:**
+- O corte é o **mesmo da D67, `2023-06-30T08:55:53Z`**, fixo (não se recalcula o quantil com o Zindi). Treino = `ends_at` antes do corte; teste = a partir dele. A validação, dentro do treino, são os últimos 20% pelo `ends_at`, como na D67.
+- **Porquê:** com o mesmo corte, o treino e o teste do Topcoder e do Hackster são os da D67. O modelo da D67 volta a treinar igual (o LightGBM é determinista), e a única diferença entre os dois modelos é o Zindi. Recalcular o quantil com o Zindi mudava o corte e, com ele, o modelo da D67.
+- **Ressalva:** a parte Topcoder + Hackster do teste já foi usada uma vez (D67). O que é novo no teste é a parte do Zindi.
+- Com menos de 30 competições do Zindi no treino ou no teste, não se mede e regista-se porquê.
+
+**Os preditores (todos treinados só com o treino):**
+- **R67 (o de hoje):** o rank-v3 tal como decide hoje. Nos hackathons, o LightGBM da D67, treinado de novo com o procedimento da D67 no treino **sem o Zindi**. Nas competições de ML, a mediana da razão das competições de ML do treino sem o Zindi (o equivalente dos 0,336 à data do corte).
+- **R71 (candidato):** o LightGBM com o mesmo procedimento da D67 (atributos, perda L1, peso = inscritos, 7/15/31 folhas, paragem na validação, volta a treinar no treino todo), treinado no treino **com o Zindi** e usado em todos os eventos, também nas competições de ML.
+- **B1 (baseline):** a mediana da razão por fonte, no treino com o Zindi. No Zindi, é a mediana do Zindi.
+- **Informativo:** as árvores da D67 em tudo, incluindo as competições de ML. No Topcoder e no Hackster, serve também para confirmar que a D67 se reproduz: MAE 8,60 nos 426 eventos da D67, com 31 folhas e 39 árvores. Se não se reproduzir, para-se e regista-se.
+- **Atributos:** os da D67. Muda uma coisa no `load_events`, antes de treinar: os prémios noutras moedas passam a USD com as taxas do BCE do `fx_rates.json`, as mesmas que o ranking usa. No Topcoder e no Hackster nada muda (só USD ou vazio).
+
+**Métrica:**
+- MAE em submissões (no Zindi, pessoas no leaderboard) e MAE relativo (Σ|erro| ÷ Σ real), no teste todo e por fonte.
+- **Nota:** o Zindi tem centenas a milhares de inscritos por competição, por isso o MAE do teste todo pesa sobretudo o Zindi. É por isso que há a guarda dos hackathons (regra A).
+
+**As regras** (bootstrap emparelhado, 2 000 reamostragens, semente 71, IC 95%):
+- **A, o modelo:** a R71 substitui o modelo da D67 (`concurrency_model.json`) só se cumprir as duas condições:
+  - MAE(R71) < MAE(R67) no teste todo, com o IC de MAE(R71) − MAE(R67) todo abaixo de 0;
+  - na parte Topcoder + Hackster do teste, o IC da mesma diferença **não** fica todo acima de 0 (juntar o Zindi não pode piorar os hackathons).
+- **B, a mediana das competições de ML (se a R71 não substituir):** nos eventos do Zindi do teste, compara-se a mediana do Zindi (B1) com a mediana de hoje (R67). Se MAE(B1) < MAE(R67), com o IC todo abaixo de 0, o rank-v3 passa a usar no Zindi a mediana do Zindi em todo o histórico, em vez dos 0,336. Senão, ficam os 0,336.
+- **C, o Zindi (se a R71 substituir):** nos eventos do Zindi do teste, se a mediana do Zindi (B1) bater a R71 com o IC todo abaixo de 0, o rank-v3 usa no Zindi a mediana do Zindi e as árvores no resto. Senão, usa as árvores também no Zindi.
+
+**O que muda no rank-v3 em cada caso:**
+
+| Caso | `concurrency_model.json` | Zindi no rank-v3 |
+|---|---|---|
+| A, sem C | o modelo final da R71, treinado com o histórico todo (Zindi incluído), com o procedimento da D67 | as árvores, como os hackathons |
+| A e C | o modelo final da R71 | a mediana do Zindi em todo o histórico |
+| B, sem A | as árvores da D67 ficam iguais; o JSON ganha a mediana do Zindi por fonte | a mediana do Zindi em todo o histórico |
+| nem A nem B | nada muda | os 0,336, como hoje |
+
+- **Nos casos com A**, a mediana das competições de ML do JSON (`ml_ratio`) passa a contar também com o Zindi. Só se usa nas competições de ML de fontes que o modelo não conhece, e hoje não há nenhuma.
+- O Kaggle não muda em nenhum caso: conta equipas.
+- **Efeito no ranking:** mede-se numa cópia (`out/teste3.db` → `out/z-rank.db`, perfil pessoal), contra o rank-v3 de hoje.
+- **Uma medição só:** `radar-py concurrency --d71` na `out/hist-d71.db`, uma vez, depois do backfill e da 2.ª corrida com 0 mudanças. Não se afina nada depois de ver o teste.

@@ -1000,9 +1000,10 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - Os 2 abertos: "2026 Bittensor Global Hackathon" (online, 17 000 USD, 405 inscritos, inscrições até 12 jan) e "Arbitrum Open House São Paulo: Online Buildathon" (online, 100 000 em USDG, 257 inscritos, até 1 mar).
   - **No ranking** (`rank-v2`, perfil pessoal, na mesma cópia): o Bittensor fica em **2.º** (score 1,55; ~15 700 €). O Arbitrum fica em 109.º com score 0, porque o prémio é só em USDG e o `prize_total` fica vazio.
 - **Página pública:** nunca (D59). O `test_site.py` garante que o `hackquest` não está no `PUBLISHABLE`.
-- **Por decidir (Miguel):**
-  - Contar as stablecoins de dólar (USDC, USDT, USDG) como USD 1:1. Mudaria também o Devfolio, que hoje as deixa de fora.
-  - Aceitar 0 abertos sem falhar o run (`EmptyOK`). Hoje só há 2 abertos, e um dia sem nenhum faz o ingest diário acabar com erro.
+- **Decidido pelo Miguel (13 dez, depois desta medição):**
+  - **As stablecoins de dólar contam como USD 1:1:** USDC, USDT, USDG, DAI, PYUSD e FDUSD, no HackQuest, no Devfolio e no câmbio do Python (as extrações da LLM). Somam-se aos USD da mesma fonte. A lista está em `extract.CurrencyCode` (Go) e em `fx.USD_STABLECOINS` (Python). Os outros tokens (ETH, SOL…) e o "Other" continuam de fora. Com isto, o Arbitrum São Paulo passa a ter 100 000 USD (55 000 + 15 000 + 30 000 USDG, na fixture).
+  - **O HackQuest aceita 0 abertos** (`EmptyOK`): um dia sem nenhum não falha o run. Uma página com a estrutura mudada continua a falhar com erro no parser, por isso o 0 não esconde uma página partida.
+  - As linhas acima sobre "só fiat" e "não implementa `EmptyOK`" descrevem a primeira versão; o código já segue estas decisões (testes `TestPrizeTotal` e `TestIngestIdempotentAndEmpty`).
 
 ## D64. Fase 5: cron diário, base guardada na cache do Actions (cifrada) e página de saúde (T8, 13 dez 2026)
 

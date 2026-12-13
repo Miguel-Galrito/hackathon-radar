@@ -250,7 +250,9 @@ func TestPrizeTotal(t *testing.T) {
 		{"vazio", `{}`, nil, ""},
 		{"zero", `{"INR":0}`, model.Ptr(int64(0)), "INR"},
 		{"duas moedas com valor", `{"USD":500,"INR":40000}`, nil, ""},
-		{"cripto fica de fora", `{"USDC":5000,"USD":100}`, model.Ptr(int64(100)), "USD"},
+		{"stablecoin de dólar soma-se aos USD", `{"USDC":5000,"USD":100}`, model.Ptr(int64(5100)), "USD"},
+		{"só stablecoins", `{"USDT":250,"DAI":50}`, model.Ptr(int64(300)), "USD"},
+		{"stablecoin e outra moeda: não se soma", `{"USDC":5000,"INR":40000}`, nil, ""},
 		{"só cripto", `{"ETH":2}`, nil, ""},
 	}
 	for _, tt := range tests {

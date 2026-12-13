@@ -44,7 +44,7 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 - `format` ← `is_hybrid` dá hybrid, `is_online` dá remote, senão in_person.
 - `location` ← `city, state, country`, só quando não é remoto; `country_code` ← `country`, convertido de nome para ISO.
 - `starts_at`, `ends_at` ← `starts_at`, `ends_at`; `registration_deadline` ← `hackathon_setting.reg_ends_at`.
-- `prize_total`, `prize_currency` ← `/prizesAggregate`, só com uma moeda fiat.
+- `prize_total`, `prize_currency` ← `/prizesAggregate`, só com uma moeda fiat; as stablecoins de dólar (USDC, USDT…) contam como USD 1:1 e somam-se aos USD (D62).
 - `team_min` ← `team_min`; `team_max` ← `team_size`; `themes` ← `themes[].name`; `participants` ← `participants_count`.
 
 **unstop** (`kind=hackathon`; filtro `LooksLikeHackathon(título, descrição)`)
@@ -117,7 +117,7 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 - `source_id` ← `id` (UUID); `name` ← `name`; `url` ← `https://www.hackquest.io/hackathons/{alias}`; `organizers` ← `info.host`.
 - `format` ← `info.mode` (`ONLINE` → remote, `HYBRID` → hybrid, `OFFLINE` → in_person [?], outro → vazio); `location` ← `info.address`, só quando não é remoto. Sem `country_code` (a morada não traz o país).
 - `starts_at` ← `timeline.submissionOpen` (ou `registrationOpen`); `ends_at` e `submission_deadline` ← `timeline.submissionClose`; `registration_deadline` ← `timeline.registrationClose`. O `rewardTime` (anúncio dos vencedores) fica só no bruto.
-- `prize_total`, `prize_currency` ← soma de `rewards[].totalRewards` por moeda, **só fiat ISO 4217** e só com uma moeda. USDC, USDG e outras stablecoins, tokens e "Other" (créditos, viagens) ficam de fora, como no Devfolio. O `totalRewards` do hackathon soma tudo isso e não se usa.
+- `prize_total`, `prize_currency` ← soma de `rewards[].totalRewards` por moeda, só fiat ISO 4217 **e as stablecoins de dólar (USDC, USDT, USDG, DAI, PYUSD, FDUSD) como USD 1:1** (D62), e só com uma moeda. Os outros tokens e "Other" (créditos, viagens) ficam de fora, como no Devfolio. O `totalRewards` do hackathon soma tudo isso e não se usa.
 - `themes` ← `ecosystem[].type` + `info.teachStack`, sem "All"; `source_status` ← `currentStatus` sem os `USER_*`, separados por vírgulas (ex.: `REGISTER,SUBMIT,VOTE_NOT_OPEN`).
 - `participants` ← `participants` (vai no `Volatile`).
 - Sem equipa nem elegibilidade (a fonte não os dá). Nunca entra na página pública (termos, D59).

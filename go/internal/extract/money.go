@@ -95,3 +95,19 @@ func LooksLikeHackathon(texts ...string) bool {
 	}
 	return false
 }
+
+// usdStablecoins são as stablecoins de dólar que contam como USD 1:1 (decisão do
+// Miguel, 13/12/2026, D62). Os outros tokens (ETH, SOL…) continuam de fora.
+var usdStablecoins = map[string]bool{
+	"USDC": true, "USDT": true, "USDG": true, "DAI": true, "PYUSD": true, "FDUSD": true,
+}
+
+// CurrencyCode normaliza um código de moeda: maiúsculas, sem espaços, e as
+// stablecoins de dólar passam a "USD".
+func CurrencyCode(code string) string {
+	c := strings.ToUpper(strings.TrimSpace(code))
+	if usdStablecoins[c] {
+		return "USD"
+	}
+	return c
+}

@@ -104,3 +104,14 @@ func TestLooksLikeHackathon(t *testing.T) {
 		}
 	}
 }
+
+func TestCurrencyCode(t *testing.T) {
+	for in, want := range map[string]string{
+		"usd": "USD", " USDC ": "USD", "USDT": "USD", "USDG": "USD", "DAI": "USD",
+		"EUR": "EUR", "ETH": "ETH", "Other": "OTHER", "": "",
+	} {
+		if got := CurrencyCode(in); got != want {
+			t.Errorf("CurrencyCode(%q) = %q, quero %q", in, got, want)
+		}
+	}
+}

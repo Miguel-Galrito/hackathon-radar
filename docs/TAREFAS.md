@@ -111,11 +111,21 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Como:** no PC onde correu a T9, copiar `out/fase3.db` para a pen; aqui, guardar a atual como `out/fase3.antes-t9.db` e pôr a da pen no lugar. Depois, `radar-py bakeoff --providers gemini --prompt-version x3 --offline --split test` tem de dar a cobertura de 100% e os números da D45.
 - **De vez:** a Fase 5 prevê guardar o estado no git (snapshots) ou num armazenamento privado; até lá, há uma só base "dona" e as outras copiam-na.
 
-## T11. Eventos com várias trilhas (ideia do Miguel, 10 dez)
+## T11. Eventos com várias trilhas e o prompt x5 (ideia do Miguel, 10 dez) — candidato pronto a 13 dez (D68)
 
 - **Exemplo:** o Nova AI Night tem duas trilhas: Builder (equipas até 4, das 12:00 às 22:00, constrói-se) e Hacker (sozinho ou em equipas de 2–3, das 19:00 às 22:00, sem construir). Para o Miguel são dois eventos diferentes.
-- **Hoje:** cada página é um item; o gold marca a trilha principal (Builder: "Join a team of up to 4").
-- **Como:** um campo `tracks[]` num prompt x4 (nome, equipa, horas, o que se faz), e a Sheet com uma linha por trilha. Obriga a extrair tudo outra vez (~1 M tokens, 0 €), por isso fica para depois da adoção.
+- **Feito a 13 dez (D68), no ramo da T11:**
+  - o esquema tem `tracks.items[]` (nome, equipa, horas, formato, o que se faz, citação) e `eligibility.students_quote` (a prova própria do `students_ok`);
+  - o prompt x5 (o x4 + as trilhas + as regras de elegibilidade afinadas nos erros do x4 nos 346 itens de afinação) e a camada pp9, agora as versões por omissão (`extract`, `bakeoff`, `finalize`);
+  - a Sheet mostra uma linha por trilha quando há ≥ 2: a 1.ª fica com o link do evento (e com U e V), as outras com `#trilha-<nome>`. O Rank é do evento. A decisão de uma trilha conta para o evento, e uma recusa só tira o evento se todas as trilhas decididas a derem;
+  - o guia ganhou a secção v3.2 (trilhas e exemplos de elegibilidade das decisões da D58), **por aprovar pelo Miguel**.
+- **Medido (afinação, não é adoção) [M]:** x5 extraído nos 346 itens (0 por fazer; 2.ª corrida com 0 chamadas). Nos 346: `eligibility` 88% (x4 + pp8) → **94% [91–96]** (x5 + pp9), +6,1 pp [+2,6; +9,5] pareado; `is_hackathon` 99% → 99%. Nos 196 do teste 2 (agora afinação): 84% → 93%. Trilhas: o x5 deu-as em 28 itens; depois da pp9 fica só o Nova AI Night (as outras 27 eram temas, público ou casos sem regras diferentes).
+- **Falta:**
+  1. o Miguel aprova (ou corrige) a secção v3.2 do guia e a dúvida "UC Berkeley" (D68);
+  2. o commit do pré-registo do teste 3 (rascunho no fim da D68), **antes** de construir o teste 3;
+  3. o `--split test3` no código (`bakeoff`, `finalize`, `review`, `judges-merge`), com o `--split all` a excluir o `test3`;
+  4. um ingest novo, o teste 3 (`radar-py new-test`), os dois juízes com o guia v3.2, as decisões do Miguel e a medição única do x5 + pp9;
+  5. depois, se o x5 for adotado: medir a revocação das trilhas (hoje só a precisão, 1 de 1) e, se o Miguel quiser, um Rank por trilha (horas diferentes; mexe no `rank.py`).
 
 ## T12. Revisão rápida do teste (precisa do Miguel, ~45 min, pode ser às partes)
 

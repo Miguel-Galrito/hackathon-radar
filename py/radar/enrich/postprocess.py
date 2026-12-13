@@ -172,13 +172,15 @@ def _false_has_evidence_v2(quote: str, text: str | None = None) -> bool:
 _STUDENT_CUE = re.compile(
     r"(\bstudents?\b|\bstudent-|étudiant|estudiant|estudante|studierend|studente|öğrenci|"
     r"\bundergrad|\bpostgrad|\bgraduates?\b|\bfreshers?\b|\bcolleges?\b|universit|"
-    r"\bcampus\b|\bschools?\b|\bacadem|\balumni\b|\bpupils?\b|\blearners?\b|"
+    r"\bcampus\b|\bschool\w*|\bacadem|\balumni\b|\bpupils?\b|\blearners?\b|"
     r"inter-?college|\bb\.?tech\b|\bclass \d+|学生|學生|학생|大学|大學|"
-    r"\banyone\b|\beveryone\b|\beverybody\b|open to all|open for all|any and all|"
+    r"\banyone\b|\beveryone\b|\beverybody\b|open to all|open for all|any and all|\bfor all\b|"
     r"\ball (?:are )?welcome|\ball [\w ,/&-]{0,80}\bwelcome\b|all backgrounds|"
     r"any background|whatever your|regardless of|"
     r"(?:skill|experience) levels?|all levels|\bbeginners?\b|\bnewbies?\b|\brookies?\b|"
-    r"first[- ]tim\w*|\bnovices?\b|no (?:prior )?(?:coding |technical |programming |hacking )?"
+    r"first[- ]tim\w*|\bfirst hackathon|\byour (?:very )?first\b|\bbudding\b|"
+    r"(?:non|not)[- ]technical|\bnovices?\b|"
+    r"no (?:prior )?(?:coding |technical |programming |hacking )?"
     r"experience|herkes|\btodos\b|\btodas\b|\btous\b|\btoutes\b|cualquier|qualquer|"
     r"chiunque|\bjede[rn]?\b|所有|都歡迎)",
     re.I,
@@ -278,9 +280,12 @@ _HACK_WORDS = r"(?:hack|buildathon|datathon|makeathon|game ?jam)"
 
 # ── Trilhas (pp9, D68) ────────────────────────────────────────────────────────
 
-# O público não é uma forma de participar; temas com as mesmas regras não são trilhas.
+# O público e quem ajuda (voluntários, mentores, júri) não competem: não são trilhas. Temas
+# com as mesmas regras também não.
 _AUDIENCE = re.compile(
-    r"\b(audience|spectators?|attendees?|viewers?|guests?|p[uú]blico|plateia|assist\w+)\b", re.I
+    r"\b(audience|spectators?|attendees?|viewers?|guests?|volunteers?|mentors?|judges?|"
+    r"speakers?|sponsors?|staff|p[uú]blico|plateia|assist\w+|volunt[aá]ri\w+|j[uú]ri)\b",
+    re.I,
 )
 
 

@@ -599,6 +599,11 @@ def test_false_v2_still_needs_cue_and_place(quote: str) -> None:
         ("All skill levels are welcome. No coding experience is required.", True),
         ("Whether you're a newbie or a pro, come build.", True),
         ("Whether you're a first-time hacker or an experienced developer.", True),
+        ("Whether this is your first hackathon or you've built projects before.", True),
+        ("150 seats for high schoolers, researchers, and solo builders.", True),
+        ("I'm not technical. Can I come? Yes.", True),
+        ("for all to come!", True),
+        ("Whether you're an experienced game developer or creating your very first game.", True),
         ("Tous les étudiants intéressés.", True),
         ("IT領域（エンジニアやデザイナー、学生）", True),
     ],
@@ -644,6 +649,9 @@ def test_tracks_need_two_with_different_rules() -> None:
     assert [t.name for t in out.tracks.items] == ["Builder", "Hacker"] and not ch
     # O público sai; sobra uma trilha, e uma só não é trilha.
     out, _ = run(_tracks(builder, {"name": "Audience"}), rule="tracks_need_distinct_rules")
+    assert out.tracks.items == []
+    out, _ = run(_tracks({"name": "Hacker", "team_max": 4, "hours": 7}, {"name": "Volunteer"}),
+                 rule="tracks_need_distinct_rules")  # fmt: skip
     assert out.tracks.items == []
     # Temas com as mesmas regras ("Track 1", "Track 2") não são trilhas.
     themes = [{"name": f"Track {i}", "team_min": 1, "team_max": 3, "hours": 24} for i in (1, 2)]

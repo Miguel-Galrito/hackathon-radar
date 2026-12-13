@@ -19,6 +19,9 @@ import httpx
 RATES_PATH = Path(__file__).with_name("fx_rates.json")
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 USER_AGENT = "hackathon-radar/0.1 (+https://github.com/Miguel-Galrito/hackathon-radar)"
+# Stablecoins de dólar que contam como USD 1:1 (D62, decisão do Miguel; a mesma
+# lista do Go em go/internal/extract/money.go). Os outros tokens ficam sem câmbio.
+USD_STABLECOINS = frozenset({"USDC", "USDT", "USDG", "DAI", "PYUSD", "FDUSD"})
 
 
 @dataclass(frozen=True)
@@ -29,7 +32,9 @@ class Rates:
     def to_eur(self, amount: float, currency: str | None) -> float | None:
         if currency is None:
             return None
-        c = currency.upper()
+        c = currency.strip().upper()
+        if c in USD_STABLECOINS:
+            c = "USD"
         if c == "EUR":
             return float(amount)
         rate = self.per_eur.get(c)

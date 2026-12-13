@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Miguel-Galrito/hackathon-radar/go/internal/extract"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/httpx"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/model"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/sources"
@@ -35,6 +36,12 @@ func New() *Source {
 }
 
 func init() { sources.Register(New()) }
+
+// AllowEmpty implementa sources.EmptyOK: o HackQuest tem poucos ativos (2 a
+// 13/12/2026), e um dia sem nenhum aberto é normal (decisão do Miguel, D62). Se a
+// estrutura da página mudar, o parser falha com erro, por isso 0 itens não
+// esconde uma página partida.
+func (s *Source) AllowEmpty() bool { return true }
 
 // Name implementa sources.Source.
 func (s *Source) Name() string { return name }
@@ -145,8 +152,7 @@ type volatile struct {
 
 // List lê a lista de ativos, fica com os que ainda aceitam inscrições e junta a
 // página de cada um. Uma página que falhe tira só esse hackathon; se falharem
-// todas, é erro. Sem nenhum aberto, devolve 0 itens e a guarda do ingest falha o
-// run (a fonte não implementa sources.EmptyOK).
+// todas, é erro. Sem nenhum aberto, devolve 0 itens e o run fica ok (AllowEmpty).
 func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, error) {
 	now := s.Now()
 	active, err := s.active(ctx, c)
@@ -436,14 +442,14 @@ func format(mode string) model.Format {
 	return model.FormatUnknown
 }
 
-// prizeTotal soma os prémios por moeda e só conta dinheiro fiat (ISO 4217),
-// como no Devfolio: stablecoins (USDC, USDG, USDT…), tokens e "Other" (créditos,
-// viagens) ficam de fora. Com duas moedas fiat com valor não se soma nada: não
-// há câmbio no ingest.
+// prizeTotal soma os prémios por moeda e só conta dinheiro: fiat (ISO 4217) e as
+// stablecoins de dólar (USDC, USDG, USDT…), que contam como USD 1:1 (D62). Os
+// outros tokens e "Other" (créditos, viagens) ficam de fora. Com duas moedas com
+// valor não se soma nada: não há câmbio no ingest.
 func prizeTotal(rs []reward) (*int64, string) {
 	sums := map[string]float64{}
 	for _, r := range rs {
-		code := strings.ToUpper(strings.TrimSpace(r.Currency))
+		code := extract.CurrencyCode(r.Currency)
 		if !fiat[code] {
 			continue
 		}

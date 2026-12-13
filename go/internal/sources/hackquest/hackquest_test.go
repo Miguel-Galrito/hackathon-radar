@@ -196,12 +196,13 @@ func TestNormalize(t *testing.T) {
 			orgs: []string{"Federation"}, themes: []string{"Federation"},
 			starts: "2026-11-26T16:00:00Z", ends: "2027-01-12T15:59:00Z", reg: "2027-01-12T15:59:00Z",
 			prize: model.Ptr(int64(17_000)), cur: "USD", participants: 404, status: "REGISTER,SUBMIT,VOTE_NOT_OPEN"},
-		// Prémios só em USDG (stablecoin): não é fiat, o prémio fica vazio. Começa
+		// Prémios só em USDG (stablecoin de dólar): contam como USD 1:1 (D62). Começa
 		// na abertura das submissões (8 fev), não na das inscrições (2 nov).
 		aliasArbitrum: {id: idArbitrum, name: "Arbitrum Open House São Paulo: Online Buildathon",
 			url: "https://www.hackquest.io/hackathons/" + aliasArbitrum, format: model.FormatRemote,
 			orgs: []string{"Arbitrum Foundation"}, themes: []string{"Arbitrum", "Solidity", "Rust"},
 			starts: "2027-02-08T03:01:00Z", ends: "2027-03-01T02:59:00Z", reg: "2027-03-01T02:59:00Z",
+			prize: model.Ptr(int64(100_000)), cur: "USD",
 			participants: 257, status: "REGISTER,SUBMIT_NOT_OPEN,VOTE_NOT_OPEN"},
 		// Híbrido com morada. USD: 10 000 + 10 000 + 10 000 + 2 000 + 10 000; os
 		// 130 000 em "Other" (créditos AWS, viagens) ficam de fora.
@@ -431,7 +432,9 @@ func TestPrizeTotal(t *testing.T) {
 		cur  string
 	}{
 		{"só USD", []reward{{Currency: "USD", Amount: "1500"}, {Currency: "USD", Amount: "1000.4"}}, model.Ptr(int64(2500)), "USD"},
-		{"stablecoins não são fiat", []reward{{Currency: "USDC", Amount: "70000"}, {Currency: "USDT", Amount: "5"}}, nil, ""},
+		{"stablecoins de dólar contam como USD", []reward{{Currency: "USDC", Amount: "70000"}, {Currency: "USDT", Amount: "5"}}, model.Ptr(int64(70_005)), "USD"},
+		{"USD e USDG somam-se", []reward{{Currency: "USD", Amount: "100"}, {Currency: "usdg", Amount: "50"}}, model.Ptr(int64(150)), "USD"},
+		{"outros tokens ficam de fora", []reward{{Currency: "ETH", Amount: "3"}}, nil, ""},
 		{"Other fica de fora", []reward{{Currency: "Other", Amount: "120000"}, {Currency: "usd", Amount: "10"}}, model.Ptr(int64(10)), "USD"},
 		{"duas moedas fiat: não se soma", []reward{{Currency: "USD", Amount: "10"}, {Currency: "EUR", Amount: "10"}}, nil, ""},
 		{"zero e inválido", []reward{{Currency: "USD", Amount: "0"}, {Currency: "USD", Amount: ""}}, nil, ""},
@@ -458,11 +461,11 @@ func TestFormat(t *testing.T) {
 	}
 }
 
-// A fonte não implementa sources.EmptyOK: 0 abertos falha o run pela guarda.
+// A fonte implementa sources.EmptyOK: um dia com 0 abertos não falha o run (D62).
 // Corre o ingest de ponta a ponta sobre as fixtures, numa base temporária.
-func TestIngestIdempotentAndEmptyGuard(t *testing.T) {
-	if _, ok := any(New()).(sources.EmptyOK); ok {
-		t.Fatal("o hackquest não pode aceitar 0 itens (sources.EmptyOK)")
+func TestIngestIdempotentAndEmpty(t *testing.T) {
+	if e, ok := any(New()).(sources.EmptyOK); !ok || !e.AllowEmpty() {
+		t.Fatal("o hackquest tem de aceitar 0 itens (sources.EmptyOK)")
 	}
 	ctx := context.Background()
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "radar.db"))
@@ -481,7 +484,7 @@ func TestIngestIdempotentAndEmptyGuard(t *testing.T) {
 	}{
 		{fixedNow, runs.Result{Status: runs.StatusOK, ItemsSeen: 2, ItemsNew: 2}},
 		{fixedNow, runs.Result{Status: runs.StatusOK, ItemsSeen: 2, ItemsUnchanged: 2}},
-		{time.Date(2027, 3, 5, 0, 0, 0, 0, time.UTC), runs.Result{Status: runs.StatusGuardFailed}},
+		{time.Date(2027, 3, 5, 0, 0, 0, 0, time.UTC), runs.Result{Status: runs.StatusOK}},
 	}
 	for i, st := range steps {
 		got, err := ingest.Run(ctx, db, newTestSource(srv.URL, st.now), sourcetest.Client(), fmt.Sprintf("run%d", i), cfg)

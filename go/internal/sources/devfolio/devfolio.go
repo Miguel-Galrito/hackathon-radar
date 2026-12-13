@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Miguel-Galrito/hackathon-radar/go/internal/extract"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/httpx"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/model"
 	"github.com/Miguel-Galrito/hackathon-radar/go/internal/sources"
@@ -289,41 +290,41 @@ func (s *Source) Normalize(r sources.Raw) (model.Hackathon, error) {
 	return h, nil
 }
 
-// prizeTotal lê o agregado {"MOEDA": soma}. Com uma só moeda com valor (ou uma
-// só moeda a zero), devolve essa. Com duas moedas com valor não se soma nada:
-// não há câmbio no ingest, e a soma fica por preencher.
+// prizeTotal lê o agregado {"MOEDA": soma}. As stablecoins de dólar (USDC,
+// USDT…) contam como USD 1:1 e somam-se aos USD (D62). Com uma só moeda com valor
+// (ou uma só moeda a zero), devolve essa. Com duas moedas com valor não se soma
+// nada: não há câmbio no ingest, e a soma fica por preencher.
 func prizeTotal(agg map[string]json.Number) (*int64, string) {
-	type entry struct {
-		code   string
-		amount float64
-	}
-	var all []entry
+	sums := map[string]float64{}
 	for code, n := range agg {
 		v, err := n.Float64()
+		code = extract.CurrencyCode(code)
 		if err != nil || v < 0 || !fiat[code] {
 			continue
 		}
-		all = append(all, entry{code, v})
+		sums[code] += v
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].code < all[j].code })
-	var nonZero []entry
-	for _, e := range all {
-		if e.amount > 0 {
-			nonZero = append(nonZero, e)
+	var codes, nonZero []string
+	for code, v := range sums {
+		codes = append(codes, code)
+		if v > 0 {
+			nonZero = append(nonZero, code)
 		}
 	}
+	sort.Strings(nonZero)
 	switch {
 	case len(nonZero) == 1:
-		return model.Ptr(int64(math.Round(nonZero[0].amount))), nonZero[0].code
-	case len(nonZero) == 0 && len(all) == 1:
-		return model.Ptr(int64(0)), all[0].code
+		return model.Ptr(int64(math.Round(sums[nonZero[0]]))), nonZero[0]
+	case len(nonZero) == 0 && len(codes) == 1:
+		return model.Ptr(int64(0)), codes[0]
 	default:
 		return nil, ""
 	}
 }
 
 // fiat são os códigos ISO 4217 aceites. O Devfolio também tem prémios em
-// cripto (USDC, ETH…), que não são moedas ISO e ficam de fora do total.
+// cripto (ETH…), que ficam de fora do total; as stablecoins de dólar entram como
+// USD (extract.CurrencyCode).
 var fiat = map[string]bool{
 	"USD": true, "EUR": true, "INR": true, "GBP": true, "CAD": true, "AUD": true,
 	"SGD": true, "JPY": true, "CHF": true, "BRL": true, "AED": true, "THB": true,

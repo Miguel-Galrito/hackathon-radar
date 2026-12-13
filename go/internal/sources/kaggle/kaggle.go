@@ -44,7 +44,7 @@ func (c Credentials) header() http.Header {
 }
 
 // ErrNoCredentials: não há chave em nenhum dos sítios onde o cliente oficial a procura.
-var ErrNoCredentials = errors.New("kaggle: sem chave (KAGGLE_API_TOKEN, KAGGLE_USERNAME/KAGGLE_KEY ou kaggle.json)")
+var ErrNoCredentials = errors.New("kaggle: sem chave (KAGGLE_API_TOKEN, KAGGLE_USERNAME/KAGGLE_KEY, access_token ou kaggle.json)")
 
 // Source lê /api/v1/competitions/list, ordenado pelo prazo mais longe primeiro,
 // e pára na primeira página que já só tem competições fechadas.
@@ -81,8 +81,9 @@ func (s *Source) Configured() (bool, string) {
 	return true, ""
 }
 
-// EnvCredentials procura a chave pela ordem do cliente oficial: KAGGLE_API_TOKEN,
-// KAGGLE_USERNAME + KAGGLE_KEY, e o kaggle.json em $KAGGLE_CONFIG_DIR ou ~/.kaggle.
+// EnvCredentials procura a chave por esta ordem: KAGGLE_API_TOKEN, KAGGLE_USERNAME
+// + KAGGLE_KEY, e depois, em $KAGGLE_CONFIG_DIR ou ~/.kaggle, o ficheiro
+// access_token (só o token novo) e o kaggle.json (par antigo).
 func EnvCredentials() (Credentials, error) {
 	if t := strings.TrimSpace(os.Getenv("KAGGLE_API_TOKEN")); t != "" {
 		return Credentials{Token: t}, nil
@@ -101,6 +102,11 @@ func EnvCredentials() (Credentials, error) {
 			return Credentials{}, ErrNoCredentials
 		}
 		dir = filepath.Join(home, ".kaggle")
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "access_token")); err == nil {
+		if t := strings.TrimSpace(string(b)); t != "" {
+			return Credentials{Token: t}, nil
+		}
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "kaggle.json"))
 	if err != nil {

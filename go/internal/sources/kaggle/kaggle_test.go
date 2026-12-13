@@ -30,6 +30,7 @@ func TestEnvCredentials(t *testing.T) {
 		name    string
 		env     map[string]string
 		json    string // conteúdo do kaggle.json ("" = não existe)
+		token   string // conteúdo do access_token ("" = não existe)
 		want    Credentials
 		wantErr error
 	}{
@@ -44,6 +45,11 @@ func TestEnvCredentials(t *testing.T) {
 			want: Credentials{Username: "u", Key: "k"}},
 		{name: "o token ganha ao ficheiro", env: map[string]string{"KAGGLE_API_TOKEN": "t"},
 			json: `{"username":"u","key":"k"}`, want: Credentials{Token: "t"}},
+		{name: "access_token", token: "KGAT_f\n", want: Credentials{Token: "KGAT_f"}},
+		{name: "access_token ganha ao kaggle.json", token: "KGAT_f",
+			json: `{"username":"u","key":"k"}`, want: Credentials{Token: "KGAT_f"}},
+		{name: "access_token vazio cai no kaggle.json", token: "  \n",
+			json: `{"username":"u","key":"k"}`, want: Credentials{Username: "u", Key: "k"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -51,12 +57,15 @@ func TestEnvCredentials(t *testing.T) {
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
-			if tt.json != "" {
-				dir := t.TempDir()
-				if err := os.WriteFile(filepath.Join(dir, "kaggle.json"), []byte(tt.json), 0o600); err != nil {
+			dir := t.TempDir()
+			t.Setenv("KAGGLE_CONFIG_DIR", dir)
+			for file, body := range map[string]string{"kaggle.json": tt.json, "access_token": tt.token} {
+				if body == "" {
+					continue
+				}
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				t.Setenv("KAGGLE_CONFIG_DIR", dir)
 			}
 			got, err := EnvCredentials()
 			if !errors.Is(err, tt.wantErr) {

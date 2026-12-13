@@ -11,6 +11,7 @@
 // Ler = cinzento, a favor (API oficial, uso pessoal); Publicar = proibido.
 //
 // Chave: KAGGLE_API_TOKEN (token novo, Bearer), ou KAGGLE_USERNAME e KAGGLE_KEY,
-// ou o kaggle.json em $KAGGLE_CONFIG_DIR ou ~/.kaggle (chave antiga, Basic).
+// ou, em $KAGGLE_CONFIG_DIR ou ~/.kaggle, o ficheiro access_token (token novo) ou
+// o kaggle.json (chave antiga, Basic).
 // Sem chave, o ingest de todas as fontes salta o Kaggle com um aviso.
 package kaggle

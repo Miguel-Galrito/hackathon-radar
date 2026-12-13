@@ -1054,6 +1054,13 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - A pasta chama-se `rejeitados`, e o juiz vê o caminho: a ocultação da origem é parcial.
   - Os 139 são a população desta corrida, não uma amostra. O IC de Wilson diz quanto a fração pode variar de uma corrida para outra, com outros eventos.
 
+- **Resultado (13 dez, depois dos juízes) [M]:**
+  - **Acordo Opus × Sonnet:** 138/139 (99%), κ 0,97, AC1 0,99 (categoria dominante 86%, conta o AC1). O `kind` é igual em 128/139. O único desacordo (r093, "AWS Winter League 2026": Opus hackathon pela regra 3, Sonnet competição) foi decidido pelo Miguel: **hackathon** (`decisoes_miguel.json`, privado).
+  - **Rejeitados que afinal são hackathons:** **20/139 = 14% [10%–21%]**: Luma 13/86 (15% [9%–24%]), Unstop 7/53 (13% [7%–25%]). Todos pela regra `no_hack_term`.
+  - **Revocação do filtro** (A·p / (A·p + R·f), com o p do gold v3; aproximação [?] porque o p é de outra corrida): Luma 170·162/165 = 166,9 contra 13 → **93%**; Unstop 148·146/152 = 142,2 contra 7 → **95%**; no total, **94%**. O filtro deita fora ~20 hackathons por corrida.
+  - **Onde falha:** 7 dos 20 têm "hack" no nome numa forma que a lista de termos não apanha (Mango Hacks, Cove Hacks, Hack Michigan, Open Hack, Physical AI Hack, Hack the Human Tour, Hack West Chester); 6 têm um sufixo "-athon"/"-thon" (Scetathon, IP-A-THON, Rabinjathon, Shipathon, Ralphthon, Build-a-Thon); os outros 7 são desafios de construir e submeter sem a palavra (regra 3), como o AWS Winter League. Alargar a lista de termos muda o que entra em `hackathons`: é uma decisão nova do Miguel, e esta medição serve de referência para a comparar.
+  - Relatório: `out/rejeitados-d63.md` (privado).
+
 ## D64. Fase 5: cron diário, base guardada na cache do Actions (cifrada) e página de saúde (T8, 13 dez 2026)
 
 - **Problema (D29):** no Actions, a base é nova em cada run. As guardas de 0 itens e do triplo (D14) nunca disparam, o 2.º run não prova a idempotência, e o histórico de `runs` e de `decisions` perde-se. Um cron diário só faz sentido com a base guardada entre runs.

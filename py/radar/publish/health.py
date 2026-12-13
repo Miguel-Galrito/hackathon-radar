@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from html import escape
 
-from radar.text import LISBON, fmt_day, parse_when
+from radar.text import LISBON, fmt_day, local_day, parse_when
 
 STALE_RUNNING = timedelta(hours=2)  # o ingest todo demora ~7 min (D60)
 SILENT_AFTER = timedelta(hours=36)  # o cron é diário: 36 h = um dia falhado e mais uma folga
@@ -434,7 +434,7 @@ def render(h: Health) -> str:
         summary = (
             f"Última execução: {escape(fmt_when(h.last_execution))} (Lisboa). "
             f"Histórico na base: {_n(h.total_runs)} runs de fontes em "
-            f"{_n(h.total_executions)} execuções, desde {escape(fmt_day(h.first_run.date()))}."
+            f"{_n(h.total_executions)} execuções, desde {escape(fmt_day(local_day(h.first_run)))}."
         )
     else:
         summary = "Ainda não há runs na base."

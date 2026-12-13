@@ -974,3 +974,37 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
   - Continua em 1.º o "Physical Engineering's Last Exam" (Google, $400 000): 257 equipas hoje, ~435 no prazo, ~424 € por pessoa numa equipa de 2, com o fator CV 2 da Google. A fórmula dá-o assim porque o prémio por equipa é mesmo ~20 vezes o dos outros; o que lhe falta é a probabilidade de ganhar, que depende da habilidade (Fase 4).
   - Os itens das outras fontes não mudam de score (teste `test_people_sources_unchanged_and_medians_skip_teams`).
+
+## D67. Concorrência prevista: histórico de eventos terminados e pré-registo do modelo (Fase 4, ponto 1; 13 dez 2026)
+
+- **Pergunta:** o ranking (`rank-v2`) divide o prémio pelos inscritos, com chances iguais. Muitos inscritos nunca submetem. A Fase 4 quer prever as **submissões** a partir dos inscritos, com eventos já terminados, e daí tirar P(ganhar) ≈ nº de prémios ÷ submissões previstas.
+- **O plano original não serve:** o backfill de ~4 000 hackathons do Devpost está fora, porque os termos do Devpost proíbem a recolha automática (TERMOS.md). Procurou-se nas fontes com ler = "permitido" ou "cinzento, a favor".
+
+**O que cada fonte dá para eventos terminados (13 dez, pedidos HTTP com o User-Agent do projeto e ≥ 1,2 s entre pedidos) [M]:**
+
+| Fonte | Ler (TERMOS) | Inscritos | Submissões | Eventos terminados | Usada |
+|---|---|---|---|---|---|
+| **Topcoder** | cinzento, a favor | `numOfRegistrants` | `numOfSubmitters` (pessoas) e `numOfSubmissions` | **34 017** `COMPLETED` (`X-Total`); 100 por página, 1,3–1,8 MB cada | **sim** |
+| **Hackster** | cinzento, a favor | separador "Participants" | separador "Submissions" (projetos) | a lista só mostra 3 julgados e não há sitemap (404); `/contests/{id}` redireciona para a página, ids até ~554 | **sim** |
+| Kaggle (API oficial) | cinzento, a favor | **não dá** | `teamCount` (equipas) | a lista tem as terminadas, mas só com uma contagem | não: falta o denominador |
+| Zindi | **cinzento, contra** | `participations_count` | `leaderboard_participations_count` (no detalhe) | 519 fechadas (fixture gravada a 8 dez) | **não**: os termos apontam contra ("replicar"); é a melhor fonte de ML, decide o Miguel |
+| Devfolio | cinzento, a favor | `participants_count` | ? | — | não: **HTTP 403 da Cloudflare** a 13 dez, também no endpoint do ingest (`filter=application_open`), com o cliente Go e com curl |
+| DrivenData | **proibido** | — | — | — | nunca |
+| Unstop, Luma | cinzento, a favor | Unstop: `registerCount` | ? | Unstop: 7 167 no total (8 dez) | não medidas hoje (outro agente usa esses hosts); o Luma não tem submissões |
+| MLH, Hack Club, hackathonmaxxing, Técnico, dev.events | — | não | não | — | não: sem contagens |
+| HackQuest | cinzento, a favor (uso pessoal) | ? | ? | 115 no sitemap | não: a fonte espera pelo OK do Miguel (T15) |
+| Devpost | **proibido** | — | — | — | nunca (repo privado) |
+
+- **Kaggle:** as chaves da resposta (`list_p1.json`, 13 dez) não têm inscritos ("entrants"); o `teamCount` deve contar as equipas que submeteram **[?]**, e nesse caso o `rank-v2` já divide pelos que competem.
+- **Correção no cliente HTTP (`httpx`):** um redirect seguia logo, sem esperar pela vez do host, e sem passar pelo robots.txt. No Hackster, cada `/contests/{id}` dava 2 pedidos no mesmo instante. Agora o salto do redirect é um pedido como os outros (espera, robots, conta nas estatísticas), e um redirect para um caminho proibido não se repete. Com teste (`TestRedirectWaitsAndChecksRobots`).
+
+**O backfill (Go):** a migração `0007_past_events.sql` cria a tabela `past_events` (só factos; ver BLUEPRINT), escrita por `radar backfill --source topcoder,hackster [--pages N] [--ids de-até]`. Upsert por `(source, source_id)` com `content_hash`; 0 eventos = erro, sem escrever (regra 5). Não escreve em `runs`. Fixtures reais cortadas (sem descrições nem nomes de vencedores) e testes em tabela sem rede.
+
+**Pré-registo (escrito e posto no git antes de treinar e de ver qualquer resultado):**
+- **Dados:** a tabela `past_events` da cópia `out/hist-d67.db`. Alvo = `submitters` se existir, senão `submissions`. Só eventos com `ends_at`.
+- **Divisão temporal:** o corte é o quantil 80% do `ends_at` de todos os eventos. Teste = os que acabam depois do corte; treino = os outros. Dentro do treino, os últimos 20% (pelo `ends_at`) são a validação, para afinar e parar o treino; depois o modelo volta a treinar no treino todo.
+- **Métrica:** MAE em submissões no teste, e o MAE relativo = Σ|erro| ÷ Σ submissões reais. Também por fonte.
+- **Baselines (só com o treino):** **B1** = mediana da razão submissões ÷ inscritos, por fonte (a do plano); B2 = a mesma mediana por fonte e categoria (mais forte, informativa).
+- **Candidato:** um LightGBM que prevê a razão com perda L1 e peso = inscritos (assim minimiza o MAE em submissões), com os atributos: log dos inscritos, fonte, categoria, `kind`, duração em dias, log do prémio em USD e nº de prémios. Um MLP pequeno em PyTorch com os mesmos atributos é **só informativo** (não pode ser escolhido depois de ver o teste).
+- **Regra de ganho:** o LightGBM só conta como ganho se o MAE no teste for menor do que o da B1 **e** o IC 95% do bootstrap emparelhado (2 000 reamostragens, semente 67) da diferença MAE(LightGBM) − MAE(B1) ficar todo abaixo de 0. O teste usa-se uma vez.
+- **Ranking:** só com ganho se propõe um `rank-v3`, num commit à parte. Sem ganho, regista-se o resultado e o ranking não muda.

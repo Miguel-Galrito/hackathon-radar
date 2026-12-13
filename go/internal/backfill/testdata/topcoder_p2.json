@@ -1,0 +1,133 @@
+[
+ {
+  "id": "962b9ea0-9b2c-4a4a-ac2b-701e41451684",
+  "name": "Topcoder Community Application User Testing Challenge",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Design"
+  },
+  "type": {
+   "name": "Challenge"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": false,
+  "startDate": "2026-07-15T07:00:00.000Z",
+  "endDate": "2026-07-22T21:08:00.349Z",
+  "numOfRegistrants": 66,
+  "numOfSubmitters": 42,
+  "numOfSubmissions": 44,
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     },
+     {
+      "type": "USD",
+      "value": 25
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bc47d9e1-25ee-4e3d-a08f-43b1709c2281",
+  "name": "Member Profile Processor Enhancement Get RoundId Bug Fix",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Development"
+  },
+  "type": {
+   "name": "First2Finish"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": false,
+  "startDate": "2026-02-18T07:33:01.375Z",
+  "endDate": "2026-02-20T07:14:11.625Z",
+  "numOfRegistrants": 18,
+  "numOfSubmitters": 5,
+  "numOfSubmissions": 5,
+  "prizeSets": [
+   {
+    "type": "PLACEMENT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 100
+     }
+    ]
+   },
+   {
+    "type": "COPILOT",
+    "prizes": [
+     {
+      "type": "USD",
+      "value": 100
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "d1d7c560-f438-565d-9817-ae243d33e34f",
+  "name": "TCO08 MM1 — ServiceFacilities",
+  "status": "COMPLETED",
+  "track": {
+   "name": "Data Science"
+  },
+  "type": {
+   "name": "Marathon Match"
+  },
+  "task": {
+   "isTask": false
+  },
+  "groups": [],
+  "funChallenge": false,
+  "startDate": "2008-01-30T17:00:04.061Z",
+  "endDate": "2008-02-06T16:59:31.982Z",
+  "numOfRegistrants": 0,
+  "numOfSubmitters": 0,
+  "numOfSubmissions": 0,
+  "prizeSets": []
+ }
+]

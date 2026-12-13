@@ -129,6 +129,37 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 - `source_id` ← chave fixa (`cassini`, `hackupc`…); `name` ← nome fixo; `url` ← a página.
 - O bruto é `{"url", "text"}`: o bloco de texto vigiado, sem datas relativas, contadores, emails e tokens.
 
+# Tabela `past_events` (Fase 4, D67)
+
+Criada pela migração `0007_past_events.sql`. É do Go: só o `radar backfill` escreve nela, e o Python só a lê (`py/radar/ml/concurrency.py`). Uma linha por evento **já terminado** com as duas contagens: inscritos e submissões. Serve para treinar a previsão da concorrência real. Só factos: nada de descrições, regras, nomes de vencedores nem imagens. Não tem chave estrangeira para `hackathons`, porque o ingest só lê eventos abertos. O backfill não escreve em `runs`: um run "ok" faria o ranking dar como fechados os itens que esse run não viu.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `source`, `source_id` | TEXT | a fonte e o id estável nela; a chave do upsert |
+| `kind` | TEXT | `hackathon` ou `ml_competition` |
+| `category` | TEXT | o tipo na fonte, tal como vem |
+| `name`, `url` | TEXT | nome e página do evento |
+| `starts_at`, `ends_at` | TEXT | início e fim, RFC 3339 em UTC |
+| `registrants` | INTEGER | inscritos no fim (> 0) |
+| `submitters` | INTEGER | pessoas (ou equipas) que submeteram, quando a fonte as conta |
+| `submissions` | INTEGER | entregas; pode haver várias por pessoa. Pelo menos uma das duas contagens existe |
+| `prize_total`, `prize_currency`, `prize_count` | INTEGER, TEXT, INTEGER | soma e número dos prémios |
+| `source_status` | TEXT | estado na fonte (`COMPLETED`, `JUDGED`…) |
+| `content_hash` | TEXT | sha256 do JSON canónico do registo; igual = `last_seen_at` só |
+| `first_seen_at`, `last_seen_at`, `changed_at` | TEXT | como em `hackathons` |
+
+**topcoder** (`/v6/challenges?status=COMPLETED&sortBy=endDate&sortOrder=desc`, `--pages` páginas de 100)
+- Ficam de fora: estados que não são `COMPLETED`, tarefas atribuídas (`task.isTask`), grupos privados, nomes de teste e `is_test_challenge`, sem inscritos, sem nenhuma contagem de submissões. Os "fun challenges" (Marathon Matches sem prémio em dinheiro) entram.
+- `kind` ← `ml_competition` para Data Science ou Marathon Match, senão `hackathon`; `category` ← `track.name/type.name` (ex.: `Development/First2Finish`).
+- `registrants` ← `numOfRegistrants`; `submitters` ← `numOfSubmitters`; `submissions` ← `numOfSubmissions`.
+- `prize_total` (USD), `prize_count` ← os prémios PLACEMENT em USD.
+
+**hackster** (`/contests/{id}` → 302 → `/contests/{slug}`, ids de `--ids`)
+- Ficam de fora: 404, rascunhos (`DRAFT`), os que ainda não acabaram, sem inscritos ou sem o separador Submissions.
+- `source_id` ← `challenge.id`; `name` ← o `h1`; `url` ← o URL final; `category` ← `contest_type`; `source_status` ← `status`; datas ← `start_date`, `end_date` (do JSON `ContestBriefPage`).
+- `registrants` ← separador "Participants"; `submissions` ← separador "Submissions" (projetos; com `allow_multiple_entries` uma pessoa pode ter vários). `submitters` fica vazio.
+- O prémio fica vazio: nos concursos julgados a página só diz o valor de alguns prémios, quase todos hardware.
+
 # Tabelas do Python (Fase 2)
 
 Criadas pela migração `0003_python_rank.sql` (o Go é o dono do esquema), mas só o Python escreve nelas. O guarda está no código: a ligação do Python tem um *authorizer* do SQLite que recusa escritas fora de `extractions`, `predictions` e `decisions`, e qualquer DDL (`py/radar/db.py`). A tabela `extractions` chega na Fase 3.

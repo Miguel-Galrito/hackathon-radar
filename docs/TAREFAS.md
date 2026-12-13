@@ -63,8 +63,12 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Como:** `radar-py bakeoff --providers github --split test` (precisa do gold). Confirmar o id do modelo no catálogo (D37: nada de aliases).
 - **Feito quando:** o GitHub Models está medido no teste, e o `adopted.json` tem um failover se a regra D30 passar.
 
-## T5. Fase 4a: classificador destilado (precisa do gold para avaliar)
+## T5. Fase 4a: classificador destilado (precisa do gold para avaliar) — medida a 13 dez (D66): fica parada
 
+- **13 dez (D66):** não há nenhum label do Gemini fora do gold (os 346 itens com texto estão todos no gold), por isso a D35 tal como está dá 0 pontos. O desvio pré-registado é o *cross-fitting* no gold: o aluno treina com os labels do professor (x4 + pp8) em 4 partes e é avaliado contra o gold na 5.ª. Código em `py/radar/ml/` (`embed.py`, `distill.py`); `uv sync --group ml` e depois `uv run radar-py distill --dbs ../out/ml-fase3.db,../out/ml-fontes-novas.db --report ../out/ml-distill.md`.
+- **Resultado (D66) [M]:** o aluno (bge-small + regressão logística, ~276 labels do professor) dá F1 macro 0,65 em `is_hackathon` e 0,51 em `open_to_portugal`, contra 0,94 e 0,92 do professor x4 + pp8 e 0,49 e 0,42 das regras. A curva ainda sobe quando os itens acabam. Fica a mais de 0,05 do professor, por isso, como pré-registado, a destilação fica parada até haver labels fora do gold ou um professor adotado.
+- **Para retomar:** rotular com o x4 os itens que entrarem depois de 13 dez (quando houver quota) e correr a curva pela D35, com o gold só como teste; ou experimentar dar ao aluno só as frases de elegibilidade.
+- **A parte da deduplicação (D65)** está à espera dos juízes: os lotes estão em `dados/gold/juizes/dedup/`, o prompt em [PROMPT_JUIZES_DEDUP.md](PROMPT_JUIZES_DEDUP.md), e a avaliação é `uv run radar-py dedup-eval --dir ../dados/gold/juizes/dedup`.
 - **Objetivo:** um modelo local e rápido (milissegundos) para os campos que tiram itens do ranking: `is_hackathon` e `open_to_portugal`. Treina-se com os labels do Gemini x2 e avalia-se no gold, que nunca entra no treino.
 - **Como:** embeddings locais em CPU (`bge-small` ou `e5-small`, com `sentence-transformers`) mais uma regressão logística. Seguir o protocolo da curva de aprendizagem escrito em D35, antes de ver resultados.
 - **Atenção:** só há 173 itens com texto (D31). A curva vai parar cedo, e isso também é um resultado.

@@ -24,7 +24,7 @@ Os termos mudam. Volta a lê-los antes da primeira publicação e sempre que ent
 | Páginas vigiadas | ver "watch" abaixo | — | cinzento, a favor | depende da página | 5 de 6 a responder |
 | Luma (pesquisa global) | os mesmos termos do Luma | `api.lu.ma` só proíbe `/insights/` | cinzento, a favor | cinzento, a favor | adaptador estendido a 12 dez (6 pesquisas globais) |
 | dev.events | sem página de termos (`/terms` redireciona); FAQ em `/about`, lido a 12 dez | permite `*`; proíbe só os bots da Meta | cinzento, a favor | cinzento, a favor, **com crédito** | adaptador feito; **na página pública** desde 12 dez (D59) |
-| HackQuest | [termos](https://www.hackquest.io/terms-of-service), 13 jul 2026 | proíbe `/api/`, `/auth/`; permite `/hackathons/` | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador proposto, por decidir (D59) |
+| HackQuest | [termos](https://www.hackquest.io/terms-of-service), 13 jul 2026 | proíbe `/api/`, `/auth/`; permite `/hackathons` (relido a 13 dez) | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito (D62): lista + página de cada ativo, nunca o `/api/`; só no ranking e na Sheet pessoal |
 | Kaggle | [termos](https://www.kaggle.com/terms) e [AUP](https://www.kaggle.com/aup), 22 jun 2025 | sem robots (404) | cinzento, a favor (API oficial, chave pessoal, uso pessoal) | **proibido** | adaptador com a API oficial (D59); só no ranking e na Sheet pessoal |
 | Meetup | [termos](https://help.meetup.com/hc/en-us/articles/360027447252), 1 out 2026 | **proíbe o URL de pesquisa** (`/*?keywords=*`) | cinzento, contra | **proibido** | fora |
 | Eventbrite | Terms of Service §13.1, 20 ago 2025 | permite a página de pesquisa | **proibido** | **proibido** | fora |
@@ -180,13 +180,14 @@ Legenda:
 - **Atenção:** o dev.events também importa meetups do Meetup.com, cujos termos proíbem publicar. O adaptador só lê `/hackathons`, por isso não traz meetups.
 - **Conclusão:** ler = cinzento, a favor; publicar factos = cinzento, a favor, com o crédito "via dev.events" e link para `https://dev.events/`, porque é um agregador e a curadoria é deles. Entrou no `PUBLISHABLE` a 12 dez (D59).
 
-## HackQuest (lido a 12 dez 2026)
+## HackQuest (lido a 12 dez 2026; robots relido a 13 dez)
 
 - **Termos de 13 jul 2026** (D'INTELLIGENCE LAB PTE. LTD., Singapura). Aplicam-se a quem acede ao site, mesmo sem conta.
 - **Licença de uso:** "solely for personal, educational, and non-commercial developmental purposes".
 - **Scraping:** proíbe "automated scraping, data mining, or sybil account creation to artificially inflate participation metrics or manipulate campaign outcomes". A frase liga o scraping a um fim (inflacionar métricas); ler 1 página por segundo para um radar pessoal não é esse fim, mas a palavra está lá.
 - **robots.txt:** proíbe `/api/`, `/auth/`, `/welcome/`, `/complete-profile/` e `/survey/`; o sitemap é público (`https://hackquest.io/sitemap.xml`).
-- **Conclusão:** ler = cinzento, a favor, só para uso pessoal (ranking e Sheet do Miguel), pelo sitemap e pelas páginas `/hackathons/<alias>`, nunca pelo `/api/`. Publicar = cinzento, contra: a licença é só para uso pessoal, por isso fica fora do `PUBLISHABLE`.
+- **robots.txt relido a 13 dez 2026** (em `www.hackquest.io`, para onde o `hackquest.io` faz 301): as mesmas 5 proibições e mais um `Disallow: hackquest/*` sem `/` à frente, que não apanha nenhum caminho. `/hackathons` e `/hackathons/<alias>` continuam permitidos. O adaptador (D62) só pede essas páginas, a 1 pedido/s.
+- **Conclusão:** ler = cinzento, a favor, só para uso pessoal (ranking e Sheet do Miguel), pelas páginas `/hackathons` e `/hackathons/<alias>`, nunca pelo `/api/`. Publicar = cinzento, contra: a licença é só para uso pessoal, por isso fica fora do `PUBLISHABLE`. Ligado a 13 dez (D62): ~4 pedidos por dia, só factos no bruto (sem descrições, membros nem contactos).
 
 ## Kaggle (lido a 12 dez 2026)
 

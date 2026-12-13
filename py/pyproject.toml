@@ -39,6 +39,12 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+ml = [
+    "lightgbm>=4.7.0",
+    "scikit-learn>=1.10.0",
+    "sentence-transformers>=6.3.0",
+    "torch>=2.15.0",
+]
 
 [tool.ruff.lint.per-file-ignores]
 # A página de revisão tem HTML e JS embutidos numa string.

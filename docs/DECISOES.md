@@ -1008,3 +1008,38 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Candidato:** um LightGBM que prevê a razão com perda L1 e peso = inscritos (assim minimiza o MAE em submissões), com os atributos: log dos inscritos, fonte, categoria, `kind`, duração em dias, log do prémio em USD e nº de prémios. Um MLP pequeno em PyTorch com os mesmos atributos é **só informativo** (não pode ser escolhido depois de ver o teste).
 - **Regra de ganho:** o LightGBM só conta como ganho se o MAE no teste for menor do que o da B1 **e** o IC 95% do bootstrap emparelhado (2 000 reamostragens, semente 67) da diferença MAE(LightGBM) − MAE(B1) ficar todo abaixo de 0. O teste usa-se uma vez.
 - **Ranking:** só com ganho se propõe um `rank-v3`, num commit à parte. Sem ganho, regista-se o resultado e o ranking não muda.
+
+**O backfill (13 dez, na cópia `out/hist-d67.db`, feita da `out/kaggle-ingest.db`) [M]:**
+
+| Corrida | Pedidos | Duração | p50 / p95 | Eventos | Novos / mudados / iguais | Fora | Falhas |
+|---|---|---|---|---|---|---|---|
+| Topcoder, 20 páginas | 21 | 34 s | 1,5 s / 2,6 s | 1 991 (jul 2021 – dez 2026) | 1 991 / 0 / 0 | 7 nomes de teste, 2 sem inscritos | 0 |
+| Topcoder, 2.ª corrida | 21 | 35 s | 1,5 s / 2,5 s | 1 991 | **0 / 0 / 1 991** | igual | 0 |
+| Hackster, ids 1–560, 1 pedido/s | 968 | 25 min 26 s | 0,2 s / 1,5 s | 109 | 109 / 0 / 0 | 281 ids com 404, 23 rascunhos, 11 sem inscritos, 6 sem o separador Submissions, 5 por acabar | **121 ids com 429** depois dos 2 retries, 4 páginas sem o `ContestBriefPage` |
+| Hackster, os 121 ids, 1 min depois | 3 | — | — | 0 | — | — | o próprio robots.txt deu 429, por isso tudo ficou proibido (RFC 9309) e a guarda de 0 eventos não escreveu nada |
+| Hackster, os 121 ids, 10 min depois, 1 pedido a cada 3 s | 168 | 8 min 21 s | 0,3 s / 3,6 s | 30 | 30 / 0 / 0 | 75 com 404, 7 rascunhos, 6 sem Submissions | **0 × 429**, 3 sem o `ContestBriefPage` |
+| Hackster, 2.ª corrida nos ids 500–554 (3 s) | 76 | 3 min 45 s | 0,3 s / 3,4 s | 6 | **0 / 0 / 6** | 35 com 404, 5 rascunhos, 5 por acabar, 4 sem Submissions | 0 |
+
+- **No total: 2 130 eventos** (Topcoder 1 991, Hackster 139 de dez 2015 a dez 2026). As 7 páginas sem `ContestBriefPage` (ids 99, 373, 412, 415, 461, 468 e 556) contam como falhas e ficaram de fora; não se abriram para ver porquê **[?]**.
+
+**A medição única (pré-registada acima; código no commit `553a372`, corrida a 13 dez) [M]:**
+- Corte `2023-06-30T08:55:53Z`. Treino 1 704 (Hackster 119, Topcoder 1 585); teste 426 (Hackster 20, Topcoder 406).
+
+| Modelo | MAE | MAE relativo | Hackster (n = 20) | Topcoder (n = 406) |
+|---|---|---|---|---|
+| B1: mediana da razão por fonte | 11,26 | 72,4% | 67,70 (87%) | 8,48 (68%) |
+| B2: mediana por fonte e categoria | 11,83 | 76,1% | 67,70 (87%) | 9,08 (73%) |
+| **LightGBM (candidato)** | **8,60** | **55,3%** | 35,69 (46%) | 7,27 (58%) |
+| MLP (informativo) | 8,44 | 54,3% | 33,09 (42%) | 7,22 (58%) |
+
+- **LightGBM − B1 = −2,66 submissões, IC 95% [−5,25; −0,72]: passa a regra de ganho.** Contra a B2: −3,23 [−6,46; −0,49].
+- B2 − B1 = +0,57 [−0,87; +2,24]: a mediana por categoria **não** é melhor do que a por fonte fora do tempo do treino.
+- Escolhido na validação: 31 folhas e 39 árvores (MAE de validação 2,86). O MLP parou às 78 épocas; fica só como informação, como o pré-registo dizia.
+- Razões da B1 no treino: Hackster 0,107, Topcoder 0,188.
+
+**Como ler:**
+- O ganho é real, mas o modelo continua a errar muito: o MAE relativo de 55% quer dizer que erra, em média, metade das submissões reais. É melhor do que a mediana, não é uma previsão precisa.
+- O Hackster tem só 20 eventos no teste. A melhoria lá (87% → 46%) é grande, mas com esse n não se separa por fonte com confiança **[?]**.
+- **O que o modelo aprendeu:** o modelo final volta a treinar com os 2 130 eventos (o mesmo procedimento: validação nos últimos 20%): 15 folhas, 72 árvores. Importância por ganho: log dos inscritos 0,69, duração 0,19, categoria 0,05, prémio 0,05, nº de prémios 0,02, `kind` 0,01, **fonte 0,00**. A razão prevista desce com o tamanho: ~0,26 com 30–100 inscritos, ~0,18 com 300, ~0,11 com 1 000 e ~0,06 com 10 000 (de 2 a 30 dias). Bate com o exemplo do Devpost medido a 8 dez (~8% com 29 839 participantes, FONTES.md).
+- **Competições de ML:** as 103 do histórico (Topcoder Data Science) têm a razão mediana 0,336, com 17 a 1 709 inscritos (mediana 109). O Zindi, nas fixtures de 8 dez (9 competições abertas com submissões), tem 0,13–0,58, mediana 0,38, e ~0,5 nas que acabavam a 13–14 dez. As árvores dariam ~0,12 a esses tamanhos: o efeito do tamanho aprendido nos hackathons **não passa** para as competições de ML com leaderboard.
+- **Exportação:** as árvores vão para `py/radar/ml/concurrency_model.json` (181 KB, só estatísticas: nenhum nome, URL nem contagem de um evento) e avaliam-se em Python puro, sem o LightGBM. Diferença máxima para o LightGBM nos 2 130 eventos: 1,7 × 10⁻¹⁶.

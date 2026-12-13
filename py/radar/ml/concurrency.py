@@ -21,12 +21,14 @@ se importam dentro das funções que os usam: o resto corre sem eles.
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 
 SEED = 67
 TEST_FRAC = 0.2
@@ -561,3 +563,122 @@ def format_report(rep: Report) -> str:
     ratios = ", ".join(f"{k} {v:.3f}" for k, v in rep.b1_ratios.items())
     lines.append(f"Razões da B1 (treino): {ratios}")
     return "\n".join(lines)
+
+
+# ── Modelo exportado (para o ranking, sem LightGBM) ─────────────────────────
+
+MODEL_PATH = Path(__file__).with_name("concurrency_model.json")
+MODEL_FORMAT = "conc-v1"
+
+
+def export_model(lg: LGBMRatio, events: list[PastEvent], test: dict | None = None) -> dict:
+    """O LightGBM como JSON: as árvores (dump_model), o vocabulário e de onde veio.
+
+    Só estatísticas agregadas: nenhum nome, URL nem contagem de um evento.
+    """
+    dump = lg.model.booster_.dump_model()
+    by_source: dict[str, int] = defaultdict(int)
+    for e in events:
+        by_source[e.source] += 1
+    ml = [e.ratio for e in events if e.kind == "ml_competition"]
+    return {
+        "format": MODEL_FORMAT,
+        "target": "ratio = submissões ÷ inscritos (L1, peso = inscritos)",
+        "trained_on": {
+            "events": len(events),
+            "by_source": dict(sorted(by_source.items())),
+            "ends_from": min(e.ends_at for e in events),
+            "ends_to": max(e.ends_at for e in events),
+        },
+        "params": {"num_leaves": lg.num_leaves, "n_estimators": lg.n_estimators},
+        # As árvores aprendem o tamanho com hackathons; nas competições de ML com
+        # leaderboard a razão é outra (D67): a mediana delas, à parte.
+        "ml_ratio": round(statistics.median(ml), 4) if ml else None,
+        "ml_events": len(ml),
+        "test": test or {},
+        "numeric": list(Encoder.NUMERIC),
+        "categorical": list(Encoder.CATEGORICAL),
+        "vocab": {
+            "source": lg.encoder.sources,
+            "group": lg.encoder.groups,
+            "kind": lg.encoder.kinds,
+        },
+        "trees": [_slim(t["tree_structure"]) for t in dump["tree_info"]],
+    }
+
+
+_NODE_KEYS = (
+    "split_feature",
+    "threshold",
+    "decision_type",
+    "default_left",
+    "missing_type",
+    "leaf_value",
+)
+
+
+def _slim(node: dict) -> dict:
+    """Só o que o avaliador lê (sem ganhos, contagens nem valores internos)."""
+    out = {k: node[k] for k in _NODE_KEYS if k in node}
+    for child in ("left_child", "right_child"):
+        if child in node:
+            out[child] = _slim(node[child])
+    return out
+
+
+@dataclass(frozen=True)
+class TreeModel:
+    """Avalia em Python puro as árvores exportadas (o daily e o CI não têm o LightGBM)."""
+
+    vocab: dict[str, list[str]]
+    trees: list[dict]
+    meta: dict
+
+    @classmethod
+    def from_dict(cls, d: dict) -> TreeModel:
+        if d.get("format") != MODEL_FORMAT:
+            raise ValueError(f"formato do modelo desconhecido: {d.get('format')!r}")
+        meta = {k: v for k, v in d.items() if k not in ("vocab", "trees")}
+        return cls(vocab=d["vocab"], trees=d["trees"], meta=meta)
+
+    @classmethod
+    def load(cls, path: Path = MODEL_PATH) -> TreeModel:
+        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
+
+    def row(self, e: PastEvent) -> list[float]:
+        enc = Encoder(
+            sources=self.vocab["source"], groups=self.vocab["group"], kinds=self.vocab["kind"]
+        )
+        return enc.rows([e])[0]
+
+    def ratio(self, e: PastEvent) -> float:
+        x = self.row(e)
+        return min(1.0, max(0.0, sum(_leaf_value(t, x) for t in self.trees)))
+
+
+def _leaf_value(node: dict, x: list[float]) -> float:
+    """Desce uma árvore do dump_model do LightGBM, com as mesmas regras de valores em falta."""
+    while "leaf_value" not in node:
+        v = x[node["split_feature"]]
+        if node["decision_type"] == "==":
+            # Categórica: NaN ou negativo (não visto no treino) vai para a direita.
+            cats = {int(c) for c in str(node["threshold"]).split("||")}
+            left = not math.isnan(v) and v >= 0 and int(v) in cats
+        else:
+            missing = node.get("missing_type", "None")
+            if math.isnan(v) and missing != "NaN":
+                v = 0.0
+            if (missing == "NaN" and math.isnan(v)) or (missing == "Zero" and abs(v) <= 1e-35):
+                left = bool(node["default_left"])
+            else:
+                left = v <= node["threshold"]
+        node = node["left_child"] if left else node["right_child"]
+    return float(node["leaf_value"])
+
+
+def feature_gain(lg: LGBMRatio) -> dict[str, float]:
+    """Importância por ganho, em fração do total (do modelo treinado)."""
+    names = list(Encoder.NUMERIC) + list(Encoder.CATEGORICAL)
+    gains = lg.model.booster_.feature_importance(importance_type="gain")
+    total = float(sum(gains)) or 1.0
+    return {n: round(float(g) / total, 3) for n, g in zip(names, gains, strict=True)}

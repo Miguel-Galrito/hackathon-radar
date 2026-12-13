@@ -206,7 +206,29 @@ def cmd_concurrency(args: argparse.Namespace) -> int:
         print(f"{args.db} sem past_events: corre `radar backfill` (Go) antes", file=sys.stderr)
         return 2
     events = concurrency.load_events(conn)
-    print(concurrency.format_report(concurrency.compare(events, with_ml=not args.no_ml)))
+    rep = concurrency.compare(events, with_ml=not args.no_ml)
+    print(concurrency.format_report(rep))
+    if not args.export:
+        return 0
+    if not rep.gain:
+        print("sem ganho sobre a B1 (D67): não se exporta nenhum modelo", file=sys.stderr)
+        return 1
+    # O modelo final treina com o histórico todo (o teste já foi usado, uma vez).
+    final = concurrency.LGBMRatio().fit(events)
+    test = {r.name: {"mae": round(r.mae, 3), "rel_mae": round(r.rel_mae, 4)} for r in rep.rows}
+    model = concurrency.export_model(final, events, test)
+    tree = concurrency.TreeModel.from_dict(model)
+    diff = max(
+        abs(a - tree.ratio(e)) for a, e in zip(final.predict_ratio(events), events, strict=True)
+    )
+    print(f"final: {model['params']} · importância {concurrency.feature_gain(final)}")
+    print(f"Python puro contra o LightGBM: diferença máxima na razão {diff:.2e}")
+    if diff > 1e-6:
+        print("o avaliador em Python puro não bate com o LightGBM", file=sys.stderr)
+        return 1
+    text = json.dumps(model, ensure_ascii=False, separators=(",", ":"))
+    Path(args.export).write_text(text + "\n", encoding="utf-8")
+    print(f"modelo escrito em {args.export} ({Path(args.export).stat().st_size} bytes)")
     return 0
 
 
@@ -261,6 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("concurrency", help="Fase 4: concorrência prevista (D67)")
     common(p, perfil=False)
     p.add_argument("--no-ml", action="store_true", help="só as baselines (sem LightGBM nem MLP)")
+    p.add_argument("--export", help="com ganho, escreve o modelo final (JSON) neste caminho")
     p.set_defaults(func=cmd_concurrency)
 
     cli_llm.register(sub, common)

@@ -142,3 +142,24 @@ def test_lightgbm_without_signal_is_not_a_gain() -> None:
     rep = cc.compare(noise, with_ml=True)
     # Sem sinal, o IC da diferença não fica todo abaixo de 0.
     assert rep.gain is False
+
+
+def test_exported_trees_match_lightgbm_in_pure_python() -> None:
+    pytest.importorskip("lightgbm")
+    events = synthetic(400)
+    # Valores em falta e categorias que o treino não viu, como no ranking.
+    events += [
+        cc.PastEvent("devfolio", "x1", "hackathon", None, None, "2023-01-01T00:00:00Z", 50, 5,
+                     None, None),
+        cc.PastEvent("topcoder", "x2", "ml_competition", "Nova/Coisa", None,
+                     "2023-01-02T00:00:00Z", 500, 50, 10_000.0, 2),
+    ]  # fmt: skip
+    lg = cc.LGBMRatio().fit(events[:300])
+    model = cc.export_model(lg, events[:300], {"B1": {"mae": 1.0}})
+    tree = cc.TreeModel.from_dict(model)
+    got = [tree.ratio(e) for e in events]
+    want = lg.predict_ratio(events)
+    assert max(abs(a - b) for a, b in zip(got, want, strict=True)) < 1e-9
+    assert model["trained_on"]["events"] == 300 and "name" not in str(model["trained_on"])
+    with pytest.raises(ValueError):
+        cc.TreeModel.from_dict({**model, "format": "outro"})

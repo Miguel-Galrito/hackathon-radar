@@ -70,3 +70,33 @@ Estes dois campos já estavam no esquema e no prompt (x4, regra 6), mas os juíz
 - `min_age`: a idade mínima que **as regras** pedem, como número ("18+", "must be at least 18 years old" → 18). `null` se o texto não dá uma idade mínima. "Open to adults" sem número é `null`.
 - `partners_only`: `true` só se o evento é só para empregados ou clientes de empresas parceiras ("only for employees of AWS Partners"). Em todos os outros casos é `null`, **nunca** `false`.
 - A citação de `eligibility` continua a ser uma só: a frase que prova o valor mais restritivo (de preferência, a de `open_to_portugal` quando é `false`).
+
+## v3.2 (13 dez, D68): trilhas e exemplos de elegibilidade — proposta, por aprovar pelo Miguel
+
+O prompt x5 dá ao modelo as regras abaixo. Para o teste 3, os juízes têm de ler as mesmas, por isso entram aqui. **As de elegibilidade não mudam nenhuma convenção:** são exemplos tirados das decisões do Miguel na D58, que o guia v3.1 ainda não tinha. Só valem para o teste 3 depois do OK do Miguel (D68).
+
+### `open_to_portugal` e `students_ok`: exemplos (das decisões da D58)
+
+- `open_to_portugal = false` também quando a regra de quem pode participar restringe a uma **instituição ou cidade**: "open to all Stanford community", "The event is open to everyone at ETH", "This session is for developers based in Bangalore", "Who this is for: active Chicago creators". A regra manda sobre uma frase de apresentação ("developers from around the world").
+  - **Por confirmar:** na D58, "Open to all UC Berkeley students" e "100 selected IIT Patna students" ficaram `null`. Pela regra acima, o primeiro seria `false`.
+- `open_to_portugal = true` também com "join online from anywhere", "build along with us from anywhere" e "Global" numa frase do texto que diz o nome do evento ("the 8th Global AI Hackathon"). O público que costuma vir ("the crowd comes from all over the world") continua `null`.
+- `students_ok = true` com todos os níveis: "from first-timers to experienced developers", "whether you're a newbie or a pro", "beginners welcome", "no experience needed".
+- `students_ok = null` com uma lista de profissões ou papéis sem estudantes nem "todos" ("developers, designers, founders", "AI engineers and product people", "researchers and engineers with real experience") e com frases sobre o processo ("spots are limited", "applications are reviewed").
+
+### `tracks` (trilhas)
+
+Não conta para a D30. Serve para a Sheet mostrar uma linha por trilha (T11).
+
+- **Uma trilha** é um modo de participar, à escolha do participante, com regras próprias de equipa, horário ou duração, formato ou o que se faz.
+  - Ex.: no Nova AI Night, "Builder · 12:00–22:00" (equipas até 4, constrói-se) e "Hacker · 19:00–22:00" (sozinho ou 2–3, sem construir).
+  - Uma trilha presencial e outra remota no mesmo evento ("a remote track on Discord") também são duas trilhas.
+- **Não são trilhas:** temas, desafios ou categorias de prémio que partilham as mesmas regras ("AI track", "Web3 track", "Track 1: HealthTech"), rondas sucessivas (Round 1, Final) e o público ("Audience").
+- Marca-se só com **≥ 2 trilhas**. Com uma, a lista fica vazia.
+- Cada trilha leva:
+  - `name`: como o texto lhe chama;
+  - `team_min` e `team_max`: a equipa dessa trilha;
+  - `hours`: as horas de trabalho nessa trilha (estimativa, pelo horário ou pela duração);
+  - `format`: só se a trilha tiver um formato próprio;
+  - `what`: o que se faz, por palavras próprias, em português de Portugal;
+  - `quote`: a linha que apresenta a trilha, com o nome.
+- Os campos do evento (`team`, `hours`, `format`) continuam a ser os da **1.ª trilha** que o texto apresenta. É assim que o gold já marca o Nova AI Night (Builder).

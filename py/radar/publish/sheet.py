@@ -11,6 +11,10 @@
   Estado "Já não listado (dd mmm)".
 - Durante as 2 semanas em paralelo com a tarefa semanal (Fase 2), o código
   escreve no separador "Radar" e a tarefa no "Hackathons".
+- **Trilhas (T11, D68):** um evento com ≥ 2 trilhas na extração adotada (ex.: Builder
+  e Hacker no Nova AI Night) passa a uma linha por trilha. A 1.ª trilha fica com o link
+  do evento (a linha que já existia atualiza-se no sítio, com U e V); as outras ganham
+  `#trilha-<nome>` no link, que é a sua chave. O Rank é do evento: as trilhas partilham-no.
 
 A lógica (o que escrever e onde) está em `plan_sync`, que é pura e testável. O
 acesso à Google Sheet está em `GSheet`, com uma conta de serviço cujo JSON vem
@@ -23,13 +27,18 @@ import json
 import os
 import re
 import sqlite3
-from collections.abc import Sequence
+import unicodedata
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+from urllib.parse import urlsplit
 
-from radar.rank import Ranked
-from radar.text import MONTHS_PT, fmt_day, fmt_span, local_day, parse_when, url_key
+from radar.rank import DECLINE_WORDS, Ranked
+from radar.text import MONTHS_PT, fmt_day, fmt_span, fold, local_day, parse_when, url_key
+
+if TYPE_CHECKING:
+    from radar.enrich.schema import Extraction, Track
 
 DEFAULT_TAB = "Radar"
 
@@ -105,6 +114,36 @@ def col_letter(i: int) -> str:
     return chr(ord("A") + i)
 
 
+TRACK_FRAGMENT = "trilha-"
+
+
+def row_key(link: str) -> str:
+    """A chave de uma linha: o `url_key` do link e, nas trilhas 2, 3…, o fragmento
+    `#trilha-…` (o `url_key` tira os fragmentos, e as trilhas precisam de chaves suas)."""
+    k = url_key(link)
+    frag = urlsplit(str(link).strip()).fragment
+    return f"{k}#{frag}" if frag.startswith(TRACK_FRAGMENT) else k
+
+
+def _team_text(tmin: int | None, tmax: int | None) -> str:
+    if tmin and tmax:
+        return f"{tmin}–{tmax}" if tmin != tmax else str(tmax)
+    if tmax:
+        return f"até {tmax}"
+    return "Não verificado"
+
+
+def _local(r: Ranked, fmt: str | None) -> str:
+    it = r.item
+    if fmt == "remote":
+        return "Online"
+    return (
+        safe_text(it.location)
+        or (safe_text(r.llm_format[1]) if r.llm_format and r.llm_format[1] else "")
+        or ("Portugal" if it.country_code == "PT" else "")
+    )
+
+
 def _money(x: float) -> str:
     return f"{x:,.0f}".replace(",", " ")
 
@@ -144,14 +183,7 @@ def build_row(r: Ranked, today: date) -> list[object]:
     sub = parse_when(it.submission_deadline, end=True)
 
     fmt = it.format or (r.llm_format[0] if r.llm_format else None)
-    if fmt == "remote":
-        local = "Online"
-    else:
-        local = (
-            safe_text(it.location)
-            or (safe_text(r.llm_format[1]) if r.llm_format and r.llm_format[1] else "")
-            or ("Portugal" if it.country_code == "PT" else "")
-        )
+    local = _local(r, fmt)
 
     prize = it.prize_total if it.prize_total and it.prize_total > 0 else ""
     participants = it.participants if it.participants and it.participants > 0 else ""
@@ -173,12 +205,7 @@ def build_row(r: Ranked, today: date) -> list[object]:
     tmin, tmax = it.team_min, it.team_max
     if tmin is None and tmax is None and r.llm_team:
         tmin, tmax = r.llm_team
-    if tmin and tmax:
-        team = f"{tmin}–{tmax}" if tmin != tmax else str(tmax)
-    elif tmax:
-        team = f"até {tmax}"
-    else:
-        team = "Não verificado"
+    team = _team_text(tmin, tmax)
 
     notes: list[str] = list(r.notes)
     if r.participants_imputed and r.status in ("open", "closing"):
@@ -221,6 +248,50 @@ def build_row(r: Ranked, today: date) -> list[object]:
     ]
 
 
+def _slug(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:40]
+
+
+def track_rows(r: Ranked, tracks: Sequence[Track], today: date) -> list[list[object]]:
+    """As linhas A–T de um item: uma só, ou uma por trilha quando há ≥ 2 (T11, D68).
+
+    Cada trilha herda a linha do evento e muda só o que é seu: o nome (B), o formato e o
+    local (D, E) se a trilha tiver formato próprio, as horas (M), a equipa (N), o que se
+    faz (Q), uma nota a dizer que é a trilha i de n (R) e o link (S). A 1.ª trilha fica
+    com o link do evento; as outras com `#trilha-<nome>`."""
+    base = build_row(r, today)
+    if len(tracks) < 2:
+        return [base]
+    names = safe_text(", ".join(t.name for t in tracks))
+    url = r.item.url.split("#", 1)[0]
+    used: set[str] = set()
+    rows = []
+    for i, t in enumerate(tracks):
+        v = list(base)
+        v[1] = safe_text(f"{r.item.name} — {t.name}")
+        if t.format:
+            v[3], v[4] = _FORMAT_PT[t.format], _local(r, t.format)
+        if t.hours:
+            v[12] = f"~{t.hours:g} h (trilha)"
+        if t.team_min or t.team_max:
+            v[13] = _team_text(t.team_min, t.team_max)
+        if t.what:
+            v[16] = safe_text(t.what)
+        v[17] = f"Trilha {i + 1} de {len(tracks)} ({names}); o Rank é do evento. {base[17]}"
+        if i == 0:
+            v[COL_LINK] = r.item.url
+        else:
+            slug = _slug(t.name) or str(i + 1)
+            if slug in used:
+                slug = f"{slug}-{i + 1}"
+            used.add(slug)
+            v[COL_LINK] = f"{url}#{TRACK_FRAGMENT}{slug}"
+        rows.append(v)
+    return rows
+
+
 # ── Plano do sync (puro) ─────────────────────────────────────────────────────
 
 
@@ -248,13 +319,13 @@ def plan_sync(existing: Sequence[Sequence[str]], rows: Sequence[SheetRow], today
     index: dict[str, int] = {}
     for i, row in enumerate(existing[1:], start=2):
         link = row[COL_LINK] if len(row) > COL_LINK else ""
-        if link and url_key(link) not in index:
-            index[url_key(link)] = i
+        if link and row_key(link) not in index:
+            index[row_key(link)] = i
 
     next_row = max(len(existing), 1) + 1
     seen: set[str] = set()
     for row, appendable in rows:
-        k = url_key(str(row[COL_LINK]))
+        k = row_key(str(row[COL_LINK]))
         if k in seen:
             continue
         seen.add(k)
@@ -319,14 +390,28 @@ def _parse_day_month(day: int, month: str, today: date) -> date | None:
 
 
 def read_decisions(existing: Sequence[Sequence[str]]) -> dict[str, tuple[str, str]]:
-    """{url_key do link: (decisão U, notas V)} das linhas com U ou V preenchidas."""
-    out = {}
+    """{url_key do link: (decisão U, notas V)} das linhas com U ou V preenchidas.
+
+    A decisão é do evento: as linhas das suas trilhas (`#trilha-…`) contam para o mesmo
+    `url_key`. Com várias linhas decididas, fica a 1.ª decisão que não seja uma recusa
+    (uma recusa tira o evento todo do ranking, por isso só vale se todas as trilhas
+    decididas a derem), e as notas juntam-se com " | "."""
+    by: dict[str, list[tuple[str, str]]] = {}
     for row in existing[1:]:
         link = row[COL_LINK] if len(row) > COL_LINK else ""
         u = row[COL_DECISION].strip() if len(row) > COL_DECISION else ""
         v = row[COL_NOTES].strip() if len(row) > COL_NOTES else ""
         if link and (u or v):
-            out[url_key(link)] = (u, v)
+            by.setdefault(url_key(link), []).append((u, v))
+    out = {}
+    for k, pairs in by.items():
+        if len(pairs) == 1:
+            out[k] = pairs[0]
+            continue
+        us = [u for u, _ in pairs if u]
+        keep = [u for u in us if fold(u) not in DECLINE_WORDS]
+        notes = " | ".join(dict.fromkeys(v for _, v in pairs if v))
+        out[k] = ((keep or us or [""])[0], notes)
     return out
 
 
@@ -550,11 +635,22 @@ def appendable(r: Ranked) -> bool:
     return r.status == "ineligible" and r.reason_kind == "exclusion"
 
 
-def sheet_rows(ranked: list[Ranked], today: date) -> list[SheetRow]:
-    """As linhas A–T de cada item (sem duplicados), com a indicação de poderem entrar."""
+def sheet_rows(
+    ranked: list[Ranked],
+    today: date,
+    extractions: Mapping[tuple[str, str], Extraction] | None = None,
+) -> list[SheetRow]:
+    """As linhas A–T de cada item (sem duplicados), com a indicação de poderem entrar.
+    Com as extrações do modelo adotado, um item com ≥ 2 trilhas dá uma linha por trilha."""
     keep = [r for r in ranked if r.status != "duplicate"]
     keep.sort(key=lambda r: (r.rank is None, r.rank or 0, r.item.name))
-    return [(build_row(r, today), appendable(r)) for r in keep]
+    out: list[SheetRow] = []
+    for r in keep:
+        ex = (extractions or {}).get(r.item.key)
+        tracks = ex.tracks.items if ex is not None else []
+        can = appendable(r)
+        out += [(v, can) for v in track_rows(r, tracks, today)]
+    return out
 
 
 def sync(backend: SheetBackend, rows: list[SheetRow], today: date) -> SyncPlan:

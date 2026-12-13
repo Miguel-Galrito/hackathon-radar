@@ -197,7 +197,7 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
     new = out[("s", "1")]
     assert new.eligibility.quote == "India's Largest" and new.team.quote == "Up to 4 members"
     assert sorted(c.rule for _, c in log) == [
-        "open_pt_false_needs_place", "partners_false_to_null", "team_up_to_has_no_min",
+        "open_pt_false_needs_place_v2", "partners_false_to_null", "team_up_to_has_no_min",
     ]  # fmt: skip
     again, log2 = postprocess.apply_all(out, {})
     assert again == out and not log2  # idempotente: 2.ª passagem não muda nada
@@ -205,7 +205,7 @@ def test_apply_all_keeps_quotes_and_logs_every_change() -> None:
 
 def test_rules_list_matches_the_version() -> None:
     """Mudar as regras obriga a uma versão nova; as antigas não mudam (D44, D45, D51)."""
-    assert postprocess.PP_VERSION == "pp8"
+    assert postprocess.PP_VERSION == "pp9"
     assert postprocess.RULESETS["pp5"] == postprocess.RULESETS["pp2"] + (
         "format_offline_final_in_person",
         "open_pt_online_unrestricted",
@@ -224,7 +224,7 @@ def test_rules_list_matches_the_version() -> None:
         "sponsors_drop_text_organizer",
         "sponsors_name_variant",
     )
-    assert postprocess.RULESETS["pp8"] == postprocess.RULES
+    assert postprocess.RULESETS["pp9"] == postprocess.RULES
 
 
 # ── Patrocinadores (pp2) ─────────────────────────────────────────────────────
@@ -413,7 +413,7 @@ def test_pp4_is_not_the_default() -> None:
         "open_pt_false_not_exclusion",
         "competition_that_builds_abstains",
     )
-    assert postprocess.PP_VERSION == "pp8"  # a pp4 não entrou; a pp8 parte da pp2 (D57)
+    assert postprocess.PP_VERSION == "pp9"  # a pp4 não entrou; a pp9 parte da pp8 (D68)
 
 
 # ── pp5 (D51): convenções do Miguel para o formato e Portugal ─────────────────
@@ -553,3 +553,136 @@ def test_pp8_drops_students_implied_and_keeps_format_rules() -> None:
     r = postprocess.RULESETS["pp8"]
     assert "students_ok_implied" not in r and "open_pt_online_unrestricted" not in r
     assert {"format_from_platform", "format_entry_round_remote_v2", "hack_in_name"} <= set(r)
+
+
+# ── pp9 (D68): para o x5 ──────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "open to all Stanford community.",
+        "The event is open to everyone at ETH.",
+        "Participation: Open to all Jimma University students",
+        "This session is for developers based in Bangalore.",
+        "Any high school student in the Bay Area, ages 13 to 18.",
+        "Open to students across India.",  # o que a v1 já aceitava continua
+    ],
+)
+def test_false_v2_accepts_institutions_and_cities(quote: str) -> None:
+    out, ch = run(elig(False, quote), rule="open_pt_false_needs_place_v2")
+    assert out.eligibility.open_to_portugal is False and not ch
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Open to All students.",  # maiúscula genérica, não é uma instituição
+        "Open to Undergraduate and Postgraduate students.",
+        "Telos Hacks is a hackathon for high school students across the Bay Area.",  # apresentação
+        "Participants from across India",  # sem frase de elegibilidade
+    ],
+)
+def test_false_v2_still_needs_cue_and_place(quote: str) -> None:
+    out, _ = run(elig(False, quote), rule="open_pt_false_needs_place_v2")
+    assert out.eligibility.open_to_portugal is None
+
+
+@pytest.mark.parametrize(
+    ("sq", "kept"),
+    [
+        ("Developers, designers, founders and builders.", False),
+        ("Robotics researchers, engineers and builders with real experience.", False),
+        ("Spots are limited, and all builder applications are subject to approval.", False),
+        ("Open to students from colleges across India.", True),
+        ("Anyone curious about AI is welcome.", True),
+        ("All skill levels are welcome. No coding experience is required.", True),
+        ("Whether you're a newbie or a pro, come build.", True),
+        ("Whether you're a first-time hacker or an experienced developer.", True),
+        ("Whether this is your first hackathon or you've built projects before.", True),
+        ("150 seats for high schoolers, researchers, and solo builders.", True),
+        ("I'm not technical. Can I come? Yes.", True),
+        ("for all to come!", True),
+        ("Whether you're an experienced game developer or creating your very first game.", True),
+        ("Tous les étudiants intéressés.", True),
+        ("IT領域（エンジニアやデザイナー、学生）", True),
+    ],
+)
+def test_students_true_needs_cue(sq: str, kept: bool) -> None:
+    e = ex(eligibility={"students_ok": True, "students_quote": sq})
+    out, _ = run(e, rule="students_true_needs_cue")
+    assert out.eligibility.students_ok is (True if kept else None)
+
+
+def test_students_cue_prefers_students_quote_over_quote() -> None:
+    e = ex(eligibility={"students_ok": True, "open_to_portugal": True, "quote": "Open worldwide.",
+                        "students_quote": "Undergraduate and postgraduate students."})  # fmt: skip
+    out, ch = run(e, rule="students_true_needs_cue")
+    assert out.eligibility.students_ok is True and not ch
+    # Sem students_quote (x4), olha para a quote partilhada.
+    e = ex(eligibility={"students_ok": True, "quote": "Open worldwide."})
+    out, _ = run(e, rule="students_true_needs_cue")
+    assert out.eligibility.students_ok is None
+
+
+def test_hack_in_name_v2_counts_buildathon_and_game_jam() -> None:
+    e = ex(is_hackathon={"value": False, "kind": "workshop", "quote": "A Simple Bubble Workshop"})
+    item = make_item("1", name="Bubble Buildathon")
+    out, _ = run(e, item=item, text="A Simple Bubble Workshop", rule="hack_in_name_v2")
+    assert out.is_hackathon.value is True and out.is_hackathon.kind == "hackathon"
+    out, _ = run(e, item=item, text="A Simple Bubble Workshop", rule="hack_in_name")
+    assert out.is_hackathon.value is False  # a v1 só via "hack"
+    text = "Hack Session (Day 1)\nBuild with friends."
+    out, _ = run(ex(), item=make_item("2", name="WTC BUILDATHON"), text=text,
+                 rule="hack_in_name_fills_null_v2")  # fmt: skip
+    assert out.is_hackathon.value is True and out.is_hackathon.quote == "Hack Session (Day 1)"
+
+
+def _tracks(*ts: dict) -> Extraction:
+    return ex(tracks={"items": [{"quote": f"{t['name']} line", **t} for t in ts]})
+
+
+def test_tracks_need_two_with_different_rules() -> None:
+    builder = {"name": "Builder", "team_max": 4, "hours": 10}
+    hacker = {"name": "Hacker", "team_min": 1, "team_max": 3, "hours": 3}
+    out, ch = run(_tracks(builder, hacker), rule="tracks_need_distinct_rules")
+    assert [t.name for t in out.tracks.items] == ["Builder", "Hacker"] and not ch
+    # O público sai; sobra uma trilha, e uma só não é trilha.
+    out, _ = run(_tracks(builder, {"name": "Audience"}), rule="tracks_need_distinct_rules")
+    assert out.tracks.items == []
+    out, _ = run(_tracks({"name": "Hacker", "team_max": 4, "hours": 7}, {"name": "Volunteer"}),
+                 rule="tracks_need_distinct_rules")  # fmt: skip
+    assert out.tracks.items == []
+    # Temas com as mesmas regras ("Track 1", "Track 2") não são trilhas.
+    themes = [{"name": f"Track {i}", "team_min": 1, "team_max": 3, "hours": 24} for i in (1, 2)]
+    out, ch = run(_tracks(*themes), rule="tracks_need_distinct_rules")
+    assert out.tracks.items == [] and ch[0].field == "tracks.items"
+    out, _ = run(_tracks(builder), rule="tracks_need_distinct_rules")
+    assert out.tracks.items == []
+
+
+def test_pp9_swaps_rules_of_pp8() -> None:
+    r = postprocess.RULESETS["pp9"]
+    assert "open_pt_false_needs_place" not in r and "open_pt_false_needs_place_v2" in r
+    assert "hack_in_name" not in r and "hack_in_name_fills_null_v2" in r
+    assert {"students_true_needs_cue", "tracks_need_distinct_rules"} <= set(r)
+    assert "open_pt_true_finds_world_quote" in r
+    assert set(postprocess.RULESETS["pp8"]) - set(r) == {
+        "open_pt_false_needs_place", "hack_in_name", "hack_in_name_fills_null"
+    }  # fmt: skip
+
+
+def test_true_finds_world_quote_in_the_text() -> None:
+    text = (
+        "Open to everyone: school students, college students and professionals.\n"
+        "A space-themed CTF open to hackers, students and professionals worldwide."
+    )
+    first = "Open to everyone: school students, college students and professionals"
+    e = ex(eligibility={"open_to_portugal": True, "students_ok": True, "quote": first})
+    rules = ("open_pt_true_finds_world_quote", "open_pt_true_needs_world")
+    out, _ = postprocess.apply(e, None, text, rules)
+    assert out.eligibility.open_to_portugal is True
+    assert out.eligibility.quote.endswith("students and professionals worldwide")
+    # Sem uma frase aberta ao mundo no texto, a prova falta e o true cai.
+    out, _ = postprocess.apply(e, None, text.splitlines()[0], rules)
+    assert out.eligibility.open_to_portugal is None

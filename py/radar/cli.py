@@ -124,7 +124,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
     ctx, ranked, stats, elapsed = _rank(conn, prof, now)
     _summary(ctx, ranked, stats, elapsed)
-    rows = sheet.sheet_rows(ranked, ctx.today)
+    rows = sheet.sheet_rows(ranked, ctx.today, ctx.extractions)  # trilhas: T11, D68
 
     if backend is None:
         plan = sheet.plan_sync([], rows, ctx.today)

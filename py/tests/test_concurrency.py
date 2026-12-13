@@ -163,3 +163,125 @@ def test_exported_trees_match_lightgbm_in_pure_python() -> None:
     assert model["trained_on"]["events"] == 300 and "name" not in str(model["trained_on"])
     with pytest.raises(ValueError):
         cc.TreeModel.from_dict({**model, "format": "outro"})
+
+
+# ── D71: o histórico do Zindi ───────────────────────────────────────────────
+
+
+def test_load_events_converts_other_currencies_to_usd(db_path: Path) -> None:
+    raw = sqlite3.connect(db_path)
+    raw.executemany(
+        """INSERT INTO past_events (source, source_id, kind, category, name, url, starts_at,
+           ends_at, registrants, submitters, submissions, prize_total, prize_currency,
+           prize_count, content_hash, first_seen_at, last_seen_at, changed_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'h','t','t','t')""",
+        [
+            ("zindi", "eur", "ml_competition", None, "A", "https://x/a",
+             "2026-07-09T15:00:00Z", "2026-09-13T21:59:00Z", 1386, 624, None, 2000, "EUR", None),
+            ("zindi", "zar", "ml_competition", None, "B", "https://x/b",
+             "2026-09-23T12:00:00Z", "2026-10-18T23:59:00Z", 243, 100, None, 25000, "ZAR", None),
+            ("zindi", "usd", "ml_competition", None, "C", "https://x/c",
+             "2026-08-28T14:00:00Z", "2026-10-31T23:59:00Z", 1635, 515, None, 10000, "USD", None),
+        ],
+    )  # fmt: skip
+    raw.commit()
+    raw.close()
+    rates = cc.fx.Rates(day="2026-12-08", per_eur={"USD": 1.0846})
+    by_id = {e.source_id: e for e in cc.load_events(db.connect(db_path), rates)}
+    # EUR → USD com a taxa do BCE (a do ranking); ZAR sem taxa fica em falta.
+    assert by_id["eur"].prize_usd == pytest.approx(2000 * 1.0846)
+    assert by_id["zar"].prize_usd is None and by_id["usd"].prize_usd == 10000.0
+    assert by_id["usd"].group == "zindi/-" and by_id["usd"].target == 515
+
+
+def zindi_world(n_old: int = 500, n_new: int = 160) -> list[cc.PastEvent]:
+    """Hackathons e competições de ML do Topcoder, e competições do Zindi.
+
+    No Zindi a razão é alta e desce pouco com o tamanho (~0,5 a 0,3), noutra escala
+    de inscritos; a mediana das competições de ML do Topcoder (0,33) não a apanha.
+    """
+    rng = random.Random(71)
+    out = []
+    for i in range(n_old):
+        ml = i % 5 == 0
+        reg = rng.randint(10, 300)
+        ratio = 0.33 if ml else max(0.05, 0.4 - 0.001 * reg)
+        out.append(
+            cc.PastEvent(
+                "topcoder",
+                f"t{i}",
+                "ml_competition" if ml else "hackathon",
+                "Data Science/Marathon Match" if ml else "Development/Challenge",
+                None,
+                f"{2020 + i * 6 // n_old}-0{1 + i % 9}-1{i % 10}T00:00:00Z",
+                reg,
+                round(reg * ratio),
+                None,
+                None,
+            )
+        )
+    for i in range(n_new):
+        reg = rng.randint(100, 3000)
+        ratio = 0.55 if reg < 800 else 0.3
+        out.append(
+            cc.PastEvent(
+                "zindi",
+                f"z{i}",
+                "ml_competition",
+                None,
+                None,
+                f"{2020 + i * 6 // n_new}-0{1 + i % 9}-2{i % 8}T00:00:00Z",
+                reg,
+                round(reg * ratio),
+                None,
+                None,
+            )
+        )
+    return sorted(out, key=lambda e: e.ends_at)
+
+
+def test_compare_d71_needs_enough_events_of_the_new_source() -> None:
+    world = [e for e in zindi_world() if e.source != "zindi" or e.source_id in ("z1", "z2")]
+    with pytest.raises(ValueError, match="mínimo 30"):
+        cc.compare_d71(world, cutoff="2024-06-01T00:00:00Z")
+
+
+def test_compare_d71_rules_and_report() -> None:
+    pytest.importorskip("lightgbm")
+    world = zindi_world()
+    rep = cc.compare_d71(world, cutoff="2024-06-01T00:00:00Z")
+    assert [r.name for r in rep.rows] == [
+        "B1: mediana por fonte (treino com o Zindi)",
+        "R67: o rank-v3 de hoje",
+        "R71: LightGBM com o Zindi (candidato)",
+        "Árvores da D67 em tudo (informativo)",
+    ]
+    assert set(rep.sources) == {"topcoder", "zindi"}
+    # A mediana de ML de hoje vem só do Topcoder (sem o Zindi).
+    assert rep.ml_ratio_d67 == pytest.approx(0.33, abs=0.01)
+    # O Zindi tem outra razão: as árvores com o Zindi e a mediana dele batem os 0,33.
+    assert rep.rule_a and rep.rule_b
+    assert rep.a_all.n == rep.a_guard.n + rep.b.n and rep.b.n == rep.c.n
+    assert rep.case in ("A, sem C", "A e C")
+    text = cc.format_report_d71(rep)
+    assert "Regra A: True" in text and "Reprodução da D67" in text
+    # Determinístico.
+    assert cc.compare_d71(world, cutoff="2024-06-01T00:00:00Z").a_all.diff == rep.a_all.diff
+    meta = cc.d71_meta(rep)
+    assert meta["rules"] == {"A": True, "B": True, "C": rep.rule_c} and meta["case"] == rep.case
+
+
+def test_d71_case_table() -> None:
+    def duel(a: float, b: float, lo: float, hi: float) -> cc.Duel:
+        return cc.Duel("x", 10, a, b, (a - b, lo, hi))
+
+    win, tie, lose = duel(1, 2, -1.5, -0.5), duel(1, 2, -1.5, 0.1), duel(2, 1, 0.5, 1.5)
+
+    def rep(a_all, a_guard, b, c) -> cc.ReportD71:
+        return cc.ReportD71("c", {}, [], 0.3, {}, {}, (0, 0.0), a_all, a_guard, b, c)
+
+    assert rep(win, tie, lose, lose).case == "A, sem C"
+    assert rep(win, win, lose, win).case == "A e C"
+    # A guarda: piorar os hackathons com IC todo acima de 0 trava a substituição.
+    assert rep(win, lose, win, lose).case == "B, sem A"
+    assert rep(tie, tie, tie, win).case == "nem A nem B"

@@ -18,7 +18,7 @@ Os termos mudam. Volta a lê-los antes da primeira publicação e sempre que ent
 | Hack Club | [/data](https://hackathons.hackclub.com/data), sem data; repo MIT | sem robots (404) | permitido | permitido, **com crédito** | adaptador feito |
 | hackathonmaxxing | [/dev](https://www.hackathonmaxxing.com/dev) e /legal, 22 nov 2026 | só bloqueia `/admin`, `/api/admin`, `/auth/` | permitido (API oficial) | permitido, **com atribuição** | adaptador feito |
 | Técnico | Termos e Condições, 25 nov 2026; Direitos de Autor, 21 jun 2016 | só bloqueia `/wp-admin/`, `/login`… | cinzento, a favor (RSS público) | cinzento, a favor (só factos) | adaptador feito |
-| Zindi | [termos](https://zindi.world/terms), sem data | `api.zindi.world` sem regras | cinzento, contra | cinzento, contra | adaptador feito (só factos no bruto); não publicar sem perguntar |
+| Zindi | [termos](https://zindi.world/terms), sem data | `api.zindi.world` sem regras | cinzento, contra; **lido também para o histórico do modelo, por decisão do Miguel (13 dez, D71)** | cinzento, contra | adaptador feito (só factos no bruto); histórico só para o modelo (D71); não publicar sem perguntar |
 | Hackster | [termos](https://www.hackster.io/terms), 11 ago 2023 | permite `/contests` | cinzento, a favor | cinzento, a favor | adaptador feito |
 | Topcoder | [termos](https://www.topcoder.com/policy/terms-and-conditions/), 11 mai 2022 | `api.topcoder.com` sem robots (404) | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito (0 ativos sem login) |
 | Páginas vigiadas | ver "watch" abaixo | — | cinzento, a favor | depende da página | 5 de 6 a responder |
@@ -124,6 +124,10 @@ Legenda:
   - proíbem "monitorizar ou replicar" por processos manuais;
   - a secção de propriedade intelectual proíbe reproduzir o material.
 - **O que isto quer dizer:** o registo bruto guarda só factos, sem descrições nem regras. Não se publica sem perguntar.
+- **Histórico para o modelo (D71, 13 dez 2026):** o Miguel decidiu "Usa, por minha conta". O Zindi entra na tabela `past_events` **só para treinar o modelo de concorrência**.
+  - O que se lê: a API pública (a lista e o detalhe das competições fechadas e públicas), a 1 pedido/s, com o User-Agent do projeto, sem login nem cookies.
+  - O que se guarda: só factos (datas, inscritos, pessoas no leaderboard, prémio). Ficam de fora as regras, as descrições e o leaderboard. O modelo exportado só tem agregados.
+  - **Publicar continua como estava:** nada do Zindi vai para a página pública.
 
 ## Hackster
 

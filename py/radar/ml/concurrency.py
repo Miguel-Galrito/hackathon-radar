@@ -15,6 +15,10 @@ A comparação segue o pré-registo da D67, escrito antes de treinar:
 - ganho = MAE do LightGBM < MAE da B1 e o IC 95% do bootstrap emparelhado da
   diferença todo abaixo de 0.
 
+A D71 junta o histórico do Zindi (só para o modelo, por decisão do Miguel) e
+compara, no mesmo corte da D67, o rank-v3 de hoje (R67) com um LightGBM treinado
+também com o Zindi (R71): `compare_d71`, pré-registada na DECISOES.md.
+
 O LightGBM e o PyTorch vêm do grupo opcional `ml` (`uv sync --group ml`) e só
 se importam dentro das funções que os usam: o resto corre sem eles.
 """
@@ -29,6 +33,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+
+from radar import fx
 
 SEED = 67
 TEST_FRAC = 0.2
@@ -72,8 +78,14 @@ def _ts(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def load_events(conn: sqlite3.Connection) -> list[PastEvent]:
-    """Os eventos terminados com fim conhecido, por ordem do fim."""
+def load_events(conn: sqlite3.Connection, rates: fx.Rates | None = None) -> list[PastEvent]:
+    """Os eventos terminados com fim conhecido, por ordem do fim.
+
+    O prémio vai em USD. As outras moedas (o Zindi tem EUR e ZAR) convertem-se com
+    as taxas do BCE do `fx_rates.json`, as mesmas que o ranking usa (D71); sem
+    câmbio, fica em falta. O Topcoder e o Hackster só têm USD ou nada.
+    """
+    rates = rates or fx.load()
     rows = conn.execute(
         """SELECT source, source_id, kind, category, starts_at, ends_at, registrants,
                   coalesce(submitters, submissions) AS target, prize_total, prize_currency,
@@ -85,7 +97,7 @@ def load_events(conn: sqlite3.Connection) -> list[PastEvent]:
     )
     out = []
     for r in rows:
-        usd = float(r["prize_total"]) if r["prize_total"] and r["prize_currency"] == "USD" else None
+        usd = _to_usd(r["prize_total"], r["prize_currency"], rates)
         out.append(
             PastEvent(
                 source=r["source"],
@@ -101,6 +113,15 @@ def load_events(conn: sqlite3.Connection) -> list[PastEvent]:
             )
         )
     return out
+
+
+def _to_usd(amount: int | None, currency: str | None, rates: fx.Rates) -> float | None:
+    if not amount or not currency:
+        return None
+    if currency.strip().upper() == "USD":
+        return float(amount)
+    eur, usd = rates.to_eur(amount, currency), rates.per_eur.get("USD")
+    return eur * usd if eur is not None and usd else None
 
 
 def temporal_split(
@@ -563,6 +584,186 @@ def format_report(rep: Report) -> str:
     ratios = ", ".join(f"{k} {v:.3f}" for k, v in rep.b1_ratios.items())
     lines.append(f"Razões da B1 (treino): {ratios}")
     return "\n".join(lines)
+
+
+# ── D71: o histórico do Zindi (pré-registo na DECISOES.md) ──────────────────
+
+D67_CUTOFF = "2023-06-30T08:55:53Z"  # o corte da D67, fixo na D71
+D71_SEED = 71
+D71_SOURCE = "zindi"
+D71_MIN_EVENTS = 30
+
+
+@dataclass
+class Duel:
+    """MAE(a) − MAE(b) num subconjunto do teste, com o IC 95% do bootstrap emparelhado."""
+
+    name: str
+    n: int
+    mae_a: float
+    mae_b: float
+    diff: tuple[float, float, float]
+
+    @property
+    def a_wins(self) -> bool:
+        """a ganha: MAE menor e o IC da diferença todo abaixo de 0."""
+        return self.mae_a < self.mae_b and self.diff[2] < 0
+
+
+@dataclass
+class ReportD71:
+    cutoff: str
+    sources: dict[str, tuple[int, int]]  # fonte → (treino, teste)
+    rows: list[Row]
+    ml_ratio_d67: float  # mediana das competições de ML do treino sem o Zindi
+    lgbm67: dict[str, float]
+    lgbm71: dict[str, float]
+    repro: tuple[int, float]  # árvores da D67 nos eventos do teste da D67: (n, MAE)
+    a_all: Duel  # R71 − R67, teste todo
+    a_guard: Duel  # R71 − R67, Topcoder + Hackster
+    b: Duel  # B1 − R67, Zindi
+    c: Duel  # B1 − R71, Zindi
+
+    @property
+    def rule_a(self) -> bool:
+        """R71 ganha no teste todo, e o IC nos hackathons não fica todo acima de 0."""
+        return self.a_all.a_wins and not self.a_guard.diff[1] > 0
+
+    @property
+    def rule_b(self) -> bool:
+        return self.b.a_wins
+
+    @property
+    def rule_c(self) -> bool:
+        return self.c.a_wins
+
+    @property
+    def case(self) -> str:
+        """A linha da tabela de casos da D71."""
+        if self.rule_a:
+            return "A e C" if self.rule_c else "A, sem C"
+        return "B, sem A" if self.rule_b else "nem A nem B"
+
+
+def _params(lg: LGBMRatio) -> dict[str, float]:
+    return {
+        "num_leaves": lg.num_leaves,
+        "n_estimators": lg.n_estimators,
+        "val_mae": round(lg.val_mae, 3),
+    }
+
+
+def compare_d71(
+    events: list[PastEvent], cutoff: str = D67_CUTOFF, new: str = D71_SOURCE
+) -> ReportD71:
+    """A medição única da D71: R67 (o rank-v3 de hoje) contra R71 (LightGBM com o Zindi).
+
+    - R67: as árvores da D67, treinadas de novo no treino sem o Zindi, nos
+      hackathons; nas competições de ML, a mediana delas no treino sem o Zindi.
+    - R71: o mesmo procedimento do LightGBM, no treino com o Zindi, em tudo.
+    - B1: a mediana da razão por fonte, no treino com o Zindi.
+    """
+    train = [e for e in events if e.ends_at < cutoff]
+    test = [e for e in events if e.ends_at >= cutoff]
+    n_new = (sum(e.source == new for e in train), sum(e.source == new for e in test))
+    if min(n_new) < D71_MIN_EVENTS:
+        raise ValueError(
+            f"{new}: {n_new[0]} no treino e {n_new[1]} no teste (mínimo {D71_MIN_EVENTS})"
+        )
+    train67 = [e for e in train if e.source != new]
+    lg67 = LGBMRatio().fit(train67)
+    lg71 = LGBMRatio().fit(train)
+    ml67 = statistics.median(e.ratio for e in train67 if e.kind == "ml_competition")
+
+    trees67 = lg67.predict(test)
+    r67 = [
+        ml67 * e.registrants if e.kind == "ml_competition" else p
+        for e, p in zip(test, trees67, strict=True)
+    ]
+    r71 = lg71.predict(test)
+    b1 = MedianRatio().fit(train).predict(test)
+    y = [float(e.target) for e in test]
+    old = [i for i, e in enumerate(test) if e.source != new]
+    zd = [i for i, e in enumerate(test) if e.source == new]
+
+    def duel(name: str, idx: list[int], a: list[float], b: list[float]) -> Duel:
+        ys, sa, sb = [y[i] for i in idx], [a[i] for i in idx], [b[i] for i in idx]
+        diff = bootstrap_diff(ys, sa, sb, seed=D71_SEED)
+        return Duel(name, len(idx), mae(ys, sa), mae(ys, sb), diff)
+
+    every = list(range(len(test)))
+    return ReportD71(
+        cutoff=cutoff,
+        sources={
+            s: (sum(e.source == s for e in train), sum(e.source == s for e in test))
+            for s in sorted({e.source for e in events})
+        },
+        rows=[
+            _row("B1: mediana por fonte (treino com o Zindi)", test, b1),
+            _row("R67: o rank-v3 de hoje", test, r67),
+            _row("R71: LightGBM com o Zindi (candidato)", test, r71),
+            _row("Árvores da D67 em tudo (informativo)", test, trees67),
+        ],
+        ml_ratio_d67=ml67,
+        lgbm67=_params(lg67),
+        lgbm71=_params(lg71),
+        repro=(len(old), mae([y[i] for i in old], [trees67[i] for i in old])),
+        a_all=duel("A: R71 − R67, teste todo", every, r71, r67),
+        a_guard=duel("A (guarda): R71 − R67, Topcoder + Hackster", old, r71, r67),
+        b=duel(f"B: B1 − R67, {new}", zd, b1, r67),
+        c=duel(f"C: B1 − R71, {new}", zd, b1, r71),
+    )
+
+
+def format_report_d71(rep: ReportD71) -> str:
+    srcs = list(rep.sources)
+    lines = [
+        f"Corte {rep.cutoff} · por fonte (treino, teste): "
+        + ", ".join(f"{s} {a}/{b}" for s, (a, b) in rep.sources.items()),
+        "",
+        "| Preditor | MAE | MAE relativo | " + " | ".join(srcs) + " |",
+        "|---|---|---|" + "---|" * len(srcs),
+    ]
+    for r in rep.rows:
+        cells = []
+        for s in srcs:
+            n, m, rel = r.by_source.get(s, (0, math.nan, math.nan))
+            cells.append(f"{m:.2f} ({rel:.0%}, n={n})" if n else "—")
+        lines.append(f"| {r.name} | {r.mae:.2f} | {r.rel_mae:.1%} | " + " | ".join(cells) + " |")
+    lines.append("")
+    for d in (rep.a_all, rep.a_guard, rep.b, rep.c):
+        diff, lo, hi = d.diff
+        lines.append(
+            f"{d.name} (n = {d.n}): {d.mae_a:.2f} − {d.mae_b:.2f} = {diff:+.2f} "
+            f"[IC 95% {lo:+.2f}, {hi:+.2f}]"
+        )
+    n, m = rep.repro
+    lines += [
+        "",
+        f"Regra A: {rep.rule_a} · regra B: {rep.rule_b} · regra C: {rep.rule_c} → caso: {rep.case}",
+        f"Reprodução da D67: árvores da D67 nos {n} eventos do Topcoder e do Hackster no teste, "
+        f"MAE {m:.2f} · {rep.lgbm67}",
+        f"LightGBM com o Zindi: {rep.lgbm71}",
+        f"Mediana das competições de ML no treino sem o Zindi: {rep.ml_ratio_d67:.3f}",
+    ]
+    return "\n".join(lines)
+
+
+def source_median(events: list[PastEvent], source: str) -> float:
+    """A mediana da razão de uma fonte em todo o histórico (a do JSON, D71)."""
+    return round(statistics.median(e.ratio for e in events if e.source == source), 4)
+
+
+def d71_meta(rep: ReportD71) -> dict:
+    """O resumo da D71 que vai para o JSON do modelo (só agregados)."""
+    return {
+        "case": rep.case,
+        "cutoff": rep.cutoff,
+        "rules": {"A": rep.rule_a, "B": rep.rule_b, "C": rep.rule_c},
+        "test": {
+            r.name: {"mae": round(r.mae, 3), "rel_mae": round(r.rel_mae, 4)} for r in rep.rows
+        },
+    }
 
 
 # ── Modelo exportado (para o ranking, sem LightGBM) ─────────────────────────

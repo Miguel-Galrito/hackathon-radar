@@ -190,6 +190,13 @@ Criada pela migração `0007_past_events.sql`. É do Go: só o `radar backfill` 
 - `registrants` ← separador "Participants"; `submissions` ← separador "Submissions" (projetos; com `allow_multiple_entries` uma pessoa pode ter vários). `submitters` fica vazio.
 - O prémio fica vazio: nos concursos julgados a página só diz o valor de alguns prémios, quase todos hardware.
 
+**zindi** (D71; `/v1/competitions?page=N&per_page=50` e `/v1/competitions/{id}` de cada fechada pública). Só para o modelo, por decisão do Miguel (TERMOS.md); nunca na página pública.
+- Ficam de fora: as abertas, as privadas (`is_access_restricted` ou `secret_code_required`), sem inscritos, sem fim ou com o fim no futuro, sem `leaderboard_participations_count` e os detalhes com 404.
+- `kind` ← `ml_competition`; `url` ← `https://zindi.world/competitions/{id}`; datas ← `start_time`, `end_time`; `source_status` ← `closed`.
+- `registrants` ← `participations_count`; `submitters` ← `leaderboard_participations_count` (pessoas no leaderboard: numa equipa contam todos os membros; o `max_rank`, as linhas do leaderboard, não se guarda). `submissions` fica vazio.
+- `category` fica vazio: o ranking não sabe o tipo das competições abertas, e o modelo tem de ver o mesmo grupo (`zindi/-`) no treino e no ranking.
+- `prize_total`, `prize_currency` ← `reward` com `reward_type = prize`, pelo mesmo parser do ingest (`$10 000 USD`, `€2 000 EUR`, `R25 000 ZAR`). `prize_count` fica vazio, como no ingest. O Python converte os prémios que não estão em USD com as taxas do BCE (`fx_rates.json`).
+
 # Tabelas do Python (Fase 2)
 
 Criadas pela migração `0003_python_rank.sql` (o Go é o dono do esquema), mas só o Python escreve nelas. O guarda está no código: a ligação do Python tem um *authorizer* do SQLite que recusa escritas fora de `extractions`, `predictions` e `decisions`, e qualquer DDL (`py/radar/db.py`). A tabela `extractions` chega na Fase 3.

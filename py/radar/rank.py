@@ -32,7 +32,8 @@ Fórmula (documentada no README):
   das árvores treinadas com 2 130 eventos terminados (Topcoder e Hackster),
   avaliadas em Python puro (`radar/ml/concurrency_model.json`). Nas competições
   de ML das fontes que contam pessoas usa-se a mediana delas no histórico (0,34),
-  porque o efeito do tamanho aprendido nos hackathons não passa para lá. As
+  porque o efeito do tamanho aprendido nos hackathons não passa para lá (juntar o
+  histórico do Zindi às árvores não melhorou a previsão, D71). As
   fontes que contam equipas (Kaggle) não mudam: o `teamCount` já deve contar só
   quem submete [?]. P(ganhar algum prémio) ≈ nº de prémios ÷ submissões
   previstas (`p_win`). Sem o modelo no `Context`, o ranking é o rank-v2.

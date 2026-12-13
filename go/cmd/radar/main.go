@@ -35,10 +35,11 @@ Uso:
   radar fetch   [-o ficheiro] [--accept tipo] URL  GET com o cliente do projeto
                                                   (robots, User-Agent, retry),
                                                   para gravar fixtures
-  radar backfill [--db out/radar.db] --source topcoder,hackster
+  radar backfill [--db out/radar.db] --source topcoder,hackster,zindi
                  [--pages 20] [--ids 1-560[,a-b]] [--interval 1s]
                                                   eventos terminados com inscritos
-                                                  e submissões (past_events, D67)
+                                                  e submissões (past_events, D67;
+                                                  o Zindi só para o modelo, D71)
 `
 
 func main() {
@@ -213,8 +214,10 @@ func runBackfill(ctx context.Context, args []string) error {
 			srcs = append(srcs, backfill.NewTopcoder(*pages))
 		case "hackster":
 			srcs = append(srcs, backfill.NewHackster(idList))
+		case "zindi":
+			srcs = append(srcs, backfill.NewZindi())
 		default:
-			return fmt.Errorf("backfill: fonte sem histórico %q (há: topcoder, hackster)", name)
+			return fmt.Errorf("backfill: fonte sem histórico %q (há: topcoder, hackster, zindi)", name)
 		}
 	}
 	db, err := openDB(ctx, *dbPath)

@@ -129,6 +129,26 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 - `source_id` ← chave fixa (`cassini`, `hackupc`…); `name` ← nome fixo; `url` ← a página.
 - O bruto é `{"url", "text"}`: o bloco de texto vigiado, sem datas relativas, contadores, emails e tokens.
 
+# Tabela `rejected` (T7, D63)
+
+Criada pela migração `0006_rejected.sql`. **Só o Go escreve; o Python só lê** (o *authorizer* de `py/radar/db.py` recusa escritas nela). Tem os itens que o filtro "é um hackathon?" de uma fonte deitou fora, para se medir a revocação do filtro. Hoje só o Luma e o Unstop têm filtro com rejeitados gravados (`sources.Rejecter`).
+
+Um item rejeitado nunca entra em `hackathons`, nem em `raw_snapshots`. Upsert por (`source`, `source_id`), como em `hackathons`: com os mesmos factos, a mesma regra e o mesmo excerto, só mudam o `last_seen_at` e o `run_id`. Os rejeitados não contam nos itens nem nos erros do run.
+
+| Coluna | Tipo | Significado |
+|---|---|---|
+| `source`, `source_id` | TEXT | o item, com o mesmo id que teria em `hackathons` |
+| `name`, `url` | TEXT | nome e página do evento, do `Normalize` da fonte (os mesmos campos que em `hackathons`) |
+| `format` | TEXT | `remote`, `in_person` ou `hybrid`, do `Normalize`; vazio se a fonte não diz |
+| `starts_at`, `ends_at` | TEXT | do `Normalize`: `AAAA-MM-DD` ou RFC 3339 em UTC; vazios se a fonte não os dá (o Unstop não dá o início) |
+| `rule` | TEXT | a regra que o deitou fora: `no_hack_term` (nem o nome nem o texto têm um termo de `extract.LooksLikeHackathon`) ou `not_hackathon_type` (Unstop: `type` diferente de `hackathons`). O tipo vê-se primeiro |
+| `excerpt` | TEXT | o início do texto que o filtro leu, até 2 000 caracteres, sem cortar uma palavra a meio. Luma: a `description` do JSON-LD. Unstop: o `details` sem HTML. Serve só para os juízes da medição; **nunca vai para a Sheet, a página pública nem o git** (D63) |
+| `run_id` | TEXT | o último run que o viu |
+| `first_seen_at`, `last_seen_at` | TEXT | primeira e última vez que o ingest o rejeitou |
+| `changed_at` | TEXT | última vez que um facto, a regra ou o excerto mudou |
+
+O que **não** entra: os eventos do Luma que já acabaram e os repetidos noutra pesquisa (não chegam ao filtro), e as oportunidades do Unstop com as inscrições fechadas (idem).
+
 # Tabelas do Python (Fase 2)
 
 Criadas pela migração `0003_python_rank.sql` (o Go é o dono do esquema), mas só o Python escreve nelas. O guarda está no código: a ligação do Python tem um *authorizer* do SQLite que recusa escritas fora de `extractions`, `predictions` e `decisions`, e qualquer DDL (`py/radar/db.py`). A tabela `extractions` chega na Fase 3.

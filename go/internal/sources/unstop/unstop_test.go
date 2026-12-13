@@ -39,13 +39,15 @@ func TestList(t *testing.T) {
 		name      string
 		maxPages  int
 		wantItems int
+		wantRej   int // rejeitados pelo filtro (D63): aqui, todos os que saem
 		wantPages int
 		wantIn    []string // ids que têm de ficar
 		wantOut   []string // ids que o filtro tira
 	}{
 		{
-			// 21 itens nas fixtures: 10 ficam, 11 saem.
-			name: "todas as páginas", maxPages: 20, wantItems: 10, wantPages: 7,
+			// 21 itens nas fixtures: 10 ficam, 11 saem (todos com inscrições
+			// abertas e type "hackathons", por isso saem pela regra do texto).
+			name: "todas as páginas", maxPages: 20, wantItems: 10, wantRej: 11, wantPages: 7,
 			// 1849847 ChaiAndCode Hackathon (título); 1806016 Incursion 2027.
 			// 1849795 "Java training Re-Exam" passa pela descrição ("a
 			// hackathon-style challenge"): é um falso positivo conhecido.
@@ -54,7 +56,7 @@ func TestList(t *testing.T) {
 			// Grand Prix (robótica).
 			wantOut: []string{"1849888", "1764465"},
 		},
-		{name: "teto de páginas", maxPages: 2, wantItems: 4, wantPages: 2},
+		{name: "teto de páginas", maxPages: 2, wantItems: 4, wantRej: 2, wantPages: 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -94,10 +96,64 @@ func TestList(t *testing.T) {
 					t.Errorf("%s devia ficar", id)
 				}
 			}
+			rejected := map[string]sources.Rejection{}
+			for _, r := range s.Rejected() {
+				rejected[r.Raw.SourceID] = r
+				if _, ok := ids[r.Raw.SourceID]; ok {
+					t.Errorf("%s: aceite e rejeitado", r.Raw.SourceID)
+				}
+				// O excerto pode ficar vazio: nas fixtures, o details foi cortado a 400
+				// caracteres e há itens em que sobram só etiquetas HTML.
+				if r.Rule != sources.RuleNoHackTerm || len([]rune(r.Excerpt)) > sources.ExcerptMax {
+					t.Errorf("%s: regra %q, excerto com %d caracteres", r.Raw.SourceID, r.Rule, len([]rune(r.Excerpt)))
+				}
+				if !strings.HasPrefix(r.Raw.URL, "https://unstop.com/") {
+					t.Errorf("%s: url %q", r.Raw.SourceID, r.Raw.URL)
+				}
+				// O Raw de um rejeitado normaliza (o ingest tira dele os factos).
+				h, err := s.Normalize(r.Raw)
+				if err != nil {
+					t.Fatalf("%s: %v", r.Raw.SourceID, err)
+				}
+				sourcetest.MustValidate(t, h)
+			}
+			if len(rejected) != tt.wantRej {
+				t.Errorf("rejeitados = %d, want %d", len(rejected), tt.wantRej)
+			}
+			// O excerto é o texto que o filtro leu: o details sem HTML.
+			const codeWars = "Flagship competitive programming event under Prometeo 2027"
+			if ex := rejected["1849888"].Excerpt; !strings.HasPrefix(ex, codeWars) {
+				t.Errorf("excerto do Code Wars = %.60q…", ex)
+			}
 			for _, id := range tt.wantOut {
 				if _, ok := ids[id]; ok {
 					t.Errorf("%s devia ficar de fora", id)
 				}
+				if _, ok := rejected[id]; !ok {
+					t.Errorf("%s devia estar nos rejeitados", id)
+				}
+			}
+		})
+	}
+}
+
+func TestFilterRule(t *testing.T) {
+	tests := []struct {
+		name string
+		h    head
+		text string
+		want string
+	}{
+		{"hackathon no título", head{Type: "hackathons", Title: "ChaiAndCode Hackathon"}, "", ""},
+		{"hackathon só no texto", head{Type: "hackathons", Title: "Java training Re-Exam"}, "a hackathon-style challenge", ""},
+		{"sem termo", head{Type: "hackathons", Title: "Code Wars"}, "competitive programming contest", sources.RuleNoHackTerm},
+		// O tipo vê-se primeiro, mesmo com "hackathon" no título.
+		{"tipo errado", head{Type: "quizzes", Title: "Quiz Hackathon"}, "", sources.RuleNotHackathonType},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := filterRule(tt.h, tt.text); got != tt.want {
+				t.Errorf("filterRule = %q, want %q", got, tt.want)
 			}
 		})
 	}

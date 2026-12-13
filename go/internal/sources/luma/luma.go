@@ -31,6 +31,8 @@ type Source struct {
 	PageSize int
 	MaxPages int // por pesquisa
 	Now      func() time.Time
+
+	rejected []sources.Rejection // os que o último List deitou fora (D63)
 }
 
 // globalQueries são as pesquisas sem cidade. Medido a 12/12/2026: estas 6
@@ -61,6 +63,11 @@ func (s *Source) Name() string { return sourceName }
 // 8/12/2026, 1 hackathon em 35 eventos), por isso é normal o filtro deixar 0.
 // Uma pesquisa sem resultados nenhuns é tratada como erro no List.
 func (s *Source) AllowEmpty() bool { return true }
+
+// Rejected devolve os eventos que o filtro do último List deitou fora, para o
+// ingest os gravar na tabela rejected (T7, D63): só os que chegaram ao filtro,
+// não os repetidos nem os que já acabaram.
+func (s *Source) Rejected() []sources.Rejection { return s.rejected }
 
 type discoverPage struct {
 	Entries    []entry `json:"entries"`
@@ -134,6 +141,7 @@ type search struct{ place, query string }
 // futuro ainda não visto e devolve os que parecem hackathons.
 func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, error) {
 	now := s.Now()
+	s.rejected = nil
 	searches := []search{{s.PlaceID, s.Query}}
 	for _, q := range s.Global {
 		searches = append(searches, search{"", q})
@@ -190,19 +198,21 @@ func (s *Source) listSearch(ctx context.Context, c *httpx.Client, sr search, now
 			if err != nil {
 				return nil, err
 			}
-			if !extract.LooksLikeHackathon(it.Name, it.Description) {
-				*dropped++
-				continue
-			}
 			body, err := json.Marshal(it)
 			if err != nil {
 				return nil, fmt.Errorf("%s %s: %w", sourceName, it.ID, err)
 			}
-			vol, err := volatileOf(e)
-			if err != nil {
+			raw := sources.Raw{SourceID: it.ID, URL: s.eventPageURL(it.Slug), Body: body}
+			if !extract.LooksLikeHackathon(it.Name, it.Description) {
+				*dropped++
+				s.rejected = append(s.rejected, sources.Rejection{
+					Raw: raw, Rule: sources.RuleNoHackTerm, Excerpt: sources.Excerpt(it.Description)})
+				continue
+			}
+			if raw.Volatile, err = volatileOf(e); err != nil {
 				return nil, err
 			}
-			out = append(out, sources.Raw{SourceID: it.ID, URL: s.eventPageURL(it.Slug), Body: body, Volatile: vol})
+			out = append(out, raw)
 		}
 		if !pg.HasMore || pg.NextCursor == "" {
 			break

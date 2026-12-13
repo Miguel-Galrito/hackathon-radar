@@ -8,7 +8,8 @@
 //     JSON-LD Event: descrição, organizadores e modo de participação.
 //
 // A pesquisa é larga (a 8/12/2026 deu 35 eventos, quase todos meetups), por isso
-// o List filtra com extract.LooksLikeHackathon(nome, descrição).
+// o List filtra com extract.LooksLikeHackathon(nome, descrição). Os que o filtro
+// deita fora ficam na tabela rejected (Rejected, T7, D63), para medir a revocação.
 //
 // Termos (luma.com/terms, sem data, lidos a 8/12/2026; ver docs/TERMOS.md): "you
 // must not access the Service by any means other than our publicly supported

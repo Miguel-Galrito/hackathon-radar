@@ -24,6 +24,8 @@ type Source struct {
 	BaseURL  string // por omissão https://unstop.com
 	PerPage  int    // parâmetro per_page
 	MaxPages int    // teto de páginas por run
+
+	rejected []sources.Rejection // os que o último List deitou fora (D63)
 }
 
 // New devolve a fonte com os URLs reais.
@@ -35,6 +37,11 @@ func init() { sources.Register(New()) }
 
 // Name implementa sources.Source.
 func (s *Source) Name() string { return name }
+
+// Rejected devolve as oportunidades que o filtro "é um hackathon?" do último
+// List deitou fora, para o ingest as gravar na tabela rejected (T7, D63). As
+// de inscrições fechadas não entram: não chegam ao filtro.
+func (s *Source) Rejected() []sources.Rejection { return s.rejected }
 
 // searchPage é uma página da pesquisa, com paginação ao estilo Laravel.
 type searchPage struct {
@@ -78,6 +85,7 @@ func volatileJSON(participants *int) (json.RawMessage, error) {
 // extract.LooksLikeHackathon (título ou texto da descrição).
 func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, error) {
 	var out []sources.Raw
+	s.rejected = nil
 	seen, notHackathon, closed := 0, 0, 0
 	for page := 1; page <= s.MaxPages; page++ {
 		u := fmt.Sprintf("%s/api/public/opportunity/search-result?opportunity=hackathons&oppstatus=open&per_page=%d&page=%d",
@@ -102,8 +110,10 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 				closed++
 				continue
 			}
-			if h.Type != "hackathons" || !extract.LooksLikeHackathon(h.Title, extract.Text(h.Details)) {
+			text := extract.Text(h.Details)
+			if rule := filterRule(h, text); rule != "" {
 				notHackathon++
+				s.reject(item, h, rule, text)
 				continue
 			}
 			body, err := cleanBody(item)
@@ -131,6 +141,33 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 	slog.Info("unstop: filtro de hackathons", "vistos", seen, "dentro", len(out),
 		"fora_nao_hackathon", notHackathon, "fora_inscricoes_fechadas", closed)
 	return out, nil
+}
+
+// filterRule devolve a regra do filtro "é um hackathon?" que deita o item
+// fora, ou "" se ele passa. O tipo vê-se primeiro.
+func filterRule(h head, text string) string {
+	switch {
+	case h.Type != "hackathons":
+		return sources.RuleNotHackathonType
+	case !extract.LooksLikeHackathon(h.Title, text):
+		return sources.RuleNoHackTerm
+	}
+	return ""
+}
+
+// reject guarda um item rejeitado pelo filtro. Um item que não se consiga
+// limpar fica só no log: um rejeitado nunca faz falhar o List.
+func (s *Source) reject(item json.RawMessage, h head, rule, text string) {
+	body, err := cleanBody(item)
+	if err != nil {
+		slog.Warn("unstop: rejeitado sem corpo", "id", h.ID, "err", err)
+		return
+	}
+	s.rejected = append(s.rejected, sources.Rejection{
+		Raw:     sources.Raw{SourceID: fmt.Sprint(h.ID), URL: eventURL(h.SeoURL, h.Public), Body: body},
+		Rule:    rule,
+		Excerpt: sources.Excerpt(text),
+	})
 }
 
 // volatile são os campos que mudam sem o evento mudar, a qualquer nível do

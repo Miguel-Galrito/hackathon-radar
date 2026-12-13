@@ -8,7 +8,8 @@
 // tipo da API não ajudam (todos vêm com type "hackathons" e subtype
 // "online_coding_challenge"), por isso o List filtra com
 // extract.LooksLikeHackathon sobre o título e o texto da descrição, e regista
-// no log quantos ficaram de fora.
+// no log quantos ficaram de fora. Esses ficam na tabela rejected (Rejected, T7,
+// D63), para medir a revocação do filtro.
 //
 // Termos (unstop.com/legal/terms-of-use, sem data): não falam de acesso
 // automático; ler e publicar factos são "cinzento, a favor" (ver docs/TERMOS.md).

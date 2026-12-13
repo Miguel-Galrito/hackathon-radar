@@ -7,7 +7,7 @@
     radar-py health  [--db] [--out out/site]         só a página de saúde (saude.html)
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
-    radar-py concurrency [--db] [--no-ml]           Fase 4: concorrência prevista (D67)
+    radar-py concurrency [--db] [--no-ml] [--d71]   Fase 4: concorrência prevista (D67, D71)
     radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
     radar-py rejected-build | rejected-check | rejected-eval  T7 (ver radar/cli_rejected.py)
     radar-py dedup-pairs | dedup-check | dedup-eval | distill  Fase 4 (radar/ml/cli_embed.py)
@@ -245,6 +245,8 @@ def cmd_concurrency(args: argparse.Namespace) -> int:
         print(f"{args.db} sem past_events: corre `radar backfill` (Go) antes", file=sys.stderr)
         return 2
     events = concurrency.load_events(conn)
+    if args.d71:
+        return _concurrency_d71(events, args.export)
     rep = concurrency.compare(events, with_ml=not args.no_ml)
     print(concurrency.format_report(rep))
     if not args.export:
@@ -256,6 +258,15 @@ def cmd_concurrency(args: argparse.Namespace) -> int:
     final = concurrency.LGBMRatio().fit(events)
     test = {r.name: {"mae": round(r.mae, 3), "rel_mae": round(r.rel_mae, 4)} for r in rep.rows}
     model = concurrency.export_model(final, events, test)
+    if not _check_pure_python(model, final, events):
+        return 1
+    return _write_model(model, args.export)
+
+
+def _check_pure_python(model: dict, final, events) -> bool:
+    """O avaliador em Python puro (o do ranking) tem de bater com o LightGBM."""
+    from radar.ml import concurrency
+
     tree = concurrency.TreeModel.from_dict(model)
     diff = max(
         abs(a - tree.ratio(e)) for a, e in zip(final.predict_ratio(events), events, strict=True)
@@ -264,11 +275,45 @@ def cmd_concurrency(args: argparse.Namespace) -> int:
     print(f"Python puro contra o LightGBM: diferença máxima na razão {diff:.2e}")
     if diff > 1e-6:
         print("o avaliador em Python puro não bate com o LightGBM", file=sys.stderr)
-        return 1
+        return False
+    return True
+
+
+def _write_model(model: dict, path: str) -> int:
     text = json.dumps(model, ensure_ascii=False, separators=(",", ":"))
-    Path(args.export).write_text(text + "\n", encoding="utf-8")
-    print(f"modelo escrito em {args.export} ({Path(args.export).stat().st_size} bytes)")
+    Path(path).write_text(text + "\n", encoding="utf-8")
+    print(f"modelo escrito em {path} ({Path(path).stat().st_size} bytes)")
     return 0
+
+
+def _concurrency_d71(events, export: str | None) -> int:
+    """A medição única da D71 e, com --export, o JSON que a tabela de casos pede."""
+    from radar.ml import concurrency as cc
+
+    rep = cc.compare_d71(events)
+    print(cc.format_report_d71(rep))
+    if not export:
+        return 0
+    meta = cc.d71_meta(rep)
+    zindi = {cc.D71_SOURCE: cc.source_median(events, cc.D71_SOURCE)}
+    if rep.rule_a:
+        # O modelo final treina com o histórico todo, Zindi incluído (procedimento da D67).
+        final = cc.LGBMRatio().fit(events)
+        model = cc.export_model(final, events, meta["test"])
+        model["ml_by_trees"] = True
+        if rep.rule_c:
+            model["ml_ratio_by_source"] = zindi
+        if not _check_pure_python(model, final, events):
+            return 1
+    elif rep.rule_b:
+        # As árvores da D67 ficam iguais; só se junta a mediana do Zindi.
+        model = json.loads(cc.MODEL_PATH.read_text(encoding="utf-8"))
+        model["ml_ratio_by_source"] = zindi
+    else:
+        print("D71, caso 'nem A nem B': o modelo e o rank-v3 não mudam")
+        return 0
+    model["d71"] = meta
+    return _write_model(model, export)
 
 
 def load_dotenv(path: Path = REPO / ".env") -> None:
@@ -328,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     common(p, perfil=False)
     p.add_argument("--no-ml", action="store_true", help="só as baselines (sem LightGBM nem MLP)")
     p.add_argument("--export", help="com ganho, escreve o modelo final (JSON) neste caminho")
+    p.add_argument("--d71", action="store_true", help="a medição da D71 (o Zindi no histórico)")
     p.set_defaults(func=cmd_concurrency)
 
     cli_llm.register(sub, common)

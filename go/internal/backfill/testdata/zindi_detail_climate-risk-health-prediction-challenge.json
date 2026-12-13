@@ -1,0 +1,25 @@
+{
+ "data": {
+  "id": "climate-risk-health-prediction-challenge",
+  "title": "Climate Risk and Health Prediction Challenge",
+  "kind": "competition",
+  "open": false,
+  "start_time": "2026-08-18T13:00:00.000Z",
+  "end_time": "2026-10-18T21:59:00.000Z",
+  "entries_close_at": null,
+  "submissions_closed_at": "2026-10-18T21:29:00.000Z",
+  "reward": "$1 000 USD",
+  "reward_type": "prize",
+  "organization": null,
+  "participations_count": 1655,
+  "leaderboard_participations_count": 940,
+  "max_rank": 917,
+  "allow_teams": true,
+  "max_number_of_participants_per_team": 4,
+  "is_access_restricted": false,
+  "secret_code_required": false,
+  "cohort": false,
+  "parent": null,
+  "has_children": true
+ }
+}

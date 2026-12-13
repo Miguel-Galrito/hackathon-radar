@@ -5,8 +5,9 @@
 // Não é um adaptador do ingest: não escreve em hackathons nem em runs (um run
 // "ok" de uma fonte faria o ranking dar como fechados os itens que esse run
 // não viu). Usa o mesmo cliente HTTP (robots, User-Agent, 1 pedido/s por host,
-// retry só para 429/5xx). Só fontes com termos "permitido" ou "cinzento, a
-// favor" para ler (docs/TERMOS.md): o Topcoder e o Hackster.
+// retry só para 429/5xx). Fontes com termos "permitido" ou "cinzento, a favor"
+// para ler (docs/TERMOS.md): o Topcoder e o Hackster; e o Zindi ("cinzento,
+// contra"), só para o modelo, por decisão do Miguel a 13/12/2026 (D71).
 package backfill
 
 import (

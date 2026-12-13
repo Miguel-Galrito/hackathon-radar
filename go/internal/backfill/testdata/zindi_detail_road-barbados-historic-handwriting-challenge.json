@@ -1,0 +1,25 @@
+{
+ "data": {
+  "id": "road-barbados-historic-handwriting-challenge",
+  "title": "R.O.A.D. Barbados Historic Handwriting Challenge",
+  "kind": "competition",
+  "open": false,
+  "start_time": "2026-07-03T15:00:00.000Z",
+  "end_time": "2026-10-04T23:59:00.000Z",
+  "entries_close_at": null,
+  "submissions_closed_at": "2026-10-04T23:29:00.000Z",
+  "reward": "$25 000 USD",
+  "reward_type": "prize",
+  "organization": null,
+  "participations_count": 1902,
+  "leaderboard_participations_count": 652,
+  "max_rank": 619,
+  "allow_teams": true,
+  "max_number_of_participants_per_team": 4,
+  "is_access_restricted": false,
+  "secret_code_required": false,
+  "cohort": false,
+  "parent": null,
+  "has_children": false
+ }
+}

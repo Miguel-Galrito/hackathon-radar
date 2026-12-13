@@ -1,0 +1,25 @@
+{
+ "data": {
+  "id": "one-step-ahead-of-drought-forecasting-global-water-storage-challenge",
+  "title": "A Step Ahead of Drought: Forecasting Global Water Storage Challenge",
+  "kind": "competition",
+  "open": false,
+  "start_time": "2026-07-09T15:00:00.000Z",
+  "end_time": "2026-09-13T21:59:00.000Z",
+  "entries_close_at": null,
+  "submissions_closed_at": "2026-09-13T21:29:00.000Z",
+  "reward": "€2 000 EUR",
+  "reward_type": "prize",
+  "organization": "ITU",
+  "participations_count": 1386,
+  "leaderboard_participations_count": 624,
+  "max_rank": 596,
+  "allow_teams": true,
+  "max_number_of_participants_per_team": 4,
+  "is_access_restricted": false,
+  "secret_code_required": false,
+  "cohort": false,
+  "parent": null,
+  "has_children": false
+ }
+}

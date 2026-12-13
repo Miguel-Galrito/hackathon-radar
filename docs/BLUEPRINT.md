@@ -112,6 +112,16 @@ Uma linha por campo preenchido, com o campo da fonte de onde vem. Os campos que 
 - `participants` ← `teamCount`: **equipas, não pessoas** (vai no `Volatile`, fora do `content_hash`).
 - Nunca entra na página pública (termos, D59).
 
+**hackquest** (`kind=hackathon`; RSC da lista `www.hackquest.io/hackathons` e da página `/hackathons/<alias>` de cada ativo; D62)
+- Só os da lista "All Hackathon" (ativos) com o `registrationClose` (ou, sem ele, o `submissionClose`) no futuro.
+- `source_id` ← `id` (UUID); `name` ← `name`; `url` ← `https://www.hackquest.io/hackathons/{alias}`; `organizers` ← `info.host`.
+- `format` ← `info.mode` (`ONLINE` → remote, `HYBRID` → hybrid, `OFFLINE` → in_person [?], outro → vazio); `location` ← `info.address`, só quando não é remoto. Sem `country_code` (a morada não traz o país).
+- `starts_at` ← `timeline.submissionOpen` (ou `registrationOpen`); `ends_at` e `submission_deadline` ← `timeline.submissionClose`; `registration_deadline` ← `timeline.registrationClose`. O `rewardTime` (anúncio dos vencedores) fica só no bruto.
+- `prize_total`, `prize_currency` ← soma de `rewards[].totalRewards` por moeda, **só fiat ISO 4217** e só com uma moeda. USDC, USDG e outras stablecoins, tokens e "Other" (créditos, viagens) ficam de fora, como no Devfolio. O `totalRewards` do hackathon soma tudo isso e não se usa.
+- `themes` ← `ecosystem[].type` + `info.teachStack`, sem "All"; `source_status` ← `currentStatus` sem os `USER_*`, separados por vírgulas (ex.: `REGISTER,SUBMIT,VOTE_NOT_OPEN`).
+- `participants` ← `participants` (vai no `Volatile`).
+- Sem equipa nem elegibilidade (a fonte não os dá). Nunca entra na página pública (termos, D59).
+
 **hackster** (`kind=hackathon`: concursos de projeto com júri, sem leaderboard)
 - `source_id` ← `id`; `name` ← `name`; `url` ← `https://www.hackster.io` + `url`; `organizers` ← `sponsors[].name`.
 - `starts_at` ← `start_date_in_pdt` (UTC); `ends_at`, `submission_deadline` ← `end_date_in_pdt`.

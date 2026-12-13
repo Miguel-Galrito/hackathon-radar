@@ -974,3 +974,32 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
   - Continua em 1.º o "Physical Engineering's Last Exam" (Google, $400 000): 257 equipas hoje, ~435 no prazo, ~424 € por pessoa numa equipa de 2, com o fator CV 2 da Google. A fórmula dá-o assim porque o prémio por equipa é mesmo ~20 vezes o dos outros; o que lhe falta é a probabilidade de ganhar, que depende da habilidade (Fase 4).
   - Os itens das outras fontes não mudam de score (teste `test_people_sources_unchanged_and_medians_skip_teams`).
+
+## D62. HackQuest ligado pela lista de ativos e pela página de cada um (T15, 13 dez 2026)
+
+- **OK do Miguel:** implementar o adaptador proposto na T15 (D59), só para uso pessoal (ranking e Sheet), nunca na página pública.
+- **Medição nova (13 dez, User-Agent do projeto, ≥ 1,1 s entre pedidos) [M]:**
+  - `robots.txt` (o `hackquest.io` faz 301 para `www.hackquest.io`): proíbe `/api/`, `/auth/`, `/welcome/`, `/complete-profile/` e `/survey/`, e tem um `Disallow: hackquest/*` sem `/` à frente, que não apanha nenhum caminho. `/hackathons` é permitido.
+  - **O `sitemap.xml` não serve:** tem 16,5 MB e 19 331 URLs (12 369 de empregos, 5 668 de projetos). Os 115 `/hackathons/<alias>` só começam depois dos 10,8 MB, acima do limite de 10 MiB do `httpx`. E o `lastmod` não ajuda a saltar os que acabaram: 114 dos 115 tinham a data do próprio dia.
+  - **A página `/hackathons` (329 KB, 1,5 s) já traz a lista no RSC.** Há duas listas: "All Hackathon" (os ativos, com `total` 2, `page` 1 e `limit` 9; `?page=N` pagina) e "Past Hackathon" (`total` 113). Como 2 + 113 = 115, os ativos são todos os que não passaram.
+  - **A página `/hackathons/<alias>` (374–424 KB, 1,7–1,8 s)** traz o hackathon inteiro num estado do react-query (`findUniqueHackathon`): nome, `timeline` (`registrationOpen`/`Close`, `submissionOpen`/`Close`, `rewardTime`, `timeZone`), prémios por track (`totalRewards` e `currency`), `info.mode` (vistos `ONLINE` e `HYBRID`), `info.host` e `info.address` (a morada, que a lista não tem). Não há tamanho de equipa nem elegibilidade.
+- **Escolha:** 1 pedido à lista e 1 por hackathon ainda aberto, em vez do sitemap e das 115 páginas. Hoje são 4 pedidos (com o `robots.txt`) e ~1,1 MB por corrida. A proposta da T15 seriam 116 pedidos e, pelo tamanho das 3 páginas medidas, ~60 MB [?].
+- **"Aberto":** está na lista de ativos e o fim das inscrições (ou, sem ele, o das submissões) ainda não passou. Uma página que falhe tira só esse hackathon (`PartialError`); se falharem todas, o run dá erro. A estrutura do RSC é verificada: sem a lista de ativos (ou com duas candidatas) ou sem `findUniqueHackathon`, o run falha em vez de devolver 0 itens.
+- **Guarda de 0 itens:** a fonte **não** implementa `EmptyOK`. Com 0 abertos, o run fica `guard_failed` (regra 5). Testado de ponta a ponta com as fixtures (`TestIngestIdempotentAndEmptyGuard`).
+- **Mapeamento (BLUEPRINT):** `starts_at` é a abertura das submissões (no Arbitrum São Paulo as inscrições abrem a 2 nov e as submissões a 8 fev); `ends_at` e `submission_deadline` são o fecho das submissões, como no Kaggle; `registration_deadline` é o `registrationClose`. O `source_id` é o `id` (UUID), mais estável do que o alias do URL.
+- **Prémio: só dinheiro fiat, como no Devfolio.** Somam-se os tracks por moeda ISO 4217. As stablecoins (USDC, USDG…), os tokens e o "Other" (créditos AWS, viagens, mentorias) ficam de fora. Com duas moedas fiat, não se soma. O `total_rewards` do site soma tudo isto, por isso não se usa (o BNB Bangkok mostra 172 000, mas só 42 000 são USD).
+- **Body:** só factos (ids, nome, host, modo, morada, ecossistemas, stack, estado sem os `USER_*`, as datas e os prémios por moeda). Ficam de fora as descrições, as regras dos prémios, os nomes dos tracks, o júri, os membros e os links de contacto. Os inscritos vão no `Volatile`.
+- **Fixtures:** a lista e as páginas dos 2 ativos e do BNB Bangkok (o único com `HYBRID` e morada), reais e cortadas antes do git. Ficam só as linhas do RSC que o adaptador lê, com o texto das linhas `T` trocado por `<p>[cortado]</p>`, e sem descrições, membros, emails nem imagens (2–12 KB cada). A paginação, que as fixtures reais não têm (só 2 ativos), é testada com uma página montada no teste.
+- **Ingest numa cópia da base (`out/hq-ingest.db`, a partir da `kaggle-ingest.db`) [M]:**
+
+| corrida | vistos | novos | mudados | iguais | erros | pedidos | p50 | p95 | duração |
+|---|---|---|---|---|---|---|---|---|---|
+| 1.ª | 2 | 2 | 0 | 0 | 0 | 4 | 1 070 ms | 1 138 ms | 4,5 s |
+| 2.ª | 2 | 0 | 0 | 2 | 0 | 4 | 817 ms | 1 229 ms | 4,4 s |
+
+  - Os 2 abertos: "2026 Bittensor Global Hackathon" (online, 17 000 USD, 405 inscritos, inscrições até 12 jan) e "Arbitrum Open House São Paulo: Online Buildathon" (online, 100 000 em USDG, 257 inscritos, até 1 mar).
+  - **No ranking** (`rank-v2`, perfil pessoal, na mesma cópia): o Bittensor fica em **2.º** (score 1,55; ~15 700 €). O Arbitrum fica em 109.º com score 0, porque o prémio é só em USDG e o `prize_total` fica vazio.
+- **Página pública:** nunca (D59). O `test_site.py` garante que o `hackquest` não está no `PUBLISHABLE`.
+- **Por decidir (Miguel):**
+  - Contar as stablecoins de dólar (USDC, USDT, USDG) como USD 1:1. Mudaria também o Devfolio, que hoje as deixa de fora.
+  - Aceitar 0 abertos sem falhar o run (`EmptyOK`). Hoje só há 2 abertos, e um dia sem nenhum faz o ingest diário acabar com erro.

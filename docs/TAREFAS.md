@@ -150,8 +150,8 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
 - **Falta (Miguel):** pôr o token nos GitHub Secrets (`KAGGLE_API_TOKEN`) antes do próximo push. O ranking passou a converter as equipas do Kaggle em pessoas no prazo (`rank-v2`, D61): o Kaggle passa de 3 para 1 no top 3.
 - **Onde guardar a chave:** um `kaggle.json` vai para `C:\Users\mapga\.kaggle\kaggle.json` (no WSL, `KAGGLE_CONFIG_DIR=/mnt/c/Users/mapga/.kaggle`); um token novo vai para `C:\Users\mapga\.kaggle\access_token` (só o token) ou para `KAGGLE_API_TOKEN`. No Actions usa-se o segredo `KAGGLE_API_TOKEN`.
 
-## T15. Fonte HackQuest (proposta, por decidir)
+## T15. Fonte HackQuest (feita a 13 dez, D62)
 
 - **Proposta (D59):** ler o `sitemap.xml` (115 URLs `/hackathons/<alias>`), pedir só as páginas que ainda não estão na base ou que mudaram (1 pedido/s, ~2 min na 1.ª corrida) e tirar do RSC (`self.__next_f`) o nome, as datas, `registrationClose` e o prémio total. Nunca o `/api/`. Só para uso pessoal (ranking e Sheet), fora da página pública.
-- **Riscos:** o RSC muda com o site (é preciso uma guarda de 0 itens e fixtures), e a maior parte dos 115 já passou (a lista mostrava 5 abertos a 12 dez).
-- **Não se implementa sem o OK do Miguel.**
+- **Feito a 13 dez, com o OK do Miguel (D62):** o sitemap ficou de fora (16,5 MB, e o `lastmod` não distingue os que acabaram). A página `/hackathons` já traz no RSC a lista dos ativos (2 a 13 dez), por isso o adaptador `go/internal/sources/hackquest` pede a lista e a página de cada ativo com inscrições abertas: 4 pedidos por corrida. Há fixtures reais cortadas, testes em tabela (List, Normalize, paginação, falhas, RSC) e um teste do ingest de ponta a ponta (idempotência e guarda de 0 itens). O ingest numa cópia da base deu 2 itens, 0 erros, p95 1,2 s e 0 mudanças na 2.ª corrida [M].
+- **Falta (Miguel):** decidir se as stablecoins de dólar contam como USD (o Arbitrum São Paulo tem 100 000 em USDG e fica com o prémio vazio) e se 0 abertos deve falhar o run (D62).

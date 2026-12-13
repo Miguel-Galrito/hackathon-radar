@@ -1380,3 +1380,25 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - **A medição (uma só):** `finalize --split test3 --write --count-validated` com o x5 + pp9, contra o teste 3. Regra: **a D30 tal como está** (`is_hackathon` e `eligibility` com exatidão ≥ 90% e Wilson inferior ≥ 80%; citações válidas ≥ 95%; inválidas ≤ 5%; p95 ≤ 15 s; cobertura ≥ 95%; para o mínimo de 100, contam os itens marcados pelos dois juízes com os desacordos decididos pelo Miguel, como na D54/D58). A `eligibility` continua a exigir os 4 subcampos certos.
   - **Se passar:** o `adopted.json` fica com gemini, x5 e pp9, e o ranking, a página e a Sheet (com as trilhas) passam a usar as extrações. **Se falhar:** regista-se o número tal como sair, nada se adota e o teste 3 fica gasto.
   - **Falta no código para isto** (não feito aqui, para não chocar com o agente principal): o `--split test3` no `bakeoff`, no `finalize`, no `review` e no `judges-merge` (hoje só há `test2`), e o `--split all` tem de passar a excluir também o `test3`.
+
+## D69. O filtro "é um hackathon?" passa a ver "hack"/"hacks" e "-thon" no nome (13 dez 2026)
+
+- **Decisão do Miguel (13 dez), depois da D63:** alargar o filtro do Go (`extract.LooksLikeHackathon`), que perdia ~6% dos hackathons (20 dos 139 rejeitados).
+- **O que muda:** no **nome** do evento (o 1.º texto que cada fonte passa ao filtro) contam também:
+  - "hack" ou "hacks" como palavra ("Mango Hacks", "Open Hack", "Hack Michigan"), mas não "hacker", "hacked" nem "hackney";
+  - as palavras acabadas em "-thon"/"-thons", com os hífens ("Scetathon", "IP-A-THON", "Build-a-Thon", "Ralphthon"), exceto "python", "marathon" e "telethon".
+  - A lista de termos antiga continua a valer no nome e na descrição. As fontes que usam o filtro são o Luma, o Unstop, o dev.events, o hackathonmaxxing e o Técnico.
+- **Porquê só no nome (medido nos 139 rejeitados da D63, com os rótulos dos juízes) [M]:**
+
+| variante | entram | hackathons recuperados (de 20) | falsos |
+|---|---|---|---|
+| "hack(s)" no nome | 8 | 7 | 1 |
+| "hack(s)" no nome e no texto | 14 | 7 | 7 |
+| "-thon" no nome | 8 | 6 | 2 |
+| "-thon" no nome e no texto | 9 | 6 | 3 |
+| **as duas, só no nome (escolhida)** | **16** | **13** | **3** |
+| as duas, no nome e no texto | 23 | 13 | 10 |
+
+  - Na descrição, as regras novas não recuperam nenhum hackathon a mais e trazem falsos ("Everybody's Getting Hacked", "life hacks", workshops com "hack" no texto). Os 3 falsos da escolhida são o "Hacks/Hackers AI x Journalism Summit", o "Breakathon" e o "Codathon".
+  - **Ressalva:** a regra foi escolhida a olhar para estes 139, por isso os 13/20 são otimistas. A revocação nova mede-se com os rejeitados de corridas futuras (a tabela `rejected` continua a guardá-los).
+- **Efeito esperado:** os aceites crescem ~16 itens por corrida no Luma e no Unstop, dos quais ~13 são hackathons; os outros 7 de 20 continuam a escapar (desafios de construir sem a palavra, regra 3). Os testes do Go (fixtures) não mudaram de resultado.

@@ -97,6 +97,21 @@ func TestLooksLikeHackathon(t *testing.T) {
 		{[]string{"Global Game Jam Lisboa"}, true},
 		{[]string{"Java training Re-Exam"}, false},
 		{[]string{"Lisbon Tech Networking"}, false},
+		// D69: só no nome, "hack"/"hacks" como palavra e o sufixo "-thon".
+		{[]string{"Mango Hacks"}, true},
+		{[]string{"Open Hack December 16th"}, true},
+		{[]string{"Hack Michigan"}, true},
+		{[]string{"Scetathon 2.0"}, true},
+		{[]string{"Arcangel AI: $1,000,000 IP-A-THON"}, true},
+		{[]string{"Vibe Coding Build-a-Thon"}, true},
+		{[]string{"Ewha Medical Ralphthon"}, true},
+		{[]string{"Everybody's Getting Hacked"}, false},
+		{[]string{"Hackers Meetup"}, false},
+		{[]string{"Python Lisbon Meetup"}, false},
+		{[]string{"Lisbon Marathon Expo"}, false},
+		// Na descrição, as regras novas não contam.
+		{[]string{"Productivity Night", "ten life hacks for busy founders"}, false},
+		{[]string{"Data Night", "bring your Python notebook"}, false},
 	}
 	for _, tt := range tests {
 		if got := LooksLikeHackathon(tt.texts...); got != tt.want {

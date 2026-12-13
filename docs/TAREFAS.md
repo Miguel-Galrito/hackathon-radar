@@ -90,7 +90,7 @@ Estado de partida: 9 dez 2026, `main` em `08499f1`.
   - o Luma e o Unstop guardam os rejeitados com a regra e um excerto de até 2 000 caracteres (`sources.Rejecter`), e o que entra em `hackathons` não mudou;
   - na cópia `out/rej-ingest.db` **[M]**: 139 rejeitados (Luma 86, Unstop 53), todos pela regra `no_hack_term`; a 2.ª corrida deu 0 mudanças;
   - os dois juízes (κ 0,97, 1 desacordo decidido pelo Miguel): **20/139 = 14% [10%–21%]** dos rejeitados são hackathons, e a revocação do filtro é de ~**94%** (Luma 93%, Unstop 95%) **[M]**.
-- **Decide o Miguel:** alargar a lista de termos do filtro ("hack"/"hacks" como palavra e o sufixo "-athon"/"-thon" apanhavam 13 dos 20). Isso muda o que entra em `hackathons` e é uma decisão nova; a D63 é a referência para comparar.
+- **Decidido pelo Miguel (13 dez, D69):** o filtro passa a ver "hack"/"hacks" como palavra e o sufixo "-thon", só no nome (13 dos 20 hackathons perdidos, 3 falsos, nos 139 da D63).
 
 ## T8. Fase 5: automação e observabilidade — feita a 13 dez (D64); o cron liga com o push
 

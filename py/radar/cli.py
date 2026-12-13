@@ -58,6 +58,16 @@ def _profile(args: argparse.Namespace) -> profile.Profile:
     return profile.load(path, name)
 
 
+def _concurrency_model():
+    """O modelo de concorrência do rank-v3 (D67), em Python puro; sem ele, rank-v2."""
+    from radar.ml import concurrency
+
+    if not concurrency.MODEL_PATH.exists():
+        print(f"sem {concurrency.MODEL_PATH.name}: ranking rank-v2", file=sys.stderr)
+        return None
+    return concurrency.TreeModel.load()
+
+
 def _rank(conn, prof: profile.Profile, now: datetime):
     ctx = rank.Context(
         profile=prof,
@@ -67,6 +77,7 @@ def _rank(conn, prof: profile.Profile, now: datetime):
         texts=db.load_texts(conn),
         source_runs=db.latest_ok_runs(conn),
         extractions=load_adopted_extractions(conn),
+        concurrency=_concurrency_model(),
     )
     items = db.load_items(conn)
     t0 = time.perf_counter()
@@ -96,7 +107,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
         print(
             f"{r.rank:>3}. {r.item.name[:50]:<50} {r.item.source:<16} {prize:>10}  "
             f"inscritos {r.participants_eff}{'*' if r.participants_imputed else ''}  "
-            f"{r.hours:g} h  CV {r.cv}  score {r.score:.3f}  prazo {r.deadline}"
+            + (f"submissões ~{r.submissions_eff:.0f}  " if r.submissions_eff else "")
+            + f"{r.hours:g} h  CV {r.cv}  score {r.score:.3f}  prazo {r.deadline}"
         )
     return 0
 
@@ -205,6 +217,7 @@ def cmd_parity(args: argparse.Namespace) -> int:
             decisions=rank.latest_decisions(conn),
             texts=db.load_texts(conn),
             source_runs=db.latest_ok_runs(conn),
+            concurrency=_concurrency_model(),
         ),
     )
     p = parity.compare(manual, ranked)

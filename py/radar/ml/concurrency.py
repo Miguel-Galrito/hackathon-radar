@@ -641,6 +641,11 @@ class TreeModel:
         meta = {k: v for k, v in d.items() if k not in ("vocab", "trees")}
         return cls(vocab=d["vocab"], trees=d["trees"], meta=meta)
 
+    @property
+    def ml_ratio(self) -> float | None:
+        """A razão mediana das competições de ML do histórico (usada à parte no rank-v3)."""
+        return self.meta.get("ml_ratio")
+
     @classmethod
     def load(cls, path: Path = MODEL_PATH) -> TreeModel:
         return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))

@@ -1299,6 +1299,31 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Competições de ML:** as 103 do histórico (Topcoder Data Science) têm a razão mediana 0,336, com 17 a 1 709 inscritos (mediana 109). O Zindi, nas fixtures de 8 dez (9 competições abertas com submissões), tem 0,13–0,58, mediana 0,38, e ~0,5 nas que acabavam a 13–14 dez. As árvores dariam ~0,12 a esses tamanhos: o efeito do tamanho aprendido nos hackathons **não passa** para as competições de ML com leaderboard.
 - **Exportação:** as árvores vão para `py/radar/ml/concurrency_model.json` (181 KB, só estatísticas: nenhum nome, URL nem contagem de um evento) e avaliam-se em Python puro, sem o LightGBM. Diferença máxima para o LightGBM nos 2 130 eventos: 1,7 × 10⁻¹⁶.
 
+**rank-v3, proposto num commit à parte e adotado pelo Miguel a 13 dez [C]:** só porque o LightGBM passou a regra de ganho. O Miguel aceitou também o modelo (`concurrency_model.json`, só agregados) no repo público.
+- **Fórmula:** score = prémio em EUR ÷ **submissões previstas** ÷ horas × fator CV × fator prazo. Submissões previstas = razão × inscritos (com o mínimo de 30, como antes) e nunca menos de 1. P(ganhar algum prémio) ≈ nº de prémios ÷ submissões previstas (`p_win`), ao lado do `p_any` antigo.
+- **De onde vem a razão:**
+  - hackathons de fontes que contam pessoas: as árvores exportadas, avaliadas em Python puro (o daily e o CI não instalam o grupo `ml`);
+  - competições de ML dessas fontes (hoje, o Zindi): a mediana das 103 competições de ML do histórico, 0,336, porque as árvores dariam ~0,12 e o Zindi mostra ~0,38;
+  - fontes que contam equipas (o Kaggle): não muda. Assume-se que o `teamCount` conta só as equipas no leaderboard, ou seja, quem submeteu **[?]**.
+- **Sem o modelo no `Context`, o ranking é o rank-v2** (é assim que correm os testes antigos). O CLI carrega `py/radar/ml/concurrency_model.json`; o nome do modelo nas `predictions` passa a `rank-v3/…`.
+- **Efeito na cópia da base (`out/hist-d67.db`, perfil pessoal, 13 dez 15:00) [M]:**
+
+| | rank-v2 | rank-v3 |
+|---|---|---|
+| Abertos com posição | 111 | 111 |
+| Lugares do Kaggle (as 8 com prémio) | 1, 4, 9, 27, 28, 29, 31, 32 | 1, 18, 22, 38, 40, 41, 42, 43 |
+| Lugares do Zindi (10) | 2, 5, 8, 10, 14, 16, 22, 23, 30, 33 | 8, 10, 13, 15, 17, 20, 27, 28, 32, 34 |
+| Top 10 / top 3 em comum | — | 6 de 10 / 2 de 3 |
+| Razão prevista nos 90 itens com o modelo | — | 0,047 a 0,279 (mediana 0,148) |
+
+  - Sobem os concursos do Hackster e os hackathons grandes do Unstop (ex.: 629 inscritos → ~41 submissões previstas). O 1.º continua a ser o "Physical Engineering's Last Exam" do Kaggle ($400 000), que já dividia por equipas.
+- **Limites [?]:**
+  - o histórico só tem concursos online do Topcoder e do Hackster; nos presenciais (Luma, Devfolio, Unstop offline) a razão real pode ser outra;
+  - os inscritos dos eventos abertos são os de hoje, não os do fim (o mesmo problema do rank-v2);
+  - o Kaggle muda muito de lugar só por causa da hipótese sobre o `teamCount`; se as equipas contarem também quem não submeteu, o rank-v3 castiga o Kaggle de mais;
+  - o README ainda descreve a fórmula do rank-v2 (não se mexeu nele nesta tarefa).
+- **Decide o Miguel:** adotar o rank-v3 (merge do commit) ou ficar no rank-v2.
+
 ## D68. T11: prompt x5 com trilhas e a camada pp9, o candidato para o teste 3 (13 dez 2026)
 
 - **Contexto:** o x4 + pp8 falhou a D30 no teste 2 (`eligibility` 84%, Wilson 78%; D58). O teste 2 está gasto e passa a ser afinação: são **346 itens de afinação** (os 150 antigos e os 196 do teste 2). O x5 afina-se só nesses; a medição de adoção precisa de um teste 3 novo e de um pré-registo (abaixo, em rascunho).

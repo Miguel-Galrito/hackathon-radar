@@ -279,3 +279,74 @@ def test_latest_ok_runs(seeded) -> None:
     raw.commit()
     raw.close()
     assert db.latest_ok_runs(db.connect(path)) == {"devfolio": "2026-12-07T10:00:00Z"}
+
+
+# ── rank-v3: submissões previstas (D67) ─────────────────────────────────────
+
+
+def stump_model(ml_ratio: float | None = 0.4) -> rank.TreeModel:
+    """Uma árvore só: razão 0,25 até 500 inscritos, 0,1 acima (o log1p é o atributo 0)."""
+    import math
+
+    return rank.TreeModel.from_dict(
+        {
+            "format": "conc-v1",
+            "ml_ratio": ml_ratio,
+            "vocab": {"source": ["topcoder"], "group": [], "kind": ["hackathon"]},
+            "trees": [
+                {
+                    "split_feature": 0,
+                    "threshold": math.log1p(500),
+                    "decision_type": "<=",
+                    "default_left": True,
+                    "missing_type": "None",
+                    "left_child": {"leaf_value": 0.25},
+                    "right_child": {"leaf_value": 0.1},
+                }
+            ],
+        }
+    )
+
+
+def test_rank_v3_divides_by_predicted_submissions(personal, rates) -> None:
+    small = make_item("s", prize_total=10846, prize_currency="USD", participants=200,
+                      prize_cash_count=4)  # fmt: skip
+    big = make_item("b", prize_total=10846, prize_currency="USD", participants=1000,
+                    prize_cash_count=4)  # fmt: skip
+    zindi = make_item("z", source="zindi", kind="ml_competition", participants=200,
+                      prize_total=10846, prize_currency="USD")  # fmt: skip
+    k = kaggle_item("k")
+    items = [small, big, zindi, k]
+    v2 = by_id(rank.rank_items(items, ctx(personal, rates)))
+    c = ctx(personal, rates, concurrency=stump_model())
+    v3 = by_id(rank.rank_items(items, c))
+    assert c.model == "rank-v3/pessoal" and ctx(personal, rates).model == "rank-v2/pessoal"
+    # Hackathon com 200 inscritos: 50 submissões previstas; o score sobe 4 vezes.
+    assert v3["s"].submissions_eff == 50.0 and v3["s"].participants_eff == 200
+    assert v3["s"].score == pytest.approx(v2["s"].score * 4, rel=1e-6)
+    assert (v3["s"].p_any, v3["s"].p_win) == (0.02, 0.08)
+    assert "Submissões previstas: ~50 de 200 inscritos" in " ".join(v3["s"].notes)
+    # Acima de 500 inscritos a razão desce para 0,1.
+    assert v3["b"].submissions_eff == 100.0
+    # Competição de ML de uma fonte que conta pessoas: a mediana à parte (0,4).
+    assert v3["z"].submissions_eff == 80.0
+    assert v3["z"].submissions_basis == "mediana das competições de ML do histórico"
+    # As equipas do Kaggle não mudam (já contam quem submete).
+    assert v3["k"].submissions_eff == v3["k"].participants_eff == v2["k"].participants_eff
+    assert v3["k"].score == pytest.approx(v2["k"].score, rel=1e-6)
+    assert v2["s"].submissions_eff is None and v2["s"].p_win is None
+
+
+def test_rank_v3_without_ml_ratio_uses_the_trees(personal, rates) -> None:
+    zindi = make_item("z", source="zindi", kind="ml_competition", participants=200)
+    [r] = rank.rank_items([zindi], ctx(personal, rates, concurrency=stump_model(None)))
+    assert r.submissions_eff == 50.0 and r.submissions_basis == "modelo de concorrência"
+
+
+def test_shipped_concurrency_model_is_valid() -> None:
+    # O modelo no git (D67) carrega sem o LightGBM e dá razões entre 0 e 1.
+    model = rank.TreeModel.load()
+    assert model.meta["trained_on"]["events"] >= 200
+    assert 0 < model.ml_ratio < 1
+    ev = rank.PastEvent("devfolio", "x", "hackathon", None, None, "", 100, 0, None, None)
+    assert 0 < model.ratio(ev) < 1

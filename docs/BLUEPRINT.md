@@ -201,7 +201,7 @@ Uma linha por item e por modelo. Na Fase 2, o modelo é o ranking por regras com
 | Coluna | Tipo | Significado |
 |---|---|---|
 | `source`, `source_id` | TEXT | o item (chave estrangeira para `hackathons`) |
-| `model` | TEXT | `rank-v2/pessoal` (perfil.yaml) ou `rank-v2/generico` (perfil.example.yaml, o da página pública). Até 13 dez 2026 era `rank-v1/…` (D61) |
+| `model` | TEXT | `rank-v3/pessoal` (perfil.yaml) ou `rank-v3/generico` (perfil.example.yaml, o da página pública), com o modelo de concorrência (D67); `rank-v2/…` sem ele. Até 13 dez 2026 era `rank-v1/…` (D61) |
 | `status` | TEXT | `open`, `closing` (prazo em ≤ 7 dias), `closed` (inscrições fechadas, ou o item não apareceu no último run ok da fonte), `past`, `ineligible`, `unavailable` (presencial num dia indisponível do perfil), `declined` (decisão "Não vou" na Sheet), `duplicate` |
 | `score` | REAL | pontuação do ranking (ver o README); só em `open` e `closing` |
 | `rank` | INTEGER | posição entre os `open` e `closing`; 1 = melhor |
@@ -219,6 +219,8 @@ Chaves do `details`:
 - `deadline`, `deadline_kind`, `days_left`: o prazo que interessa (`registration`, `submission`, `start` ou `end`), em dia de Lisboa;
 - `deadline_mult`: o fator do prazo (0,5, 0,7 ou 1);
 - `p_any`: nº de prémios em dinheiro ÷ inscritos, limitado a 1;
+- `submissions_eff`, `submissions_basis` (rank-v3, D67): as submissões previstas, que dividem o prémio no score, e de onde vêm (`modelo de concorrência`, `mediana das competições de ML do histórico` ou `equipas no leaderboard`); vazios no rank-v2;
+- `p_win` (rank-v3): nº de prémios em dinheiro ÷ submissões previstas, limitado a 1;
 - `duplicate_of`: `fonte:id` do item que ficou, nos duplicados;
 - `decision`: a última decisão da coluna U;
 - `notes`: notas para a coluna R da Sheet;

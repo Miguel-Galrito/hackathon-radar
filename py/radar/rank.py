@@ -26,13 +26,24 @@ Fórmula (documentada no README):
   indisponível do perfil (ex.: um exame) ou até 2 dias depois.
 - **Nº de prémios em dinheiro:** não muda o EV com chances iguais; entra como
   desempate e na probabilidade de ganhar algum prémio (`p_any`), que se mostra.
+- **rank-v3 (D67), com o modelo de concorrência no `Context`:** divide-se pelas
+  **submissões previstas** em vez dos inscritos, porque muitos inscritos nunca
+  submetem. Submissões = razão × inscritos (com o mínimo de 30), e a razão vem
+  das árvores treinadas com 2 130 eventos terminados (Topcoder e Hackster),
+  avaliadas em Python puro (`radar/ml/concurrency_model.json`). Nas competições
+  de ML das fontes que contam pessoas usa-se a mediana delas no histórico (0,34),
+  porque o efeito do tamanho aprendido nos hackathons não passa para lá. As
+  fontes que contam equipas (Kaggle) não mudam: o `teamCount` já deve contar só
+  quem submete [?]. P(ganhar algum prémio) ≈ nº de prémios ÷ submissões
+  previstas (`p_win`). Sem o modelo no `Context`, o ranking é o rank-v2.
 
 Os estados (coluna T da Sheet) seguem esta ordem: duplicado, já passou,
 decisão "Não vou", não elegível, indisponível (perfil), inscrições fechadas,
 fecha em ≤ 7 dias, aberto.
 
-Os pesos são escolhas, não medições. A Fase 4 troca o "todos com a mesma
-chance" por uma previsão das submissões, treinada em dados reais.
+Os pesos são escolhas, não medições. A previsão das submissões (rank-v3) foi
+medida contra a baseline (D67): erra, em média, ~55% das submissões reais,
+contra ~72% da mediana por fonte.
 """
 
 from __future__ import annotations
@@ -50,10 +61,12 @@ from radar import fx
 from radar.db import Item
 from radar.dedup import find_duplicates
 from radar.enrich.schema import Extraction
+from radar.ml.concurrency import PastEvent, TreeModel
 from radar.profile import Profile
 from radar.text import LISBON, fmt_day, fold, local_day, parse_when
 
-MODEL_VERSION = "rank-v2"  # v2: equipas do Kaggle (D61)
+MODEL_VERSION = "rank-v3"  # v3: submissões previstas (D67)
+MODEL_VERSION_NO_CONCURRENCY = "rank-v2"  # v2: equipas do Kaggle (D61); sem o modelo
 
 HOURS_REMOTE = 25.0
 HOURS_ML = 40.0
@@ -100,6 +113,10 @@ class Ranked:
     days_left: int | None = None
     deadline_mult: float = 1.0
     p_any: float | None = None
+    # rank-v3 (D67): os concorrentes previstos e P(ganhar algum prémio).
+    submissions_eff: float | None = None
+    submissions_basis: str | None = None
+    p_win: float | None = None
     duplicate_of: str | None = None
     decision: str | None = None
     # Da extração com LLM do modelo adotado (Fase 3); vazios sem modelo adotado.
@@ -128,6 +145,7 @@ class Context:
     texts: dict[tuple[str, str], str] = field(default_factory=dict)
     extractions: dict[tuple[str, str], Extraction] = field(default_factory=dict)
     source_runs: dict[str, str] = field(default_factory=dict)  # db.latest_ok_runs
+    concurrency: TreeModel | None = None  # rank-v3 (D67); None = rank-v2
 
     @property
     def today(self) -> date:
@@ -135,7 +153,8 @@ class Context:
 
     @property
     def model(self) -> str:
-        return f"{MODEL_VERSION}/{self.profile.name}"
+        version = MODEL_VERSION if self.concurrency is not None else MODEL_VERSION_NO_CONCURRENCY
+        return f"{version}/{self.profile.name}"
 
 
 def rank_items(items: list[Item], ctx: Context) -> list[Ranked]:
@@ -311,6 +330,9 @@ def _score(
         n = medians.get((it.kind, it.format)) or medians.get(("*", None)) or 100
         r.participants_imputed = True
     r.participants_eff = max(n, PARTICIPANTS_FLOOR)
+    competitors = float(r.participants_eff)
+    if ctx.concurrency is not None:
+        competitors = _predicted_submissions(r, ctx, start, end)
 
     if physical and start is not None and end is not None:
         h = (end - start).total_seconds() / 3600
@@ -326,6 +348,8 @@ def _score(
 
     if it.prize_cash_count:
         r.p_any = round(min(1.0, it.prize_cash_count / r.participants_eff), 4)
+        if r.submissions_eff:
+            r.p_win = round(min(1.0, it.prize_cash_count / r.submissions_eff), 4)
 
     mult = 1.0
     if r.days_left is not None and r.days_left < LAST_MINUTE_DAYS:
@@ -341,7 +365,7 @@ def _score(
     r.deadline_mult = mult
 
     cv_mult = 1 + CV_STEP * (r.cv - 1)
-    r.score = round(prize / r.participants_eff / r.hours * cv_mult * mult, 6)
+    r.score = round(prize / competitors / r.hours * cv_mult * mult, 6)
 
 
 def _ineligible(
@@ -426,6 +450,47 @@ def _people_from_teams(
         note += f"; prémio por pessoa numa equipa de {members}"
     r.notes.append(note + ".")
     return projected * members
+
+
+def _predicted_submissions(
+    r: Ranked, ctx: Context, start: datetime | None, end: datetime | None
+) -> float:
+    """Inscritos (já com o mínimo) → submissões previstas (rank-v3, D67)."""
+    it, model = r.item, ctx.concurrency
+    assert model is not None
+    if it.source in TEAM_SOURCES:
+        # O Kaggle conta equipas no leaderboard: já são quem submete [?] (D61, D67).
+        r.submissions_eff = float(r.participants_eff or 0)
+        r.submissions_basis = "equipas no leaderboard"
+        return r.submissions_eff
+    if it.kind == "ml_competition" and model.ml_ratio:
+        ratio, basis = model.ml_ratio, "mediana das competições de ML do histórico"
+    else:
+        usd = ctx.rates.per_eur.get("USD")
+        ev = PastEvent(
+            source=it.source,
+            source_id=it.source_id,
+            kind=it.kind,
+            category=None,
+            starts_at=_iso(start) if start and end else None,
+            ends_at=_iso(end) if start and end else "",
+            registrants=r.participants_eff or PARTICIPANTS_FLOOR,
+            target=0,
+            prize_usd=r.prize_eur * usd if r.prize_eur and usd else None,
+            prize_count=it.prize_cash_count,
+        )
+        ratio, basis = model.ratio(ev), "modelo de concorrência"
+    r.submissions_eff = round(max(1.0, ratio * (r.participants_eff or 0)), 1)
+    r.submissions_basis = basis
+    r.notes.append(
+        f"Submissões previstas: ~{r.submissions_eff:.0f} de {r.participants_eff} inscritos "
+        f"({basis}, D67)."
+    )
+    return r.submissions_eff
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _cv_weight(it: Item, p: Profile) -> int:

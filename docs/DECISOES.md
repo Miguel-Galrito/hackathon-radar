@@ -974,3 +974,52 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
   - Continua em 1.º o "Physical Engineering's Last Exam" (Google, $400 000): 257 equipas hoje, ~435 no prazo, ~424 € por pessoa numa equipa de 2, com o fator CV 2 da Google. A fórmula dá-o assim porque o prémio por equipa é mesmo ~20 vezes o dos outros; o que lhe falta é a probabilidade de ganhar, que depende da habilidade (Fase 4).
   - Os itens das outras fontes não mudam de score (teste `test_people_sources_unchanged_and_medians_skip_teams`).
+
+## D63. T7: o Go guarda o que o filtro "é um hackathon?" rejeita (13 dez 2026)
+
+- **Porquê:** o classificador só vê o que passou o filtro por regras do Go, e o Luma e o Unstop deitavam fora o resto sem o gravar. Por isso a revocação do filtro não se podia medir (D34). O Miguel deu o OK à T7 a 13 dez.
+- **O que muda:**
+  - **Migração 0006:** a tabela `rejected`. Só o Go escreve; o Python só lê, e o *authorizer* recusa escritas nela (com teste). Tem só factos (nome, link, formato, datas), a regra que rejeitou, um excerto do texto e quando foi visto. As colunas estão no BLUEPRINT.
+  - **`sources.Rejecter`**, uma interface opcional como a `EmptyOK` e a `Configured`. O Luma e o Unstop guardam no `List` os itens que o filtro deita fora, com a regra: `no_hack_term` (nem o nome nem o texto têm um termo de `extract.LooksLikeHackathon`) ou `not_hackathon_type` (Unstop, `type` diferente de `hackathons`). A interface `Source` e as outras 13 fontes não mudam.
+  - **O ingest** normaliza cada rejeitado com o `Normalize` da fonte, para o nome, o link, o formato e as datas serem os mesmos que teria em `hackathons`, e grava-o na transação do run. Os rejeitados não contam nos itens nem nos erros do run. Se a guarda falhar, não se grava nada.
+  - **O que entra em `hackathons` não muda:** os testes de `List` dão os mesmos ids que antes, e o Body e o Volatile dos aceites são os mesmos bytes.
+- **O excerto (escolha):** até 2 000 caracteres do texto que o filtro leu (Luma: a `description` do JSON-LD; Unstop: o `details` sem HTML), sem cortar uma palavra a meio.
+  - **Porquê guardar texto:** os juízes precisam dele para a regra 3 do guia ("sem a palavra, decide o que se faz").
+  - **Porquê 2 000:** cobre a descrição inteira de metade dos eventos do Luma (mediana de 1 819 caracteres nos 175 da `kaggle-ingest.db` **[M]**) e é 1/6 dos 12 000 que a LLM lê.
+  - Fica só na base, que é privada: **nunca vai para o git, a Sheet nem a página**. Se a Fase 5 guardar snapshots da base no git, a tabela `rejected` fica de fora, ou vai sem o `excerpt`.
+- **Rejeitado:**
+  - Mudar a assinatura do `List` para devolver aceites e rejeitados: obrigava a mexer nos 15 adaptadores.
+  - Devolver os rejeitados no `List` com uma marca no `Raw`: um consumidor que esquecesse a marca gravava-os em `hackathons`.
+  - Guardar o Body inteiro dos rejeitados em `raw_snapshots`: a descrição inteira não é precisa para medir.
+  - Contar os rejeitados na tabela `runs`: obrigava a mexer em `runs`. Contam-se por `run_id` em `rejected`, e o log do ingest dá-os por run ("rejeitados pelo filtro").
+- **Ingest numa cópia (`out/rej-ingest.db`, copiada de `out/kaggle-ingest.db`), 13 dez [M]:**
+
+| corrida | fonte | aceites: novos / mudados / iguais | rejeitados: novos / mudados / iguais | erros | pedidos | p50 | p95 | duração |
+|---|---|---|---|---|---|---|---|---|
+| 1.ª | Luma | 170: 10 / 6 / 154 | 86: 86 / 0 / 0 | 0 | 266 | 460 ms | 732 ms | 261,5 s |
+| 1.ª | Unstop | 148: 22 / 49 / 77 | 53: 53 / 0 / 0 | 0 | 8 | 1 061 ms | 1 473 ms | 10,5 s |
+| 2.ª | Luma | 170: 0 / 0 / 170 | 86: 0 / 0 / 86 | 0 | 265 | 485 ms | 818 ms | 261,3 s |
+| 2.ª | Unstop | 148: 0 / 0 / 148 | 53: 0 / 0 / 53 | 0 | 8 | 120 ms | 198 ms | 7,8 s |
+
+  - **As contas batem:** no Luma, 323 vistos − 67 repetidos − 0 passados = 256 = 170 aceites + 86 rejeitados. No Unstop, 201 vistas = 148 + 53 + 0 fechadas.
+  - **Os "mudados" da 1.ª corrida são mudanças reais** desde o último run na base (Luma a 12 dez, Unstop a 9 dez): todos têm um snapshot novo, com a `description` ou as datas mudadas no Luma e as `workfunction`, o `details` ou o prazo no Unstop. Nenhum mudou só pela normalização.
+  - **2.ª corrida: 0 mudanças nas duas tabelas.** O `content_hash` e o `norm_hash` são iguais nas 185 linhas do Luma e nas 174 do Unstop em `hackathons`, e as 139 de `rejected` ficaram iguais.
+- **Os rejeitados [M]:** 139, todos pela regra `no_hack_term`.
+  - Luma 86, ou seja 34% dos 256 que chegaram ao filtro; Unstop 53, ou seja 26% das 201.
+  - A `not_hackathon_type` não disparou: a pesquisa do Unstop só devolve `type = hackathons`, como o adaptador já dizia.
+  - Formato: os 86 do Luma são presenciais; no Unstop, 25 presenciais, 22 online e 6 híbridos.
+  - Excerto: 1 vazio (Luma), com média de 1 241 caracteres no Luma e de 1 492 no Unstop. Até 38 foram cortados (os que têm ≥ 1 900 caracteres: 15 do Luma e 23 do Unstop).
+  - **9 dos 86 do Luma têm "hack" no nome numa forma que a lista de termos não tem**, como "Hack Michigan", "Cove Hacks", "Mango Hacks", "Open Hack…" e "Physical AI Hack". Pelo guia v3, "hack" no nome decide, mas há também nomes como "Hacks/Hackers … Summit" e "Everybody's Getting Hacked". Quem decide são os juízes, não esta contagem. O filtro não muda antes da medição.
+- **A medição da revocação (preparada, não feita):** como 139 ≤ 200, entram todos, sem amostra. São 6 lotes de 25 (o último com 14), com ids opacos `r001`–`r139` baralhados com a semente 63, em `dados/gold/juizes/rejeitados/` (privado; o mapa está em `mapa.json`).
+  - Os juízes são o Opus 5.5 e o Sonnet 5.5, às cegas, com o prompt de `docs/PROMPT_JUIZES_REJEITADOS.md`. Marcam só `is_hackathon` (`value`, `kind` e `quote`), pelo guia v3.
+  - `radar-py rejected-eval` dá o acordo Opus × Sonnet (kappa, ou AC1 se uma categoria passar dos 85%, como na D52) e a fração de rejeitados que afinal são hackathons, com o IC de Wilson, no total, por fonte e por regra.
+  - Os desacordos vão ao Miguel por pergunta (`desacordos.json`), como na D58. Até ele decidir, ficam fora da fração e entram só nos limites (todos "não" a todos "sim").
+- **Da fração à revocação:** revocação ≈ A·p / (A·p + R·f).
+  - A são os aceites e R os rejeitados de uma corrida (Luma 170 e 86; Unstop 148 e 53).
+  - f é a fração medida pelos juízes.
+  - p é a precisão do filtro nos aceites. No gold v3 **[M]**, é de 162/165 no Luma e 28/30 no Unstop (teste 2), e de 118/122 no Unstop (afinação). São itens com ≥ 200 caracteres de texto, de 12 dez; usá-los nesta corrida é uma aproximação **[?]**.
+- **Ressalvas:**
+  - Mede-se a revocação do filtro sobre o que as pesquisas trazem. Os hackathons que as 7 pesquisas do Luma não devolvem, e o que o Unstop tem fora de `opportunity=hackathons`, são outra revocação, que isto não mede.
+  - Os juízes veem até 2 000 caracteres e a LLM vê até 12 000. Numa descrição longa, a prova para a regra 3 pode ficar de fora **[?]**.
+  - A pasta chama-se `rejeitados`, e o juiz vê o caminho: a ocultação da origem é parcial.
+  - Os 139 são a população desta corrida, não uma amostra. O IC de Wilson diz quanto a fração pode variar de uma corrida para outra, com outros eventos.

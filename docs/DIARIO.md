@@ -4,15 +4,17 @@ O que se fez, o que se descobriu e como retomar. Escrito para quem pega no proje
 
 Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 
-## Como retomar (estado a 13 dez 2026, 13:30)
+## Como retomar (estado a 13 dez 2026, 20:00)
 
-**Num minuto:** as Fases 0–3 estão feitas. A medição única do teste 2 correu e **não passou**, por isso a extração com LLM não foi adotada.
-- **Resultado (D58):** o x4 + pp8 deu `is_hackathon` 98% e `eligibility` 84% (Wilson 78%) nos 196 itens do teste 2 **[M]**. A D30 pede 90% e 80%. Nada adotado; o ranking, a página e a Sheet continuam com as regras.
-- **O teste 2 está gasto.** Outra tentativa (T11, prompt x5) afina nos itens de afinação e precisa de um teste 3 novo, com pré-registo. Decide o Miguel.
-- **Fontes:** o Kaggle está ligado pela API oficial (D60): 11 competições, só no ranking e na Sheet. O dev.events está na página pública (D59). O HackQuest (T15) está proposto, à espera do OK.
+**Num minuto:** as Fases 0–2, 4 e 5 estão feitas; a Fase 3 continua sem modelo adotado.
+- **Extração com LLM:** o x4 + pp8 falhou a D30 no teste 2 (D58). O candidato seguinte é o **x5 + pp9** (D68): `eligibility` 94% nos 346 itens de afinação **[M]**. O **teste 3 está pré-registado (D70)**, mas a base `out/teste3.db` só tem 55 eventos novos com texto e são precisos 100: junta-se o ingest dos próximos dias, sem tirar nenhum, e depois juízes → decisões do Miguel → extração x5 → `finalize --split test3` uma vez.
+- **Ranking:** `rank-v3` (D67): o prémio divide-se pelas submissões previstas por um LightGBM treinado com 2 130 eventos terminados (Topcoder e Hackster).
+- **Fase 4 medida:** concorrência (D67, adotada), deduplicação com embeddings (D65, não passa), classificador destilado (D66, não passa), revocação do filtro do Go (D63, ~94%; alargado na D69).
+- **Fase 5 (D64):** cron diário, base na cache do Actions cifrada e página de saúde. **Só fica ativa com o push e o segredo `RADAR_DB_KEY`** (o Miguel cria-o).
+- **Fontes:** Kaggle (D60) e HackQuest (D62) ligados; as stablecoins de dólar contam como USD (D62). O **Devfolio dá 403 da Cloudflare desde 13 dez**: pelas regras, não se contorna.
 
 **Onde está cada coisa:**
-- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D61. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D70 (a D71, o Zindi no histórico, pode estar a chegar). As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
 - **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
 - **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
 - **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).
@@ -222,3 +224,11 @@ uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --cou
 - **Causa:** era de unidades. O Kaggle conta equipas, e equipas de hoje numa competição de meses. Não era preciso inventar pesos novos.
 - **rank-v2:** as equipas projetam-se até ao prazo ao ritmo atual (pelo menos 7 dias decorridos) e multiplicam-se pelos membros (2 com o André, senão 1). As medianas deixam de misturar equipas e pessoas.
 - **Resultado na cópia da base:** os lugares do Kaggle passam de 1, 2, 3, 9, 12 para 1, 4, 9, 27, 28. A Google ($400 000, 257 equipas) continua em 1.º, com score 21,2 contra 1,07 **[M]**. A projeção é uma escolha [?], e a Fase 4 troca-a por dados.
+
+## 13 dez 2026 (tarde e noite): seis agentes em paralelo, e as decisões do Miguel
+
+- O Miguel pediu "faz tudo". Lancei 6 agentes, cada um num ramo (worktree), com hosts de rede separados e só um a usar a quota do Gemini: HackQuest (D62), rejeitados do filtro (D63), Fase 5 (D64), deduplicação e classificador (D65, D66), concorrência prevista (D67) e o prompt x5 (D68). Antes, juntei o grupo opcional `ml` ao pyproject, para não haver conflitos no `uv.lock`. O merge de cada ramo foi feito por mim, com os testes Go e Python a correr depois de cada um.
+- **Juízes LLM em dois pontos novos** (Opus e Sonnet, às cegas): os 139 rejeitados (κ 0,97; 1 desacordo, decidido pelo Miguel) e 197 pares de duplicados (κ 1,00) **[M]**.
+- **Decisões do Miguel:** stablecoins de dólar = USD; HackQuest aceita 0 abertos; filtro alargado no nome; guia v3.2 aprovado; uma instituição na regra de quem participa dá `false` (2 itens do gold mudaram); as trilhas partilham o Rank; `rank-v3` adotado, com o modelo no repo público; o Zindi entra no histórico "por conta dele".
+- **Ingest de 13 dez à noite (`out/teste3.db`)** **[M]**: 30 eventos novos (Luma 20, Unstop 4, MLH 2, HackQuest 2, Hack Club 1, Topcoder 1), 0 erros fora do Devfolio (403) e do watch (NASA). Para o teste 3 há 55 eventos com texto fora do gold.
+- **Lição:** juntar as decisões no fim do DECISOES em paralelo dá conflitos em todos os merges. Um script ordena as secções por número (D60…) e resolve-os sem perder texto.

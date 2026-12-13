@@ -2,13 +2,26 @@
 
 Junta hackathons e competições de ML de várias plataformas numa só base. Ordena-os por valor esperado por hora (prémios × probabilidade ÷ horas) e publica uma página com os factos.
 
-> **Estado:** Fases 1 e 2 feitas. Fase 3: com a camada determinística (pp1), o Gemini 3.5 Flash-Lite passa todos os critérios técnicos da regra de adoção no teste; falta a revisão humana do gold para o adotar. O prompt x3 junta os prémios por lugar, os patrocinadores e o formato (D42–D46). O ML (Fase 4) vem a seguir.
+> **Estado (13 dez 2026):** Fases 1, 2, 4 e 5 feitas; a Fase 3 continua sem modelo adotado. O x4 + pp8 falhou a regra de adoção no teste 2 (`eligibility` 84%, D58), e o candidato seguinte (x5 + pp9, 94% na afinação) espera pelo teste 3, pré-registado na D70. O ranking é o `rank-v3`, com as submissões previstas por um LightGBM (D67).
+
+## Fases 4 e 5 em números (13 dez 2026)
+
+Tudo medido em cópias da base, sem rede nos testes. Os pormenores estão nas decisões indicadas.
+
+| O quê | Resultado [M] | Decisão |
+|---|---|---|
+| Concorrência prevista: submissões a partir dos inscritos (2 130 eventos terminados do Topcoder e do Hackster, teste temporal com 426) | LightGBM com MAE 8,60 contra 11,26 da baseline (diferença −2,66, IC 95% [−5,25; −0,72]); adotado no `rank-v3` | D67 |
+| Deduplicação entre fontes com embeddings (197 pares julgados por dois juízes LLM, κ 1,00) | regras: precisão 100%, revocação 50%; combinado com o e5: precisão 21%, por isso não foi adotado | D65 |
+| Classificador destilado (embeddings + regressão logística, contra o gold de 346) | F1 macro 0,65 (`is_hackathon`) e 0,51 (`open_to_portugal`), contra 0,94 e 0,92 do Gemini; não foi adotado | D66 |
+| Revocação do filtro "é um hackathon?" do Go (139 rejeitados julgados, κ 0,97) | 14% dos rejeitados eram hackathons, revocação ~94%; com "hack"/"-thon" no nome, recupera 13 dos 20 | D63, D69 |
+| Base persistente no Actions (cache cifrada com AES-256) | 6,3 MB passam a 1,1 MB; cifrar 2,2 s, decifrar 0,9 s | D64 |
+| Fontes novas | Kaggle: 11 competições, p95 404 ms; HackQuest: 2 abertos, 4 pedidos por corrida; ambos com 0 mudanças na 2.ª corrida | D60, D62 |
 
 ## Fase 3 em números
 
 Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migrações 0004 e 0005).
 
-> **Ainda não há modelo adotado.** A referência do bake-off é o pré-preenchimento do gold, ainda não revisto por um humano, por isso os números abaixo são provisórios. A regra de adoção (D30, posta no git antes do 1.º resultado) exige 100 itens revistos. Até lá, o ranking é igual ao da Fase 2. Gasto em APIs: 0 €.
+> **Ainda não há modelo adotado.** Os números desta secção são os de 8–9 dez, contra o pré-preenchimento do gold. Depois, o gold passou a ser marcado por dois juízes LLM às cegas, com os desacordos decididos pelo Miguel (D54–D58), e a medição única no teste 2 deu `eligibility` 84%, abaixo dos 90% da regra (D58). Gasto em APIs: 0 €.
 
 **Texto para a LLM ler:** 173 de 255 itens (Unstop 145, Devfolio 21, Luma 3, hackathonmaxxing 3, Técnico 1). O MLH, o Hack Club, o Hackster e a Zindi não guardam descrição.
 
@@ -127,16 +140,16 @@ Medido a 8 dez 2026 numa base nova (`out/fase2.db`, ingest das 11 fontes às 20:
 ### O ranking
 
 ```
-pontuação = prémio em EUR ÷ inscritos ÷ horas × fator CV × fator prazo
+pontuação = prémio em EUR ÷ submissões previstas ÷ horas × fator CV × fator prazo     (rank-v3, D67)
 ```
 
-- **Prémio ÷ inscritos:** com chances iguais, é o valor esperado por pessoa. Câmbio do BCE, datado (`py/radar/fx_rates.json`).
+- **Submissões previstas:** os inscritos × a razão submissões ÷ inscritos que o LightGBM prevê (treinado com eventos terminados; corre em Python puro a partir de `py/radar/ml/concurrency_model.json`). Nas competições de ML usa-se a mediana do histórico. Com chances iguais entre quem submete, é o valor esperado por pessoa. Câmbio do BCE, datado (`py/radar/fx_rates.json`); as stablecoins de dólar contam como USD (D62).
 - **Inscritos em falta:** a mediana do mesmo tipo e formato. Mínimo de 30, porque os inscritos crescem até ao prazo.
 - **Fontes que contam equipas (o Kaggle, `rank-v2`, D61):** as equipas de hoje projetam-se até ao prazo ao ritmo atual e multiplicam-se pelo tamanho da nossa equipa, para dar pessoas como nas outras fontes.
 - **Horas:** a duração do evento (presencial, 3 a 48 h), 25 h (remoto) ou 40 h (competição de ML). A estimativa a sério vem com a LLM (Fase 3).
 - **Fator CV:** 1 + 0,25 × (peso − 1), com o peso (1–5) da tabela de organizadores do perfil.
 - **Fator prazo:** 0,5 com menos de 2 dias; 0,7 se o prazo cai num dia indisponível do perfil ou até 2 dias depois.
-- Os pesos são escolhas, não medições. A Fase 4 troca "chances iguais" por uma previsão das submissões.
+- Os pesos são escolhas, não medições. A previsão das submissões (D67) é a única parte treinada com dados.
 
 ## Fase 1 em números
 

@@ -246,3 +246,12 @@ uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --cou
 - **Prints:** [img/site-home-desktop-escuro.jpg](img/site-home-desktop-escuro.jpg), [img/site-ranking-why-desktop-escuro.jpg](img/site-ranking-why-desktop-escuro.jpg), [img/site-ranking-why-375-claro.jpg](img/site-ranking-why-375-claro.jpg). Foram tirados com o painel do browser em segundo plano, onde as animações não correm; para os prints, uma regra CSS temporária pôs as secções no estado final (o código não mudou).
 - **MCP [M]:** `top(5)` igual ao `radar-py rank --top 5` numa cópia da `teste3.db` com o perfil pessoal; escritas recusadas; 24 testes. Não foi testado numa sessão real do Claude Code nem do Claude Desktop, só pelo handshake por stdio.
 - **Falta (Miguel):** ligar o GitHub Pages; criar o `RADAR_DB_KEY`; push; registar o MCP (`claude mcp add`, no README) apontado a uma base fresca.
+
+## 15 dez 2026: otimizar o custo e a velocidade do modelo (D74, D75)
+
+- **Linha de base do x5 [M]:** 6 760 tokens de entrada por chamada, dos quais ~5 100 são fixos (as instruções e o esquema JSON); o texto do evento são ~580. Saída ~650; latência p50 1,7 s.
+- **Sondas [M]:** a cache implícita do Gemini funciona (37% dos tokens numa 2.ª chamada igual); não há tokens de pensamento; a saída estruturada nativa recusa o esquema completo ("too many states") mas aceita só a estrutura, e o esquema não conta como entrada.
+- **x6 (D74):** o esquema pela saída nativa. Num dia mau do Google (49% de 503) e com a quota gasta às 17:30, ficaram 124 de 346: −35% de tokens, mas −5,6 pp na `eligibility` (o `students_ok` passa a `null`). Intercalar, não é a decisão.
+- **x6b (D75):** o esquema volta ao prompt, compacto, com as regras ao lado dos campos (−38% de caracteres). Pré-registado; corre quando a quota voltar.
+- **Outros:** o extract diário salta os eventos que já passaram ou fecharam (8% dos itens com texto); o Luma passa a tirar só o evento cuja página falha (um 429 a 15 dez parou a fonte toda); o alerta do daily corre mesmo quando o deploy falha; o GitHub Pages foi ligado pelo Miguel (origem: GitHub Actions). O teste 3 tem 74 de 100 eventos.
+- **Contexto para o LinkedIn:** `C:\Users\mapga\Desktop\linkedin\CONTEXTO_HACKATHON_RADAR.md` (10 ângulos com números [M]); atualizar quando o modelo estiver fechado.

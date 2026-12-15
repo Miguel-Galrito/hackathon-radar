@@ -23,7 +23,8 @@ function decisionAnchors(): Record<string, string> {
 // Páginas reais em vez de um router (D72): URLs limpos no GitHub Pages, que não
 // reescreve rotas, e cada página com o seu título e descrição para as pré-visualizações.
 export default defineConfig({
-  base: '/hackathon-radar/',
+  // GitHub Pages serve o site em /hackathon-radar/; no Vercel fica na raiz (SITE_BASE=/).
+  base: process.env.SITE_BASE ?? '/hackathon-radar/',
   plugins: [vue(), tailwindcss()],
   define: {
     __DECISION_ANCHORS__: JSON.stringify(decisionAnchors()),

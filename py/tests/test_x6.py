@@ -63,3 +63,19 @@ def test_x5_stays_the_default() -> None:
     assert x5.prompt_version == llm.PROMPT_VERSION == "x5"
     assert x5._response_format() == {"type": "json_object"}
     assert "Esquema JSON" in llm.user_prompt(_st())
+
+
+def test_extract_skips_past_or_closed_events() -> None:
+    from datetime import UTC, datetime
+
+    from radar.cli_llm import past_or_closed
+    from tests.conftest import make_item
+
+    now = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+    items = [
+        make_item("aberto", ends_at="2027-01-31T23:00:00Z"),
+        make_item("acabou", ends_at="2026-12-10T10:00:00Z"),
+        make_item("fechou", ends_at="2027-02-01T10:00:00Z", registration_deadline="2026-12-14"),
+        make_item("sem-datas", ends_at=None),
+    ]
+    assert past_or_closed(items, now) == {("devfolio", "acabou"), ("devfolio", "fechou")}

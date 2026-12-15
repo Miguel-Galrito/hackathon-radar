@@ -1545,7 +1545,7 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Fica de fora:** o ChatGPT, que precisaria de um servidor MCP remoto em HTTPS, a expor os dados privados.
 - **Custo:** a base local tem de estar fresca (um ingest local, o `scripts/plano-b.ps1` ou a base cifrada exportada do Actions); o servidor avisa quando não está.
 
-## D72. Pré-registo: x6, a mesma extração com menos tokens (custo e velocidade) (15 dez 2026)
+## D74. Pré-registo: x6, a mesma extração com menos tokens (custo e velocidade) (15 dez 2026)
 
 - **Pedido do Miguel (15 dez):** otimizar o custo, a velocidade e a saída do modelo. Escrito e posto no git **antes** de extrair o x6 em qualquer item.
 - **Medido antes, no x5 (346 itens de afinação) [M]:**

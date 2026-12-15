@@ -75,7 +75,8 @@ def cmd_extract(args: argparse.Namespace) -> int:
         wanted = set(Path(args.ids).read_text(encoding="utf-8").split())
         texts = [st for st in texts if f"{st.source}:{st.source_id}" in wanted]
         print(f"--ids: {len(texts)} de {len(wanted)} itens da lista têm texto nesta base")
-    stats = run.run(conn, texts, [llm.LLM(p) for p in chain], limit=args.limit)
+    version = getattr(args, "prompt_version", None) or llm.PROMPT_VERSION
+    stats = run.run(conn, texts, [llm.LLM(p, version=version) for p in chain], limit=args.limit)
     print(
         f"extract: {stats.candidates} itens com texto · {stats.skipped} já extraídos · "
         f"{stats.calls} chamadas · ok {stats.ok} · inválidas {stats.invalid} · "
@@ -1247,6 +1248,8 @@ def register(sub, common) -> None:
     p.add_argument("--providers", default="", help="por omissão, o adotado + failover")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--ids", default=None, help="ficheiro com as chaves fonte:id a extrair")
+    p.add_argument("--prompt-version", default=None, choices=("x5", "x6"),
+                   help="por omissão, o PROMPT_VERSION (x5); x6 = menos tokens (D74)")  # fmt: skip
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("gold-merge", help="junta o pré-preenchimento ao gold")

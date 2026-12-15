@@ -69,7 +69,7 @@ def run(
     limit: int | None = None,
 ) -> RunStats:
     stats = RunStats(candidates=len(texts))
-    done = done_keys(conn, chain)
+    done = done_keys(conn, chain, chain[0].prompt_version if chain else PROMPT_VERSION)
     alive = list(chain)
     for st in texts:
         if (st.source, st.source_id, st.content_hash) in done:

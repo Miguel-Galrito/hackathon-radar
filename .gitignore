@@ -42,3 +42,9 @@ Thumbs.db
 desktop.ini
 .idea/
 .vscode/
+
+# ── Site (web/, D72) ───────────────────────────────────────────────────
+web/node_modules/
+web/dist/
+# gerado por `radar-py site --out ../web/public` para o `npm run dev`
+web/public/data/

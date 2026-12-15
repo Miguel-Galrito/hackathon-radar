@@ -1,26 +1,33 @@
-"""Página estática para o GitHub Pages: só factos, com link e atribuição.
+"""Dados da página pública (GitHub Pages): só factos, com link e atribuição (D28, D72).
 
-Regras (docs/TERMOS.md):
+O site (`web/`, Vue) só desenha o que este módulo exporta. As regras dos termos
+ficam aqui, testadas, e não no JavaScript:
 - só entram as fontes de `PUBLISHABLE` (publicar = permitido ou cinzento a
-  favor). É uma allowlist: uma fonte nova fica de fora até ser acrescentada
-  aqui, depois de lidos os termos. MLH, Zindi, Topcoder e as páginas vigiadas
-  (HackUPC, NASA) não entram sem autorização;
-- só factos: nome, datas, formato e local, prémio, prazo e link para a página
-  original. Nada de descrições, logótipos ou imagens;
-- as fontes que pedem crédito (Hack Club, hackathonmaxxing) e os agregadores
-  (dev.events) levam-no em cada linha e no rodapé;
+  favor, docs/TERMOS.md). É uma allowlist: uma fonte nova fica de fora até ser
+  acrescentada aqui, depois de lidos os termos. MLH, Zindi, Topcoder, HackQuest,
+  Kaggle e as páginas vigiadas (HackUPC, NASA) não entram;
+- só factos: nome, datas, formato e local, prémio total, prazo e link para a
+  página original (TERMOS, "O que a página pública mostra"). Nada de
+  descrições, resumos da LLM, temas, logótipos, imagens ou inscritos. Os
+  números do "porquê" do rank são nossos (câmbio, submissões previstas, horas);
+- cada evento leva a fonte, e as fontes que pedem crédito (Hack Club,
+  hackathonmaxxing) e os agregadores (dev.events) levam-no também;
 - o ranking usa o perfil genérico (perfil.example.yaml), sem dados pessoais.
+
+Cada evento tem só as chaves de `EVENT_KEYS` e `WHY_KEYS`; os testes falham se
+aparecer outra.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
-from datetime import date, datetime
-from html import escape
+from datetime import UTC, datetime
 from pathlib import Path
 
-from radar.rank import OPEN_STATUSES, Ranked
-from radar.text import LISBON, fmt_day, fmt_span, local_day, parse_when
+from radar.publish import health as health_mod
+from radar.rank import CV_STEP, OPEN_STATUSES, Ranked
+from radar.text import local_day, parse_when
 
 
 @dataclass(frozen=True)
@@ -47,7 +54,50 @@ PUBLISHABLE: dict[str, Attribution] = {
     "devevents": Attribution("dev.events", "via dev.events", "https://dev.events/"),
 }
 
-_FORMAT_PT = {"remote": "Online", "in_person": "Presencial", "hybrid": "Híbrido"}
+SCHEMA_VERSION = 1
+
+EVENT_KEYS = (
+    "position",
+    "name",
+    "url",
+    "source",
+    "kind",
+    "status",
+    "starts_on",
+    "ends_on",
+    "deadline",
+    "deadline_kind",
+    "days_left",
+    "format",
+    "location",
+    "prize",
+    "score",
+    "why",
+)
+PRIZE_KEYS = ("amount", "currency", "eur")
+WHY_KEYS = (
+    "submissions",
+    "submissions_basis",
+    "hours",
+    "hours_basis",
+    "cv_factor",
+    "deadline_factor",
+    "p_win",
+)
+
+# Os motivos do rank.py estão em português; o site é em inglês (D72), por isso
+# saem como códigos e o `web/src/content/fields.ts` dá-lhes o texto.
+_HOURS_BASIS = {
+    "duração do evento": "event_duration",
+    "regra para remotos": "rule_online",
+    "regra para competições de ML": "rule_ml",
+    "LLM, com citação": "llm",
+}
+_SUBMISSIONS_BASIS = {
+    "modelo de concorrência": "model",
+    "mediana das competições de ML do histórico": "ml_median",
+    "equipas no leaderboard": "leaderboard",
+}
 
 
 def publishable(ranked: list[Ranked]) -> list[Ranked]:
@@ -55,131 +105,182 @@ def publishable(ranked: list[Ranked]) -> list[Ranked]:
     return sorted(rows, key=lambda r: r.rank or 0)
 
 
-def _money(amount: int, currency: str | None) -> str:
-    s = f"{amount:,}".replace(",", " ")
-    return f"{s} {currency}" if currency else s
+def _code(table: dict[str, str], value: str | None) -> str | None:
+    if not value:
+        return None
+    return table.get(value, "other")
 
 
-def _row(n: int, r: Ranked) -> str:
+def _day(s: str | None, *, end: bool = False) -> str | None:
+    dt = parse_when(s, end=end)
+    return local_day(dt).isoformat() if dt else None
+
+
+def _event(position: int, r: Ranked) -> dict:
     it = r.item
-    att = PUBLISHABLE[it.source]
-    start = parse_when(it.starts_at)
-    end = parse_when(it.ends_at, end=True)
-    if start:
-        when = fmt_span(local_day(start), local_day(end) if end else None)
-    elif end:
-        when = "até " + fmt_day(local_day(end))
-    else:
-        when = "—"
-    where = _FORMAT_PT.get(it.format or "", "—")
-    if it.format in ("in_person", "hybrid") and it.location:
-        where += f" · {it.location}"
-    prize = _money(it.prize_total, it.prize_currency) if it.prize_total else "—"
-    deadline = fmt_day(date.fromisoformat(r.deadline)) if r.deadline else "—"
-    if att.credit and att.credit_url:
-        src = (
-            f'{escape(att.label)}<br><a class="credit" href="{escape(att.credit_url)}">'
-            f"{escape(att.credit)}</a>"
-        )
-    else:
-        src = escape(att.label)
-    return (
-        "<tr>"
-        f'<td class="n">{n}</td>'
-        f'<td class="name"><a href="{escape(it.url)}" rel="nofollow">{escape(it.name)}</a></td>'
-        f'<td data-l="Datas">{escape(when)}</td>'
-        f'<td data-l="Formato">{escape(where)}</td>'
-        f'<td data-l="Prémio" class="num">{escape(prize)}</td>'
-        f'<td data-l="Prazo">{escape(deadline)}</td>'
-        f'<td data-l="Fonte">{src}</td>'
-        "</tr>"
-    )
+    physical = it.format in ("in_person", "hybrid")
+    prize = None
+    if it.prize_total:
+        prize = {"amount": it.prize_total, "currency": it.prize_currency, "eur": r.prize_eur}
+    why = {
+        "submissions": r.submissions_eff,
+        "submissions_basis": _code(_SUBMISSIONS_BASIS, r.submissions_basis),
+        "hours": r.hours,
+        "hours_basis": _code(_HOURS_BASIS, r.hours_basis),
+        "cv_factor": round(1 + CV_STEP * (r.cv - 1), 2),
+        "deadline_factor": r.deadline_mult,
+        "p_win": r.p_win,
+    }
+    return {
+        "position": position,
+        "name": it.name,
+        "url": it.url,
+        "source": it.source,
+        "kind": it.kind,
+        "status": r.status,
+        "starts_on": _day(it.starts_at),
+        "ends_on": _day(it.ends_at, end=True),
+        "deadline": r.deadline,
+        "deadline_kind": r.deadline_kind,
+        "days_left": r.days_left,
+        "format": it.format,
+        "location": it.location if physical else None,
+        "prize": prize,
+        "score": r.score,
+        "why": why,
+    }
 
 
-CSS = """
-:root{--bg:#fbfaf8;--fg:#1f1d1a;--muted:#6b665e;--line:#e6e2dc;--accent:#1f3b66;--row:#f4f1ec}
-@media (prefers-color-scheme:dark){:root{--bg:#161514;--fg:#ece8e2;--muted:#a19b92;
---line:#2c2a27;--accent:#8fb3ff;--row:#1d1c1a}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);
-font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:1080px;margin:0 auto;padding:32px 16px 48px}
-h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
-p{margin:8px 0;color:var(--muted);max-width:70ch}
-a{color:var(--accent)}
-table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-tbody tr:hover{background:var(--row)}
-td.n{color:var(--muted);width:2.5em}
-td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
-td.name a{font-weight:600;text-decoration:none}
-td.name a:hover{text-decoration:underline}
-a.credit{font-size:12px;color:var(--muted)}
-footer{margin-top:32px;font-size:13px;color:var(--muted)}
-footer li{margin:4px 0}
-@media (max-width:720px){
- thead{display:none}
- table,tbody,tr,td{display:block;width:100%}
- tr{border-bottom:1px solid var(--line);padding:10px 0}
- td{border:0;padding:2px 0}
- td.n{display:none}
- td[data-l]::before{content:attr(data-l) ": ";color:var(--muted)}
-}
-"""
+def _utc(dt: datetime) -> str:
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def render(ranked: list[Ranked], *, generated_at: datetime, fx_day: str) -> str:
+def export_ranking(
+    ranked: list[Ranked], *, generated_at: datetime, fx_day: str, model: str
+) -> dict:
+    """O `ranking.json`: os eventos publicáveis, pela ordem do rank, e o contexto."""
     rows = publishable(ranked)
-    body = "\n".join(_row(i, r) for i, r in enumerate(rows, start=1))
-    stamp = generated_at.astimezone(LISBON)
-    credits = "\n".join(
-        f'<li><a href="{escape(a.credit_url)}">{escape(a.credit)}</a></li>'
-        for a in PUBLISHABLE.values()
-        if a.credit and a.credit_url
+    events = [_event(i, r) for i, r in enumerate(rows, start=1)]
+    per_source: dict[str, int] = {}
+    for e in events:
+        per_source[e["source"]] = per_source.get(e["source"], 0) + 1
+    hidden = sum(
+        1 for r in ranked if r.status in OPEN_STATUSES and r.item.source not in PUBLISHABLE
     )
-    sources = ", ".join(a.label for a in PUBLISHABLE.values())
-    return f"""<!DOCTYPE html>
-<html lang="pt-PT">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hackathon Radar</title>
-<meta name="description"
- content="Hackathons abertos, ordenados por prémio por inscrito e por hora.">
-<style>{CSS}</style>
-</head>
-<body>
-<main>
-<h1>Hackathon Radar</h1>
-<p>Hackathons com inscrições abertas, para quem está em Lisboa ou participa online.
-Ordem: prémio em euros ÷ inscritos ÷ horas estimadas. É uma heurística, não uma previsão.</p>
-<p>Só factos e o link para a página original. Confirma sempre as regras na fonte.</p>
-<table>
-<thead><tr><th>#</th><th>Evento</th><th>Datas</th><th>Formato</th><th>Prémio</th>
-<th>Prazo</th><th>Fonte</th></tr></thead>
-<tbody>
-{body}
-</tbody>
-</table>
-<footer>
-<p>{len(rows)} eventos. Atualizado a {fmt_day(stamp.date())}, {stamp:%H:%M} (Lisboa).
-Câmbio do BCE de {escape(fx_day)}, só para ordenar; os prémios aparecem na moeda da fonte.</p>
-<p>Fontes: {escape(sources)}. Créditos pedidos pelas fontes:</p>
-<ul>
-{credits}
-</ul>
-<p>Se gerires uma destas fontes e quiseres que um evento saia, abre um issue no repositório.</p>
-<p><a href="saude.html">Saúde do pipeline</a>: o último run de cada fonte, erros e latências.</p>
-</footer>
-</main>
-</body>
-</html>
-"""
+    sources = [
+        {
+            "id": sid,
+            "label": a.label,
+            "credit": a.credit,
+            "credit_url": a.credit_url,
+            "events": per_source.get(sid, 0),
+        }
+        for sid, a in PUBLISHABLE.items()
+    ]
+    return {
+        "schema": SCHEMA_VERSION,
+        "generated_at": _utc(generated_at),
+        "fx_day": fx_day,
+        "model": model,
+        "counts": {"published": len(events), "hidden_by_terms": hidden},
+        "sources": sources,
+        "events": events,
+    }
 
 
-def write(path: Path, html: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(html, encoding="utf-8")
-    # O GitHub Pages ignora o Jekyll com este ficheiro (a página já é HTML final).
-    (path.parent / ".nojekyll").write_text("", encoding="utf-8")
+def _ms(v: int | None) -> int | None:
+    return int(v) if v is not None else None
+
+
+def export_health(h: health_mod.Health) -> dict:
+    """O `health.json`: só dados do próprio pipeline (D64), como a saude.html.
+
+    As mensagens de erro vêm do Go, em português, já limpas pelo `clean_message`;
+    o site mostra-as como linhas de log.
+    """
+    now = h.generated_at
+    return {
+        "schema": SCHEMA_VERSION,
+        "generated_at": _utc(now),
+        "last_execution": _utc(h.last_execution) if h.last_execution else None,
+        "first_run": _utc(h.first_run) if h.first_run else None,
+        "total_runs": h.total_runs,
+        "total_executions": h.total_executions,
+        "silent_after_hours": int(health_mod.SILENT_AFTER.total_seconds() // 3600),
+        "alerts": [
+            {
+                "level": "alert" if a.level == "alerta" else "warning",
+                "source": a.source,
+                "message": a.message,
+            }
+            for a in h.alerts
+        ],
+        "sources": [
+            {
+                "source": s.source,
+                "publishable": s.source in PUBLISHABLE,
+                "state": s.state,
+                "last_run": _utc(s.last.started_at),
+                "seen": s.last.items_seen,
+                "new": s.last.items_new,
+                "changed": s.last.items_changed,
+                "errors": s.last.errors,
+                "requests": s.last.http_requests,
+                "retries": s.last.http_retries,
+                "p50_ms": _ms(s.last.p50_ms),
+                "p95_ms": _ms(s.last.p95_ms),
+                "duration_ms": _ms(s.last.duration_ms),
+                "runs_30d": s.runs_window,
+                "failed_30d": s.failed_window,
+            }
+            for s in h.sources
+        ],
+        "executions": [
+            {
+                "started_at": _utc(e.started_at),
+                "duration_ms": int((e.finished_at - e.started_at).total_seconds() * 1000)
+                if e.finished_at
+                else None,
+                "sources": e.sources,
+                "failed": e.failed,
+                "seen": e.seen,
+                "new": e.new,
+                "changed": e.changed,
+            }
+            for e in h.executions
+        ],
+        "llm": [
+            {
+                "provider": u.provider,
+                "model": u.model,
+                "prompt": u.prompt_version,
+                "calls": u.calls,
+                "ok": u.ok,
+                "invalid": u.invalid,
+                "error": u.error,
+                "http_429": u.http_429,
+                "p50_ms": u.p50_ms,
+                "p95_ms": u.p95_ms,
+                "input_tokens": u.input_tokens,
+                "output_tokens": u.output_tokens,
+            }
+            for u in h.llm
+        ],
+    }
+
+
+def dumps(data: dict) -> str:
+    """JSON determinista: a mesma entrada dá os mesmos bytes."""
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def write_data(out_dir: Path, ranking: dict, health: dict) -> list[Path]:
+    """Escreve `data/ranking.json` e `data/health.json` dentro de `out_dir`."""
+    data = out_dir / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for name, payload in (("ranking.json", ranking), ("health.json", health)):
+        p = data / name
+        p.write_text(dumps(payload), encoding="utf-8")
+        paths.append(p)
+    return paths

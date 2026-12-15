@@ -35,6 +35,23 @@ jobs:
       - run: uv run pytest
       - run: uv run ruff check . && uv run ruff format --check .
 
+  # O site (D72): o vue-tsc apanha uma chave do ranking.json que mude no Python e
+  # não no web/src/lib/data.ts; o build confirma as quatro páginas.
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
   secrets:
     runs-on: ubuntu-latest
     steps:

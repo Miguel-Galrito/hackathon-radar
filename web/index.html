@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Hackathon Radar · Miguel Galrito</title>
+    <meta
+      name="description"
+      content="A data pipeline that collects hackathons from 13 public sources every day and ranks the open ones by expected prize per hour of work. Built by Miguel Galrito."
+    />
+    <meta property="og:title" content="Hackathon Radar" />
+    <meta
+      property="og:description"
+      content="Hackathons ranked by expected prize per hour: Go ingest, SQLite, a LightGBM model of competition and LLM extraction with verified quotes."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>This site needs JavaScript to show the live ranking. The code and every measurement are on GitHub: https://github.com/Miguel-Galrito/hackathon-radar</noscript>
+    <script type="module" src="/src/entries/home.ts"></script>
+  </body>
+</html>

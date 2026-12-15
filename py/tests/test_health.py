@@ -214,11 +214,24 @@ def test_cli_health_writes_page(db_path: Path, tmp_path: Path, capsys, monkeypat
     add_run(db_path, "topcoder", seen=0)
     out = tmp_path / "site"
     assert main(["health", "--db", str(db_path), "--out", str(out)]) == 0
-    assert (out / "saude.html").exists() and (out / ".nojekyll").exists()
+    assert (out / "saude.html").exists()
     printed = capsys.readouterr().out
     assert "1 alertas" in printed and "alerta: topcoder: 0 itens" in printed
 
 
-def test_main_page_links_to_health(rates) -> None:
-    html = site.render([], generated_at=NOW, fx_day=rates.day)
-    assert 'href="saude.html"' in html
+def test_health_json_has_only_pipeline_data(db_path: Path) -> None:
+    # D72: o site lê o health.json; tal como a saude.html, só estados, contagens e latências.
+    insert_items(db_path, [make_item("x", name="Nome Secreto do Evento")])
+    add_run(db_path, "devfolio", status="error", msg="HTTP 403 em https://api.x/y?key=abc")
+    add_run(db_path, "kaggle", seen=11)
+    data = site.export_health(collect(db_path))
+    text = site.dumps(data)
+    assert "Nome Secreto" not in text and "key=abc" not in text
+    by_source = {s["source"]: s for s in data["sources"]}
+    assert by_source["devfolio"]["state"] == "error" and by_source["devfolio"]["publishable"]
+    assert by_source["kaggle"]["seen"] == 11 and not by_source["kaggle"]["publishable"]
+    assert data["alerts"][0] == {
+        "level": "alert",
+        "source": "devfolio",
+        "message": "falhou: HTTP 403 em https://api.x/y?…",
+    }

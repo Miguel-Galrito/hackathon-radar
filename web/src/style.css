@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter/opsz.css";
+
+/* Tokens do sistema design-jose (ver web/DESIGN.md). Só estes tamanhos, cores e raios. */
+@theme {
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --text-display: 1.75rem;  --text-display--line-height: 1.2;  --text-display--letter-spacing: -.022em; --text-display--font-weight: 600;
+  --text-title: 1.25rem;    --text-title--line-height: 1.3;    --text-title--letter-spacing: -.014em;   --text-title--font-weight: 600;
+  --text-copy: 1rem;        --text-copy--line-height: 1.6;     --text-copy--letter-spacing: -.006em;
+  --text-ui: .875rem;       --text-ui--line-height: 1.4;       --text-ui--letter-spacing: -.003em;
+  --text-meta: .75rem;      --text-meta--line-height: 1.4;
+
+  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px; --radius-2xl: 24px;
+
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-emphasized: cubic-bezier(.22, 1, .36, 1);
+  --ease-glide: cubic-bezier(.38, .49, 0, 1);
+
+  --color-bg: var(--c-bg);
+  --color-bg-subtle: var(--c-bg-subtle);
+  --color-surface: var(--c-surface);
+  --color-surface-raised: var(--c-surface-raised);
+  --color-fg: var(--c-fg);
+  --color-fg-secondary: var(--c-fg-secondary);
+  --color-fg-muted: var(--c-fg-muted);
+  --color-fg-faint: var(--c-fg-faint);
+  --color-border: var(--c-border);
+  --color-accent: var(--c-accent);
+  /* Cor de marca do projeto: só em detalhes (o ponto "ao vivo", a linha do rank aberto). */
+  --color-brand: var(--c-brand);
+  --color-warn: var(--c-warn);
+}
+
+:root {
+  --site-w: min(100% - 2.5rem, 42rem);
+  --wide-w: min(100% - 2.5rem, 64rem);
+  --c-bg: #f7f6f3; --c-bg-subtle: #f2f1ee; --c-surface: #ecebe7; --c-surface-raised: #fbfbfa;
+  --c-fg: #37352f; --c-fg-secondary: #55534e; --c-fg-muted: #787774; --c-fg-faint: #a5a39d;
+  --c-border: #e5e4e0; --c-accent: #2383e2;
+  --c-brand: #0f7b6c; --c-warn: #c4554d;
+  --shadow-overlay: 0 6px 20px -8px #00000014;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --c-bg: #191919; --c-bg-subtle: #1e1e1e; --c-surface: #252525; --c-surface-raised: #2f2f2f;
+    --c-fg: #e3e2de; --c-fg-secondary: #b9b8b4; --c-fg-muted: #9b9a97; --c-fg-faint: #6b6a67;
+    --c-border: #2f2f2f; --c-accent: #529cca;
+    --c-brand: #4dab9a; --c-warn: #df5452;
+    --shadow-overlay: 0 6px 20px -8px #00000059;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --c-bg: #191919; --c-bg-subtle: #1e1e1e; --c-surface: #252525; --c-surface-raised: #2f2f2f;
+  --c-fg: #e3e2de; --c-fg-secondary: #b9b8b4; --c-fg-muted: #9b9a97; --c-fg-faint: #6b6a67;
+  --c-border: #2f2f2f; --c-accent: #529cca;
+  --c-brand: #4dab9a; --c-warn: #df5452;
+  --shadow-overlay: 0 6px 20px -8px #00000059;
+  color-scheme: dark;
+}
+
+html { scroll-padding-top: 5rem; }
+body {
+  background: var(--c-bg);
+  color: var(--c-fg);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@utility site-w { width: var(--site-w); margin-inline: auto; }
+@utility wide-w { width: var(--wide-w); margin-inline: auto; }
+@utility tnum { font-variant-numeric: tabular-nums; }
+
+/* A grelha das linhas do ranking e do cabeçalho delas (RankingPage, EventRow). */
+.rank-grid {
+  grid-template-columns: 1.75rem minmax(0, 1fr) 3.5rem 1rem;
+  grid-template-areas:
+    'n name score chev'
+    '. meta meta .';
+}
+@media (min-width: 48rem) {
+  .rank-grid {
+    grid-template-columns: 2rem minmax(0, 1fr) 9.5rem 8.5rem 8rem 6.5rem 3.5rem 1rem;
+    grid-template-areas: 'n name dates where prize deadline score chev';
+  }
+}
+
+a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}

@@ -8,6 +8,7 @@
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
     radar-py concurrency [--db] [--no-ml] [--d71]   Fase 4: concorrência prevista (D67, D71)
+    radar-py mcp     [--db] [--perfil]               servidor MCP local, só leitura (D73)
     radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
     radar-py rejected-build | rejected-check | rejected-eval  T7 (ver radar/cli_rejected.py)
     radar-py dedup-pairs | dedup-check | dedup-eval | distill  Fase 4 (radar/ml/cli_embed.py)
@@ -68,17 +69,31 @@ def _concurrency_model():
     return concurrency.TreeModel.load()
 
 
-def _rank(conn, prof: profile.Profile, now: datetime):
-    ctx = rank.Context(
+_DEFAULT = object()  # "usa o que está no repo" (câmbio e modelo de concorrência)
+
+
+def ranking_context(
+    conn, prof: profile.Profile, now: datetime, *, rates=None, concurrency=_DEFAULT
+) -> rank.Context:
+    """O contexto do ranking, só com leituras da base (o servidor MCP usa-o, D73).
+
+    `rates` e `concurrency` vêm do repo por omissão; os testes podem fixá-los.
+    """
+    return rank.Context(
         profile=prof,
-        rates=fx.load(),
+        rates=rates if rates is not None else fx.load(),
         now=now,
         decisions=rank.latest_decisions(conn),
         texts=db.load_texts(conn),
         source_runs=db.latest_ok_runs(conn),
         extractions=load_adopted_extractions(conn),
-        concurrency=_concurrency_model(),
+        concurrency=_concurrency_model() if concurrency is _DEFAULT else concurrency,
     )
+
+
+def _rank(conn, prof: profile.Profile, now: datetime):
+    """Contexto → rank_items → save (escreve em `predictions`)."""
+    ctx = ranking_context(conn, prof, now)
     items = db.load_items(conn)
     t0 = time.perf_counter()
     ranked = rank.rank_items(items, ctx)
@@ -316,6 +331,28 @@ def _concurrency_d71(events, export: str | None) -> int:
     return _write_model(model, export)
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    """Servidor MCP local, por stdio e só de leitura (D73). Nada vai para o stdout."""
+    from radar import mcp_server
+
+    try:
+        server = mcp_server.build_server(mcp_server.Radar(args.db, _profile(args)))
+    except (FileNotFoundError, db.SchemaError) as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    except ModuleNotFoundError as e:
+        if not (e.name or "").startswith("mcp"):
+            raise
+        print(
+            "falta o SDK do MCP: corre `uv sync --group mcp` em py/ "
+            "(ou arranca com `uv run --group mcp radar-py mcp`)",
+            file=sys.stderr,
+        )
+        return 2
+    server.run("stdio")
+    return 0
+
+
 def load_dotenv(path: Path = REPO / ".env") -> None:
     """Lê VAR=valor do .env da raiz (privado), sem sobrepor o ambiente."""
     if not path.exists():
@@ -375,6 +412,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--export", help="com ganho, escreve o modelo final (JSON) neste caminho")
     p.add_argument("--d71", action="store_true", help="a medição da D71 (o Zindi no histórico)")
     p.set_defaults(func=cmd_concurrency)
+
+    p = sub.add_parser("mcp", help="servidor MCP local, só de leitura (D73)")
+    common(p)
+    p.set_defaults(func=cmd_mcp)
 
     cli_llm.register(sub, common)
     cli_rejected.register(sub, common)

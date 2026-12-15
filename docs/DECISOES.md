@@ -1567,3 +1567,15 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Se passar:** o x6 + pp9 passa a ser o candidato do teste 3 (altera a D70, antes de o teste 3 ser construído; o resto da D70 fica igual). **Se falhar:** fica o x5 + pp9, e regista-se o porquê.
 - **Exploratório, não decide nada:** o `gemini-3.8-flash` (o Flash mais novo na chave) com o x6, em 80 dos 346 (40 dos 150 e 40 dos 196, semente 72), para saber quanto a qualidade sobe com um modelo maior. Trocar de modelo exige outra decisão (outro preço pago e outras quotas).
 - **Velocidade do run (à parte):** o extract espera 6 s entre chamadas (`rpm=10`), embora cada chamada demore ~1,7 s; o ritmo mede-se depois, numa corrida própria, a contar os 429.
+- **Intercalar (15 dez, 124 de 346 itens; não é a decisão) [M]:** a quota grátis acabou às ~17:30 (`Retry-After` de ~14 h), depois de 247 chamadas, das quais 122 deram 503 do lado do Google (49%).
+  - Nos 124: tokens de entrada **4 423 contra 6 758 (65%)**, que cumpre o ponto 4; `eligibility` **90,3% contra 96,0%**, −5,6 pp, IC [−10,5; −1,6], o que falharia o ponto 1. A perda está no `students_ok` (91,9% contra 97,6%): em 7 itens o x6 responde `null` onde o x5 e o gold dizem `true`, já antes da pp9. O `format` sobe (94,4% contra 91,9%), e as citações ficam iguais (98,6%).
+  - A decisão continua a ser tomada com os 346, como pré-registado: faltam 222 itens.
+
+## D75. Pré-registo: x6b, o esquema compacto dentro do prompt (15 dez 2026)
+
+- **Porquê:** no intercalar da D74, o x6 poupa 35% dos tokens mas perde no `students_ok` (responde `null` onde devia dizer `true`). O x6 mudou duas coisas ao mesmo tempo: tirou o esquema do prompt (as regras ficaram longe da estrutura) e passou para a saída restrita. O x6b separa as duas: **volta ao modo JSON do x5, com o esquema no prompt**, mas num esqueleto compacto. Cada campo leva o tipo e, ao lado, a regra do campo, com as mesmas descrições. A regra das `quote`, igual em todos os campos, diz-se uma vez.
+- **Tamanho:** o prompt de sistema do x6b tem 10 846 caracteres, contra 17 617 do x5 (sistema + esquema): −38% [M]. Os tokens medem-se na extração.
+- **Escrito antes** de extrair o x6b em qualquer item. O desenho do x6b veio dos erros do x6 nos itens de afinação, o que é permitido: o teste é o teste 3, que ainda não foi construído.
+- **Regra:** a mesma da D74, nos mesmos 346 itens, contra o x5 + pp9: `eligibility` com diferença pareada ≥ −1 pp e IC inferior ≥ −3 pp (10 000 reamostras, semente 72); `is_hackathon` ≥ 98%; `format`, `open_to_portugal` e `students_ok` ≥ x5 − 2 pp; citações ≥ 95%; inválidas ≤ 1%; tokens de entrada ≤ 70% dos do x5.
+- **Escolha:** dos que passarem (x6 e x6b), fica o que tem menos tokens de entrada, e passa a ser o candidato do teste 3. Se nenhum passar, fica o x5 + pp9.
+- **Ordem:** com a quota grátis (~250 chamadas úteis num dia de 503), o x6b corre primeiro (346 chamadas) e os 222 itens que faltam ao x6 correm a seguir.

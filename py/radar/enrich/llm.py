@@ -396,6 +396,72 @@ def system_prompt_x6() -> str:
     return f"{SYSTEM_PROMPT}\n{field_rules()}\n"
 
 
+# ── x6b (D75): o esquema volta ao prompt, mas compacto ──────────────────────
+# No x6, com as regras longe da estrutura e a saída restrita, o students_ok passou
+# a null onde o x5 dizia true (afinação, D74). O x6b mantém o modo JSON do x5 e o
+# esquema no prompt, mas como um esqueleto: cada campo com o tipo e, ao lado, a
+# regra do campo (as mesmas descrições). A regra das "quote", igual em todos os
+# campos, diz-se uma vez.
+QUOTE_RULE = "Trecho copiado à letra do texto que justifica o valor."
+
+
+def _type_of(node: dict, defs: dict, indent: int) -> str:
+    if "$ref" in node:
+        return _object_of(defs[node["$ref"].removeprefix("#/$defs/")], defs, indent)
+    if "anyOf" in node:
+        parts = [_type_of(n, defs, indent) for n in node["anyOf"]]
+        return "|".join(dict.fromkeys(parts))
+    if "enum" in node:
+        return "|".join(json.dumps(v, ensure_ascii=False) for v in node["enum"])
+    t = node.get("type")
+    if t == "array":
+        return f"[{_type_of(node.get('items', {}), defs, indent)}, …]"
+    if t == "object" or "properties" in node:
+        return _object_of(node, defs, indent)
+    return {"string": "string", "integer": "int", "number": "number", "boolean": "bool",
+            "null": "null"}.get(t, "any")  # fmt: skip
+
+
+def _descs(sub: dict, defs: dict) -> list[str]:
+    """A descrição do campo e a do objeto para que ele aponta (há regras nos dois)."""
+    out = [sub["description"]] if sub.get("description") else []
+    targets = [sub, *sub.get("anyOf", [])]
+    if isinstance(sub.get("items"), dict):
+        targets.append(sub["items"])
+    for t in targets:
+        ref = t.get("$ref")
+        if isinstance(ref, str):
+            d = defs.get(ref.removeprefix("#/$defs/"), {}).get("description")
+            if d and d not in out:
+                out.append(d)
+    return [d for d in out if d != QUOTE_RULE]
+
+
+def _object_of(node: dict, defs: dict, indent: int) -> str:
+    pad = " " * (indent + 1)
+    lines = []
+    for name, sub in node.get("properties", {}).items():
+        desc = " ".join(_descs(sub, defs))
+        typ = _type_of(sub, defs, indent + 1)
+        note = f"  // {desc}" if desc else ""
+        lines.append(f'{pad}"{name}": {typ},{note}')
+    return "{\n" + "\n".join(lines) + "\n" + " " * indent + "}"
+
+
+def schema_skeleton() -> str:
+    """O esquema da Extraction como um esqueleto JSON com as regras em comentário."""
+    s = Extraction.model_json_schema()
+    return _object_of(s, s.get("$defs", {}), 0)
+
+
+def system_prompt_x6b() -> str:
+    return (
+        f"{SYSTEM_PROMPT}\nFormato da resposta (um objeto JSON; os comentários // são as "
+        f'regras de cada campo; em todos os campos "quote": {QUOTE_RULE}):\n'
+        f"{schema_skeleton()}\n"
+    )
+
+
 @dataclass
 class CallResult:
     status: str  # ok, invalid, error
@@ -422,6 +488,8 @@ class LLM:
     _last_call: float | None = field(default=None, init=False, repr=False)
 
     def _response_format(self) -> dict:
+        if self.version == "x6b":
+            return {"type": "json_object"}
         if self.version == "x6":
             return {
                 "type": "json_schema",
@@ -516,6 +584,11 @@ class LLM:
         if self.version == "x6":
             messages = [
                 {"role": "system", "content": system_prompt_x6()},
+                {"role": "user", "content": user_prompt_x6(st)},
+            ]
+        elif self.version == "x6b":
+            messages = [
+                {"role": "system", "content": system_prompt_x6b()},
                 {"role": "user", "content": user_prompt_x6(st)},
             ]
         else:

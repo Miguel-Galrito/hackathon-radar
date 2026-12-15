@@ -1275,7 +1275,7 @@ def register(sub, common) -> None:
         action="store_true",
         help="extrai também os que já passaram ou fecharam (por omissão, saltam-se)",
     )
-    p.add_argument("--prompt-version", default=None, choices=("x5", "x6"),
+    p.add_argument("--prompt-version", default=None, choices=("x5", "x6", "x6b"),
                    help="por omissão, o PROMPT_VERSION (x5); x6 = menos tokens (D74)")  # fmt: skip
     p.set_defaults(func=cmd_extract)
 

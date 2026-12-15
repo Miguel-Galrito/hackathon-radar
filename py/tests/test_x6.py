@@ -79,3 +79,30 @@ def test_extract_skips_past_or_closed_events() -> None:
         make_item("sem-datas", ends_at=None),
     ]
     assert past_or_closed(items, now) == {("devfolio", "acabou"), ("devfolio", "fechou")}
+
+
+def test_x6b_skeleton_keeps_every_rule_and_field() -> None:
+    sk = llm.schema_skeleton()
+    descs: list[str] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            if "description" in node:
+                descs.append(node["description"])
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(Extraction.model_json_schema())
+    for d in descs:
+        assert d in sk or d == llm.QUOTE_RULE, d
+    assert llm.QUOTE_RULE in llm.system_prompt_x6b()
+    for name in Extraction.model_json_schema()["properties"]:
+        assert f'"{name}":' in sk
+    x6b = llm.LLM(llm.PROVIDERS["gemini"], version="x6b")
+    assert x6b._response_format() == {"type": "json_object"}
+    assert len(llm.system_prompt_x6b()) < 0.65 * (
+        len(llm.SYSTEM_PROMPT) + len(json.dumps(Extraction.model_json_schema(), ensure_ascii=False))
+    )

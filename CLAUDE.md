@@ -24,7 +24,8 @@ go/internal/sources/<f>/   um adaptador por fonte: List → Normalize
 go/internal/store/         SQLite (modernc.org/sqlite, sem cgo) + migrações
 go/internal/runs/          registo de cada run por fonte
 migrations/*.sql           esquema; o Go aplica-as no arranque (embed)
-py/                        projeto uv: radar/{db,rank,dedup,fx,cli}.py, radar/{enrich,evals,ml,publish}/, tests/
+py/                        projeto uv: radar/{db,rank,dedup,fx,cli,mcp_server}.py, radar/{enrich,evals,ml,publish}/, tests/
+web/                       site público (D72): Vue 3 + Vite multi-página + Tailwind; lê data/*.json do `radar-py site`; DESIGN.md
 docs/                      BLUEPRINT, FONTES, TERMOS, DECISOES, CARTOES, LINKS
 .github/workflows/         ci.yml, daily.yml (cron diário; base na cache, cifrada, D64)
 scripts/                   base-cifrada.sh (cifra da base para a cache), plano-b.ps1 (pipeline no PC)
@@ -40,6 +41,7 @@ scripts/                   base-cifrada.sh (cifra da base para a cache), plano-b
 ## Ambiente
 - **Go** (1.26) corre no **WSL** (`wsl.exe -e bash -ic '...'`). Não há Go nem gcc no Windows; por isso o SQLite é o `modernc.org/sqlite`.
 - **Python** usa o **uv** (`uv run`, `uv add`), no Windows ou no WSL.
+- **Node** (24) para o `web/`, no Windows. O site é em inglês; os comentários e o `web/DESIGN.md` em português.
 - No WSL, a pasta é `/mnt/c/.../Pesquisa Hackathons`.
 
 ## Comandos
@@ -54,6 +56,12 @@ uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run radar-py rank|sheet|site|health|parity|fx-update|extract|bakeoff|review|gold-merge --db ../out/radar.db
+uv run --group mcp radar-py mcp --db ../out/radar.db   # MCP local só de leitura (D73)
+
+# Site (em web/)
+uv run radar-py site --db ../out/radar.db --out ../web/public   # (em py/) dados para o dev
+npm ci && npm run dev          # http://localhost:5173/hackathon-radar/
+npm run build                  # vue-tsc + 4 páginas em web/dist
 ```
 
 ## Regras das fontes (obrigatórias)

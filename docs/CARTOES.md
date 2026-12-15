@@ -144,3 +144,23 @@ No Windows, o `SO_REUSEADDR` (que o `HTTPServer` do Python liga por omissão) de
 
 **⭐ Porque é que não se edita à mão a temperatura num ficheiro do Ollama?**
 O Ollama guarda os modelos por conteúdo: cada ficheiro (blob) chama-se pelo SHA-256 do que tem lá dentro, e um *manifest* lista os blobs de cada modelo. Mudar um byte faz o hash deixar de bater, e o Ollama trata o ficheiro como corrompido. Para mudar parâmetros, escreve-se um `Modelfile` e corre-se `ollama create`: nasce um blob novo e um manifest novo, e o blob de pesos (1,84 GB) é reutilizado sem cópia. É a mesma ideia do git: um objeto nunca se edita, cria-se outro.
+
+## Site e chat (D72, D73)
+
+**⭐ Porque é que o site lê um JSON em vez de o Python gerar o HTML?**
+As regras dos termos (que fontes e que campos se podem publicar) ficam num só sítio, o Python, com testes: uma allowlist de fontes e uma allowlist de chaves por evento. O Vue só desenha o que recebe, por isso uma alteração de design nunca publica um campo a mais. O contrato está tipado nos dois lados (`site.py` e `web/src/lib/data.ts`), e o `vue-tsc` no CI parte o build se uma chave mudar só num deles.
+
+**⭐ Porque é que o "Why #N" mostra as submissões previstas e não os inscritos?**
+A lista do TERMOS do que a página pública pode mostrar é nome, datas, formato e local, prémio total, prazo e link. Os inscritos não estão lá. As submissões previstas são um número nosso (a saída do modelo), por isso podem ir para o site e explicam o score melhor do que os inscritos.
+
+**Porque é que o site tem 4 páginas reais e não um router?**
+O GitHub Pages não reescreve rotas: com um router em modo history, `/ranking` dava 404 ao abrir o link. O modo hash (`/#/ranking`) funciona, mas dá URLs feios e uma só pré-visualização para todas as páginas. O Vite faz o build multi-página com uma linha de configuração, e cada página tem o seu título e a sua descrição.
+
+**⭐ Porque é que o chat com o ranking é um servidor MCP local e não um chat no site?**
+Um chat no site precisava de um backend com uma chave de API: custo por pergunta, proteção contra abuso e, mesmo assim, só as fontes publicáveis. O MCP local usa o Claude que eu já tenho, sem custo por pergunta, vê os dados privados (Kaggle, MLH, o meu perfil) e não expõe nada na web. Em troca, só funciona no meu PC e com uma base fresca.
+
+**Como garantes que o MCP não escreve na base?**
+Com duas barreiras independentes. A base abre em `mode=ro` (o SQLite recusa qualquer escrita) e a ligação tem um authorizer que só deixa passar leituras. Mesmo o `sql` livre só aceita SELECT/WITH, e um `WITH … DELETE` é recusado pelo authorizer. O teste compara o hash da base antes e depois.
+
+**Porque é que duas recolhas ao mesmo tempo levaram 429 do Luma?**
+O limite de 1 pedido/s é por processo: cada ingest tem o seu cliente HTTP. A 15 dez correram dois ingests na mesma máquina (um numa cópia para o site, outro na base do teste 3), com 80 s de diferença, e o Luma viu ~2 pedidos/s. Os dois levaram 429. A regra prática é nunca correr dois ingests ao mesmo tempo; no Actions, o `concurrency` do `daily.yml` já o garante.

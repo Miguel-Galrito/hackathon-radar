@@ -8,6 +8,7 @@
     radar-py parity  [--db] [--perfil] --manual F    revocação face à pesquisa manual
     radar-py fx-update                               taxas do BCE → radar/fx_rates.json
     radar-py concurrency [--db] [--no-ml] [--d71]   Fase 4: concorrência prevista (D67, D71)
+    radar-py mcp     [--db] [--perfil]               servidor MCP local, só leitura (D73)
     radar-py extract | gold-merge | review | bakeoff  Fase 3 (ver radar/cli_llm.py)
     radar-py rejected-build | rejected-check | rejected-eval  T7 (ver radar/cli_rejected.py)
     radar-py dedup-pairs | dedup-check | dedup-eval | distill  Fase 4 (radar/ml/cli_embed.py)
@@ -68,17 +69,31 @@ def _concurrency_model():
     return concurrency.TreeModel.load()
 
 
-def _rank(conn, prof: profile.Profile, now: datetime):
-    ctx = rank.Context(
+_DEFAULT = object()  # "usa o que está no repo" (câmbio e modelo de concorrência)
+
+
+def ranking_context(
+    conn, prof: profile.Profile, now: datetime, *, rates=None, concurrency=_DEFAULT
+) -> rank.Context:
+    """O contexto do ranking, só com leituras da base (o servidor MCP usa-o, D73).
+
+    `rates` e `concurrency` vêm do repo por omissão; os testes podem fixá-los.
+    """
+    return rank.Context(
         profile=prof,
-        rates=fx.load(),
+        rates=rates if rates is not None else fx.load(),
         now=now,
         decisions=rank.latest_decisions(conn),
         texts=db.load_texts(conn),
         source_runs=db.latest_ok_runs(conn),
         extractions=load_adopted_extractions(conn),
-        concurrency=_concurrency_model(),
+        concurrency=_concurrency_model() if concurrency is _DEFAULT else concurrency,
     )
+
+
+def _rank(conn, prof: profile.Profile, now: datetime):
+    """Contexto → rank_items → save (escreve em `predictions`)."""
+    ctx = ranking_context(conn, prof, now)
     items = db.load_items(conn)
     t0 = time.perf_counter()
     ranked = rank.rank_items(items, ctx)
@@ -160,42 +175,51 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 
 def cmd_site(args: argparse.Namespace) -> int:
-    from radar.publish import site
+    """Os dados do site público (D72): data/ranking.json e data/health.json.
+
+    O site em si (web/, Vue) é construído com `npm run build`; o daily junta as duas
+    coisas antes de publicar.
+    """
+    from radar.publish import health, site
 
     conn = db.connect(args.db)
     now = datetime.now(UTC)
     prof = profile.load(REPO / "perfil.example.yaml", "generico")
     ctx, ranked, stats, elapsed = _rank(conn, prof, now)
     _summary(ctx, ranked, stats, elapsed)
-    html = site.render(ranked, generated_at=now, fx_day=ctx.rates.day)
-    out = Path(args.out) / "index.html"
-    site.write(out, html)
-    n = len(site.publishable(ranked))
-    hidden = sum(
-        1
-        for r in ranked
-        if r.status in rank.OPEN_STATUSES and r.item.source not in site.PUBLISHABLE
-    )
-    print(f"site: {n} eventos em {out} ({len(html.encode()) / 1024:.0f} KB); "
+    ranking = site.export_ranking(ranked, generated_at=now, fx_day=ctx.rates.day, model=ctx.model)
+    h = health.collect(conn, now)
+    paths = site.write_data(Path(args.out), ranking, site.export_health(h))
+    size = sum(p.stat().st_size for p in paths) / 1024
+    n, hidden = ranking["counts"]["published"], ranking["counts"]["hidden_by_terms"]
+    print(f"site: {n} eventos em {paths[0].parent} ({size:.0f} KB); "
           f"{hidden} abertos de fontes sem autorização ficaram de fora")  # fmt: skip
-    _write_health(conn, Path(args.out), now)
+    _print_health(h, paths[1])
     return 0
 
 
-def _write_health(conn, out_dir: Path, now: datetime) -> None:
-    """saude.html ao lado da página; os alertas vão também para o log (D64)."""
-    from radar.publish import health, site
+def _print_health(h, where: Path) -> None:
+    """O resumo da saúde e os alertas, também como anotações no Actions (D64)."""
+    from radar.publish import health
 
-    h = health.collect(conn, now)
-    path = out_dir / "saude.html"
-    site.write(path, health.render(h))
     n_alerts = sum(1 for a in h.alerts if a.level == "alerta")
     print(
         f"saúde: {len(h.sources)} fontes, {n_alerts} alertas, "
-        f"{len(h.alerts) - n_alerts} avisos em {path}"
+        f"{len(h.alerts) - n_alerts} avisos em {where}"
     )
     for line in health.alert_lines(h, github=os.environ.get("GITHUB_ACTIONS") == "true"):
         print(line)
+
+
+def _write_health(conn, out_dir: Path, now: datetime) -> None:
+    """saude.html para ver no PC (desde a D72, o site público usa o health.json)."""
+    from radar.publish import health
+
+    h = health.collect(conn, now)
+    path = out_dir / "saude.html"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(health.render(h), encoding="utf-8")
+    _print_health(h, path)
 
 
 def cmd_health(args: argparse.Namespace) -> int:
@@ -316,6 +340,28 @@ def _concurrency_d71(events, export: str | None) -> int:
     return _write_model(model, export)
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    """Servidor MCP local, por stdio e só de leitura (D73). Nada vai para o stdout."""
+    from radar import mcp_server
+
+    try:
+        server = mcp_server.build_server(mcp_server.Radar(args.db, _profile(args)))
+    except (FileNotFoundError, db.SchemaError) as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    except ModuleNotFoundError as e:
+        if not (e.name or "").startswith("mcp"):
+            raise
+        print(
+            "falta o SDK do MCP: corre `uv sync --group mcp` em py/ "
+            "(ou arranca com `uv run --group mcp radar-py mcp`)",
+            file=sys.stderr,
+        )
+        return 2
+    server.run("stdio")
+    return 0
+
+
 def load_dotenv(path: Path = REPO / ".env") -> None:
     """Lê VAR=valor do .env da raiz (privado), sem sobrepor o ambiente."""
     if not path.exists():
@@ -351,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--preview", default=str(REPO / "out" / "sheet_preview.json"))
     p.set_defaults(func=cmd_sheet)
 
-    p = sub.add_parser("site", help="página pública")
+    p = sub.add_parser("site", help="dados do site público (data/*.json)")
     common(p, perfil=False)
     p.add_argument("--out", default=str(REPO / "out" / "site"))
     p.set_defaults(func=cmd_site)
@@ -375,6 +421,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--export", help="com ganho, escreve o modelo final (JSON) neste caminho")
     p.add_argument("--d71", action="store_true", help="a medição da D71 (o Zindi no histórico)")
     p.set_defaults(func=cmd_concurrency)
+
+    p = sub.add_parser("mcp", help="servidor MCP local, só de leitura (D73)")
+    common(p)
+    p.set_defaults(func=cmd_mcp)
 
     cli_llm.register(sub, common)
     cli_rejected.register(sub, common)

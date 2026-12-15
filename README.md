@@ -2,7 +2,19 @@
 
 Junta hackathons e competições de ML de várias plataformas numa só base. Ordena-os por valor esperado por hora (prémios × probabilidade ÷ horas) e publica uma página com os factos.
 
-> **Estado (13 dez 2026):** Fases 1, 2, 4 e 5 feitas; a Fase 3 continua sem modelo adotado. O x4 + pp8 falhou a regra de adoção no teste 2 (`eligibility` 84%, D58), e o candidato seguinte (x5 + pp9, 94% na afinação) espera pelo teste 3, pré-registado na D70. O ranking é o `rank-v3`, com as submissões previstas por um LightGBM (D67).
+**Site:** https://miguel-galrito.github.io/hackathon-radar/ (em inglês: o ranking com o porquê de cada posição, o método e a saúde do pipeline; D72). **Conversar com o ranking:** um servidor MCP local para o Claude Code ou o Claude Desktop (`radar-py mcp`; D73).
+
+![O ranking do site, com o painel "Why #3" aberto](docs/img/site-ranking-why-desktop-escuro.jpg)
+
+> **Estado (15 dez 2026):** Fases 1, 2, 4 e 5 feitas; a Fase 3 continua sem modelo adotado. O x4 + pp8 falhou a regra de adoção no teste 2 (`eligibility` 84%, D58), e o candidato seguinte (x5 + pp9, 94% na afinação) espera pelo teste 3, pré-registado na D70. O ranking é o `rank-v3`, com as submissões previstas por um LightGBM (D67). O site público passou a Vue (D72) e há um servidor MCP local para conversar com o ranking (D73).
+
+## Site e chat em números (15 dez 2026)
+
+| O quê | Resultado [M] | Decisão |
+|---|---|---|
+| Dados do site (`radar-py site`, ingest fresco numa cópia) | 105 eventos publicáveis, 20 abertos fora pelos termos; `ranking.json` + `health.json` = 62 KB; só as chaves da allowlist (testado) | D72 |
+| Build do site (Vue 3 + Vite 8, 4 páginas) | JavaScript partilhado 92,7 KB com gzip, + 15,7 KB na página do ranking; a letra é servida pelo próprio site | D72 |
+| MCP local (`radar-py mcp`, só leitura) | `top(5)` igual ao `radar-py rank --top 5` (mesmos 5, mesma ordem, mesmos scores); 1.º cálculo ~2 s, depois 1,4 ms; escritas recusadas e a base fica igual | D73 |
 
 ## Fases 4 e 5 em números (13 dez 2026)
 
@@ -231,7 +243,12 @@ uv sync && uv run pytest
 uv run radar-py rank --db ../out/radar.db            # ranking → predictions
 uv run radar-py sheet --db ../out/radar.db --dry-run # o que iria para a Sheet
 uv run radar-py sheet --db ../out/radar.db           # sync real (precisa dos segredos)
-uv run radar-py site --db ../out/radar.db            # página em out/site/
+uv run radar-py site --db ../out/radar.db --out ../web/public   # dados do site (data/*.json)
+uv sync --group mcp && uv run --group mcp radar-py mcp --db ../out/radar.db   # MCP local (stdio)
+
+# Site (em web/, Node 24)
+npm ci && npm run dev        # http://localhost:5173/hackathon-radar/ (lê web/public/data)
+npm run build                # vue-tsc + build das 4 páginas em web/dist
 uv run radar-py parity --db ../out/radar.db --manual <linhas.json>
 uv run radar-py fx-update                            # taxas do BCE
 uv run radar-py gold-merge                           # junta o pré-preenchimento ao gold (privado)
@@ -260,6 +277,16 @@ Para ativar o hook de pre-commit (bloqueia ficheiros privados e corre o `gitleak
 ```bash
 git config core.hooksPath .githooks
 ```
+
+### Conversar com o ranking (MCP, D73)
+
+O `radar-py mcp` dá ao Claude o ranking pessoal (calculado em memória com o `perfil.yaml`), o porquê de cada posição, a saúde do pipeline e um SQL só de leitura. Para o ligar ao Claude Code (uma vez):
+
+```bash
+claude mcp add radar --scope user -- uv run --directory "<repo>/py" --group mcp radar-py mcp --db "<repo>/out/radar.db"
+```
+
+No Claude Desktop: Settings → Developer → Edit Config, com o mesmo comando em `mcpServers`. A base tem de estar fresca (ingest local ou a base cifrada exportada do Actions); o servidor avisa quando o último ingest tem mais de 24 h.
 
 ## Documentos
 

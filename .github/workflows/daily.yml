@@ -1,6 +1,7 @@
 # Fase 5 (D64): corre todos os dias de manhã (cron) e à mão (workflow_dispatch).
 #
-# base da cache → ingest (Go) → extração → Sheet → página + saúde → base para a cache → Pages
+# base da cache → ingest (Go) → extração → Sheet → dados do site → build do site (Vue) →
+# base para a cache → Pages
 #
 # A base SQLite persiste entre runs na cache do Actions, cifrada (D64). O repo é
 # público, uma PR de um fork consegue restaurar as caches do main, e a base tem
@@ -125,9 +126,23 @@ jobs:
           uv run radar-py sheet --db ../out/radar.db --perfil "$RUNNER_TEMP/perfil.yaml"
           rm -f "$RUNNER_TEMP/perfil.yaml"
 
-      - name: Página pública (perfil genérico) e página de saúde
+      - name: Dados do site (perfil genérico) e da saúde
         working-directory: py
         run: uv run radar-py site --db ../out/radar.db --out ../out/site
+
+      # O site em Vue (D72) lê os JSON de data/; junta-se tudo numa só pasta para o Pages.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build do site
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          rm -rf dist/data
+          cp -r ../out/site/data dist/data
 
       # ── A base volta para a cache ──────────────────────────────────────
       # Também quando um passo do pipeline falhou: os runs com erro são histórico.
@@ -162,9 +177,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
-          path: out/site
+          path: web/dist
 
   pages:
     needs: radar
@@ -177,10 +192,10 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   # Depois de publicar: se alguma fonte falhou no ingest, o workflow fica vermelho
-  # (o GitHub avisa por email). O detalhe está em saude.html e nas anotações do run.
+  # (o GitHub avisa por email). O detalhe está na página health/ do site e nas anotações do run.
   alertas:
     needs: [radar, pages]
     # always(): o alerta corre mesmo quando o deploy da página falha (a 14/12/2026,
@@ -189,5 +204,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "::error::Houve fontes com falha no ingest. A Sheet e a página foram atualizadas com as outras; vê saude.html e o passo Ingest do job radar."
+          echo "::error::Houve fontes com falha no ingest. A Sheet e a página foram atualizadas com as outras; vê a página health/ do site e o passo Ingest do job radar."
           exit 1

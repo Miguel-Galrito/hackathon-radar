@@ -356,6 +356,34 @@ def _gh_prop(s: str) -> str:
     return _gh_data(s).replace(":", "%3A").replace(",", "%2C")
 
 
+# A folha de estilo da antiga página principal (D28). Desde a D72 o site público é o
+# `web/` (Vue) e a saude.html fica só para uso local (`radar-py health`).
+CSS = """
+:root{--bg:#fbfaf8;--fg:#1f1d1a;--muted:#6b665e;--line:#e6e2dc;--accent:#1f3b66;--row:#f4f1ec}
+@media (prefers-color-scheme:dark){:root{--bg:#161514;--fg:#ece8e2;--muted:#a19b92;
+--line:#2c2a27;--accent:#8fb3ff;--row:#1d1c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
+p{margin:8px 0;color:var(--muted);max-width:70ch}
+a{color:var(--accent)}
+table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+tbody tr:hover{background:var(--row)}
+td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+footer{margin-top:32px;font-size:13px;color:var(--muted)}
+@media (max-width:720px){
+ thead{display:none}
+ table,tbody,tr,td{display:block;width:100%}
+ tr{border-bottom:1px solid var(--line);padding:10px 0}
+ td{border:0;padding:2px 0}
+ td[data-l]::before{content:attr(data-l) ": ";color:var(--muted)}
+}
+"""
+
 _CSS_EXTRA = """
 .alerts{list-style:none;padding:0;margin:16px 0}
 .alerts li{padding:8px 12px;margin:6px 0;border-left:4px solid;background:var(--row)}
@@ -417,8 +445,6 @@ def _llm_row(u: LLMUsage) -> str:
 
 
 def render(h: Health) -> str:
-    from radar.publish.site import CSS  # a mesma folha de estilo da página principal
-
     stamp = fmt_when(h.generated_at)
     if h.alerts:
         items = "\n".join(
@@ -464,7 +490,6 @@ def render(h: Health) -> str:
 </head>
 <body>
 <main>
-<p><a href="index.html">← Hackathons abertos</a></p>
 <h1>Saúde do pipeline</h1>
 <p>O último run de cada fonte, as últimas execuções e as chamadas à LLM. Só dados do
 próprio pipeline (estados, contagens, latências e as nossas mensagens de erro), sem

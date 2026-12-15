@@ -1515,3 +1515,32 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - Os 10 do Zindi ficam nos lugares 8, 12, 16, 18, 22, 28, 35, 36, 39 e 40, todos com a "mediana das competições de ML do histórico" (0,336).
 
 **O que fica do trabalho:** o backfill do Zindi (`radar backfill --source zindi`), a tabela `past_events` com 2 363 eventos na cópia, a medição `radar-py concurrency --d71` e a conversão dos prémios para USD no `load_events` (que não muda nada no Topcoder nem no Hackster). O Zindi continua fora da página pública.
+
+## D72. O site público passa a Vue, a ler um JSON com allowlist; só em inglês (15 dez 2026)
+
+- **Contexto:** a página da Fase 2 (D28) era uma tabela HTML sem JavaScript, gerada pelo Python. O Miguel quer mostrar o projeto a recrutadores (o ranking, o que cada campo quer dizer e como foi medido) e escolheu, a 13 dez: site em **Vue 3 + Vite + Tailwind** (estilo da skill `design-jose`) e **só em inglês**. O "conversar com o Claude sobre o ranking" ficou para um servidor MCP local (D73), não para um chat no site.
+- **Escolha:**
+  - **A fronteira é um JSON.** O `radar-py site` deixa de escrever HTML e escreve `data/ranking.json` e `data/health.json` (`py/radar/publish/site.py`). As regras dos termos continuam no Python, onde estão testadas: a allowlist de fontes (`PUBLISHABLE`) e uma allowlist de chaves por evento (`EVENT_KEYS`, `PRIZE_KEYS`, `WHY_KEYS`). Um teste falha se aparecer uma chave ou uma fonte a mais. O Vue só desenha.
+  - **O que o JSON leva:** os factos da lista do TERMOS ("O que a página pública mostra": nome, datas, formato e local, prémio total, prazo, link) e os números nossos do score (prémio em EUR, submissões previstas, horas, fatores), para o "Why #N" de cada linha. **Os inscritos ficam de fora**, porque não estão nessa lista; mostra-se a previsão de submissões, que é nossa. Nada de descrições, resumo da LLM, temas, elegibilidade, decisões ou notas.
+  - **Os motivos saem como códigos** (`rule_online`, `model`…), porque o `rank.py` os escreve em português e o site é em inglês; o texto está em `web/src/content/fields.ts`.
+  - **Quatro páginas reais** (Home, Ranking, Method, Health), com o build multi-página do Vite, em vez de um router: URLs limpos no GitHub Pages (que não reescreve rotas) e título e descrição próprios em cada página. O `vue-router` foi instalado e retirado.
+  - **O tipo do contrato está em `web/src/lib/data.ts`**, e o CI corre o `vue-tsc`: uma chave que mude no Python e não no site parte o build.
+  - A `saude.html` deixa de ser publicada (o site tem a página Health, a ler o `health.json`); o `radar-py health` continua a gerá-la para ver no PC. O `index.html` antigo sai.
+  - **Publicação:** o `daily.yml` faz o build do site (Node 24, `npm ci`) depois do `radar-py site`, copia `out/site/data` para `web/dist/data` e publica `web/dist`. O `upload-pages-artifact` e o `deploy-pages` passam a v5 (corriam em Node 20, que o Actions já forçava para 24).
+- **Medido (15 dez, ingest fresco numa cópia, `out/web.db`) [M]:** 105 eventos publicáveis (Unstop 70, dev.events 26, Hackster 5, Luma 2, Técnico 1, hackathonmaxxing 1); 20 abertos ficam de fora pelos termos; os dois JSON têm 62 KB. O build tem 4 páginas; o JavaScript partilhado tem 256 KB (92,7 KB com gzip), a página do ranking mais 15,7 KB e o popover 14,2 KB. A letra (Inter) é servida pelo próprio site, sem pedidos ao Google.
+- **Custo:**
+  - o site precisa de JavaScript para mostrar o ranking (há um `<noscript>` com o link para o repo);
+  - mais uma toolchain (Node) no CI e no daily;
+  - o motion-v é a maior parte dos 92,7 KB. Fica por ser a stack escolhida; se o Lighthouse móvel ficar abaixo de 90, troca-se por CSS.
+- **Substitui** da D28 só o "HTML estático, sem JavaScript". A allowlist de fontes, os créditos e o perfil genérico ficam iguais.
+
+## D73. Conversar com o Claude sobre o ranking: um servidor MCP local, só de leitura (15 dez 2026)
+
+- **Contexto:** o Miguel queria uma UI de chat para "falar comigo, com o ranking e os dados do modelo". Um chat no site público precisava de um backend com uma chave de API (custo por pergunta e proteção contra abuso), e só podia usar as fontes publicáveis.
+- **Escolha (aceite pelo Miguel a 13 dez):** um servidor MCP local, `radar-py mcp`, por stdio, com o SDK oficial `mcp` (FastMCP), num grupo opcional do `pyproject` (`uv sync --group mcp`), para o daily e o CI não o instalarem. Liga-se ao Claude Code ou ao Claude Desktop que o Miguel já usa.
+  - **Só leitura, duas vezes:** a base abre em `mode=ro`, com `PRAGMA query_only` e um authorizer que só deixa passar leituras (`db.connect_readonly`). O ranking é calculado em memória (`ranking_context` + `rank_items`, sem o `save`), com o perfil pessoal.
+  - **Ferramentas:** `top`, `event`, `explain` (a fórmula preenchida), `search`, `deadlines`, `compare`, `stats`, `health` e `sql` (só SELECT/WITH, até 1 000 linhas). Recursos: o BLUEPRINT, a fórmula do ranking e o perfil. Cada resposta traz `computed_at` e um aviso se o último ingest ok tiver mais de 24 h.
+  - **Dados privados:** usa todas as fontes, incluindo as que não se publicam (Kaggle, MLH, Zindi, HackQuest), porque a conversa é só do Miguel. O que entra na conversa vai para o fornecedor do modelo, como em qualquer sessão do Claude.
+- **Medido [M]:** numa cópia da `out/teste3.db` e com o `perfil.yaml`, o `top(5)` do MCP e o `radar-py rank --top 5` dão os mesmos 5, pela mesma ordem e com os mesmos scores. O 1.º cálculo demora ~2 s; o seguinte, com cache, 1,4 ms. Por stdio, `initialize` e `tools/list` respondem com as 9 ferramentas; um `DELETE` e um `WITH … DELETE` são recusados e o hash da base fica igual. 24 testes em `py/tests/test_mcp.py`.
+- **Fica de fora:** o ChatGPT, que precisaria de um servidor MCP remoto em HTTPS, a expor os dados privados.
+- **Custo:** a base local tem de estar fresca (um ingest local, o `scripts/plano-b.ps1` ou a base cifrada exportada do Actions); o servidor avisa quando não está.

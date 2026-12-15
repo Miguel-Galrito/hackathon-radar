@@ -327,6 +327,141 @@ def user_prompt(st: SourceText) -> str:
     return f"Esquema JSON:\n{schema}\n\nNome do evento: {st.name}\n\nTexto:\n<<<\n{st.text}\n>>>"
 
 
+# ── x6 (D74): a mesma extração com menos tokens ─────────────────────────────
+# O esquema JSON no prompt custava ~3 300 tokens por chamada. No x6 vai pela
+# saída estruturada nativa (que não conta como entrada) só com a estrutura, e as
+# regras que estavam nas descrições do esquema passam para o prompt de sistema,
+# com as mesmas palavras. O Gemini recusa o esquema completo ("too many states").
+NATIVE_DROP = frozenset({
+    "title", "default", "description", "minimum", "maximum", "exclusiveMinimum",
+    "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "format",
+})  # fmt: skip
+
+
+def _strip(node: object) -> object:
+    """Tira as palavras-chave de NATIVE_DROP, mas nunca os nomes dos campos (há um
+    campo "format" e outros que coincidem com palavras-chave do JSON Schema)."""
+    if isinstance(node, dict):
+        out = {}
+        for k, v in node.items():
+            if k in ("properties", "$defs"):
+                out[k] = {name: _strip(sub) for name, sub in v.items()}
+            elif k not in NATIVE_DROP:
+                out[k] = _strip(v)
+        return out
+    if isinstance(node, list):
+        return [_strip(v) for v in node]
+    return node
+
+
+def native_schema() -> dict:
+    """O esquema da Extraction só com a estrutura: tipos, campos e enums."""
+    return _strip(Extraction.model_json_schema())  # type: ignore[return-value]
+
+
+def field_rules() -> str:
+    """As descrições do esquema, uma por campo, com o caminho no JSON de saída."""
+    schema = Extraction.model_json_schema()
+    defs = schema.get("$defs", {})
+    lines: list[str] = []
+    seen: set[tuple[str, str]] = set()
+
+    def walk(node: object, path: str, depth: int = 0) -> None:
+        if not isinstance(node, dict) or depth > 12:
+            return
+        desc = node.get("description")
+        if desc and path and (path, desc) not in seen:
+            seen.add((path, desc))
+            lines.append(f"- {path}: {desc}")
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/$defs/"):
+            walk(defs.get(ref.removeprefix("#/$defs/"), {}), path, depth + 1)
+        for key in ("anyOf", "allOf", "oneOf"):
+            for sub in node.get(key, []):
+                walk(sub, path, depth + 1)
+        for name, sub in node.get("properties", {}).items():
+            walk(sub, f"{path}.{name}" if path else name, depth + 1)
+        if "items" in node:
+            walk(node["items"], f"{path}[]", depth + 1)
+
+    walk(schema, "")
+    return "Regras por campo (o caminho é o do JSON de saída):\n" + "\n".join(lines)
+
+
+def user_prompt_x6(st: SourceText) -> str:
+    return f"Nome do evento: {st.name}\n\nTexto:\n<<<\n{st.text}\n>>>"
+
+
+def system_prompt_x6() -> str:
+    return f"{SYSTEM_PROMPT}\n{field_rules()}\n"
+
+
+# ── x6b (D75): o esquema volta ao prompt, mas compacto ──────────────────────
+# No x6, com as regras longe da estrutura e a saída restrita, o students_ok passou
+# a null onde o x5 dizia true (afinação, D74). O x6b mantém o modo JSON do x5 e o
+# esquema no prompt, mas como um esqueleto: cada campo com o tipo e, ao lado, a
+# regra do campo (as mesmas descrições). A regra das "quote", igual em todos os
+# campos, diz-se uma vez.
+QUOTE_RULE = "Trecho copiado à letra do texto que justifica o valor."
+
+
+def _type_of(node: dict, defs: dict, indent: int) -> str:
+    if "$ref" in node:
+        return _object_of(defs[node["$ref"].removeprefix("#/$defs/")], defs, indent)
+    if "anyOf" in node:
+        parts = [_type_of(n, defs, indent) for n in node["anyOf"]]
+        return "|".join(dict.fromkeys(parts))
+    if "enum" in node:
+        return "|".join(json.dumps(v, ensure_ascii=False) for v in node["enum"])
+    t = node.get("type")
+    if t == "array":
+        return f"[{_type_of(node.get('items', {}), defs, indent)}, …]"
+    if t == "object" or "properties" in node:
+        return _object_of(node, defs, indent)
+    return {"string": "string", "integer": "int", "number": "number", "boolean": "bool",
+            "null": "null"}.get(t, "any")  # fmt: skip
+
+
+def _descs(sub: dict, defs: dict) -> list[str]:
+    """A descrição do campo e a do objeto para que ele aponta (há regras nos dois)."""
+    out = [sub["description"]] if sub.get("description") else []
+    targets = [sub, *sub.get("anyOf", [])]
+    if isinstance(sub.get("items"), dict):
+        targets.append(sub["items"])
+    for t in targets:
+        ref = t.get("$ref")
+        if isinstance(ref, str):
+            d = defs.get(ref.removeprefix("#/$defs/"), {}).get("description")
+            if d and d not in out:
+                out.append(d)
+    return [d for d in out if d != QUOTE_RULE]
+
+
+def _object_of(node: dict, defs: dict, indent: int) -> str:
+    pad = " " * (indent + 1)
+    lines = []
+    for name, sub in node.get("properties", {}).items():
+        desc = " ".join(_descs(sub, defs))
+        typ = _type_of(sub, defs, indent + 1)
+        note = f"  // {desc}" if desc else ""
+        lines.append(f'{pad}"{name}": {typ},{note}')
+    return "{\n" + "\n".join(lines) + "\n" + " " * indent + "}"
+
+
+def schema_skeleton() -> str:
+    """O esquema da Extraction como um esqueleto JSON com as regras em comentário."""
+    s = Extraction.model_json_schema()
+    return _object_of(s, s.get("$defs", {}), 0)
+
+
+def system_prompt_x6b() -> str:
+    return (
+        f"{SYSTEM_PROMPT}\nFormato da resposta (um objeto JSON; os comentários // são as "
+        f'regras de cada campo; em todos os campos "quote": {QUOTE_RULE}):\n'
+        f"{schema_skeleton()}\n"
+    )
+
+
 @dataclass
 class CallResult:
     status: str  # ok, invalid, error
@@ -348,10 +483,18 @@ class LLM:
     http_client: httpx.Client | None = None
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
+    version: str = PROMPT_VERSION  # "x5" (D68) ou "x6" (D74)
     _client: object = field(default=None, init=False, repr=False)
     _last_call: float | None = field(default=None, init=False, repr=False)
 
     def _response_format(self) -> dict:
+        if self.version == "x6b":
+            return {"type": "json_object"}
+        if self.version == "x6":
+            return {
+                "type": "json_schema",
+                "json_schema": {"name": "extraction", "schema": native_schema()},
+            }
         if self.provider.json_schema:
             return {
                 "type": "json_schema",
@@ -372,7 +515,7 @@ class LLM:
 
     @property
     def prompt_version(self) -> str:
-        return PROMPT_VERSION
+        return self.version
 
     def client(self):
         if self._client is None:
@@ -438,10 +581,21 @@ class LLM:
 
     def extract(self, st: SourceText) -> CallResult:
         res = CallResult(status="error")
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt(st)},
-        ]
+        if self.version == "x6":
+            messages = [
+                {"role": "system", "content": system_prompt_x6()},
+                {"role": "user", "content": user_prompt_x6(st)},
+            ]
+        elif self.version == "x6b":
+            messages = [
+                {"role": "system", "content": system_prompt_x6b()},
+                {"role": "user", "content": user_prompt_x6(st)},
+            ]
+        else:
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt(st)},
+            ]
         try:
             raw = self._create(messages, res)
             res.raw = raw

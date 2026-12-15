@@ -75,7 +75,16 @@ def cmd_extract(args: argparse.Namespace) -> int:
         wanted = set(Path(args.ids).read_text(encoding="utf-8").split())
         texts = [st for st in texts if f"{st.source}:{st.source_id}" in wanted]
         print(f"--ids: {len(texts)} de {len(wanted)} itens da lista têm texto nesta base")
-    stats = run.run(conn, texts, [llm.LLM(p) for p in chain], limit=args.limit)
+    elif not getattr(args, "include_past", False):
+        # Um evento que já acabou ou com as inscrições fechadas nunca entra no ranking:
+        # não se gasta uma chamada com ele (D74). As datas vêm do ingest, não da LLM.
+        gone = past_or_closed(db.load_items(conn), datetime.now(UTC))
+        before = len(texts)
+        texts = [st for st in texts if st.key not in gone]
+        if before != len(texts):
+            print(f"{before - len(texts)} itens já passaram ou fecharam: ficam sem extração")
+    version = getattr(args, "prompt_version", None) or llm.PROMPT_VERSION
+    stats = run.run(conn, texts, [llm.LLM(p, version=version) for p in chain], limit=args.limit)
     print(
         f"extract: {stats.candidates} itens com texto · {stats.skipped} já extraídos · "
         f"{stats.calls} chamadas · ok {stats.ok} · inválidas {stats.invalid} · "
@@ -84,6 +93,20 @@ def cmd_extract(args: argparse.Namespace) -> int:
     for u in stats.unavailable:
         print(f"  indisponível: {u}")
     return 0
+
+
+def past_or_closed(items: list, now: datetime) -> set[tuple[str, str]]:
+    """As chaves dos eventos que já acabaram ou têm as inscrições fechadas, pelas datas
+    do ingest. Sem datas, o item fica (na dúvida, extrai-se)."""
+    from radar.text import parse_when
+
+    out = set()
+    for it in items:
+        end = parse_when(it.ends_at, end=True) or parse_when(it.submission_deadline, end=True)
+        reg = parse_when(it.registration_deadline, end=True)
+        if (end is not None and end < now) or (reg is not None and reg < now):
+            out.add(it.key)
+    return out
 
 
 def cmd_gold_merge(_: argparse.Namespace) -> int:
@@ -1247,6 +1270,13 @@ def register(sub, common) -> None:
     p.add_argument("--providers", default="", help="por omissão, o adotado + failover")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--ids", default=None, help="ficheiro com as chaves fonte:id a extrair")
+    p.add_argument(
+        "--include-past",
+        action="store_true",
+        help="extrai também os que já passaram ou fecharam (por omissão, saltam-se)",
+    )
+    p.add_argument("--prompt-version", default=None, choices=("x5", "x6", "x6b"),
+                   help="por omissão, o PROMPT_VERSION (x5); x6 = menos tokens (D74)")  # fmt: skip
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("gold-merge", help="junta o pré-preenchimento ao gold")

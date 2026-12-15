@@ -70,6 +70,42 @@ def connect(path: str | Path) -> sqlite3.Connection:
     return conn
 
 
+# Só leitura (o servidor MCP, D73): uma allowlist, não uma lista de proibições. Fica de
+# fora tudo o que não é ler: escritas, DDL, PRAGMA, ATTACH, transações.
+_READ_ACTIONS = frozenset(
+    {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
+)
+
+
+def _readonly_authorizer(action: int, *_: object) -> int:
+    return sqlite3.SQLITE_OK if action in _READ_ACTIONS else sqlite3.SQLITE_DENY
+
+
+def connect_readonly(path: str | Path) -> sqlite3.Connection:
+    """Abre a base só para leitura, com duas barreiras independentes.
+
+    1. O SQLite abre o ficheiro em `mode=ro`: nenhuma escrita chega ao disco.
+    2. Um *authorizer* só deixa passar SELECT e leituras; o resto falha logo na
+       preparação da instrução (também PRAGMA e ATTACH).
+    """
+    p = Path(path)
+    if not p.exists():
+        raise FileNotFoundError(f"base {p} não existe; corre primeiro o ingest em Go")
+    conn = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute("PRAGMA query_only = ON")
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    missing = {"hackathons", "predictions", "decisions"} - tables
+    if missing:
+        conn.close()
+        raise SchemaError(
+            f"faltam as tabelas {sorted(missing)}; corre `go run ./go/cmd/radar migrate --db {p}`"
+        )
+    conn.set_authorizer(_readonly_authorizer)
+    return conn
+
+
 @dataclass(frozen=True)
 class Item:
     """Uma linha de `hackathons` (o significado de cada campo está no BLUEPRINT)."""

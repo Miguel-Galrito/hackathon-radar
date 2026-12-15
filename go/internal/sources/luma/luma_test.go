@@ -3,6 +3,9 @@ package luma
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
@@ -345,5 +348,44 @@ func TestRejectedResets(t *testing.T) {
 		if ex := s.Rejected()[i].Excerpt; !strings.HasPrefix(ex, prefix) {
 			t.Errorf("excerto %d = %.40q…, want %q…", i, ex, prefix)
 		}
+	}
+}
+
+// Uma página de evento que falha tira só esse evento (PartialError); as outras
+// entram. Antes de 15/12/2026, um 429 numa página fazia falhar o Luma inteiro.
+func TestListEventPageFails(t *testing.T) {
+	const broken = "/2iwa7ioo" // o Kaoly Hackathon (evt-Y1YqlFj9k7O7wkR)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == broken {
+			http.Error(w, "fora", http.StatusNotFound)
+			return
+		}
+		file, ok := routes[r.URL.RequestURI()]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write(b)
+	}))
+	defer srv.Close()
+	s := &Source{APIURL: srv.URL, EventURL: srv.URL, PlaceID: "discplace-mgGFFo5EDdyekyE",
+		Query: "hackathon", Global: []string{"hackathon"}, PageSize: 100, MaxPages: 3,
+		Now: func() time.Time { return time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC) }}
+	raws, err := s.List(context.Background(), sourcetest.Client())
+	var pe *sources.PartialError
+	if !errors.As(err, &pe) || pe.Failed != 1 {
+		t.Fatalf("erro = %v, quero um PartialError com 1 falha", err)
+	}
+	var ids []string
+	for _, r := range raws {
+		ids = append(ids, r.SourceID)
+	}
+	want := []string{novaAINight, aiBuildersJan27, "evt-8N9NKfEpC6pLNNN", "evt-SNobK27K72BUWEC"}
+	if !reflect.DeepEqual(ids, want) {
+		t.Errorf("ids = %q, want %q", ids, want)
 	}
 }

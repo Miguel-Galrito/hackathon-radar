@@ -183,7 +183,9 @@ jobs:
   # (o GitHub avisa por email). O detalhe está em saude.html e nas anotações do run.
   alertas:
     needs: [radar, pages]
-    if: needs.radar.outputs.ingest == 'failure'
+    # always(): o alerta corre mesmo quando o deploy da página falha (a 14/12/2026,
+    # com o Pages desligado no repo, o deploy falhou e o alerta foi saltado).
+    if: always() && needs.radar.outputs.ingest == 'failure'
     runs-on: ubuntu-latest
     steps:
       - run: |

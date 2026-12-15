@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -147,10 +148,11 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 		searches = append(searches, search{"", q})
 	}
 	var out []sources.Raw
+	var pageErrs []error
 	seen, past, dropped, dups := 0, 0, 0, 0
 	done := map[string]bool{}
 	for _, sr := range searches {
-		got, err := s.listSearch(ctx, c, sr, now, done, &seen, &past, &dropped, &dups)
+		got, err := s.listSearch(ctx, c, sr, now, done, &pageErrs, &seen, &past, &dropped, &dups)
 		if err != nil {
 			return nil, err
 		}
@@ -160,14 +162,20 @@ func (s *Source) List(ctx context.Context, c *httpx.Client) ([]sources.Raw, erro
 		return nil, fmt.Errorf("%s: as pesquisas não devolveram eventos", sourceName)
 	}
 	slog.Info("filtro de hackathons", "source", sourceName, "pesquisas", len(searches),
-		"vistos", seen, "repetidos", dups, "passados", past, "fora_do_filtro", dropped, "ficaram", len(out))
-	return out, nil
+		"vistos", seen, "repetidos", dups, "passados", past, "fora_do_filtro", dropped,
+		"paginas_falhadas", len(pageErrs), "ficaram", len(out))
+	// Uma página de evento que falha (ex.: um 429 depois dos retries, a 15/12/2026)
+	// tira só esse evento: o run fica ok com erros. Se falharem todas, é erro.
+	if len(out) == 0 && len(pageErrs) > 0 {
+		return nil, errors.Join(pageErrs...)
+	}
+	return sources.Partial(out, pageErrs)
 }
 
 // listSearch percorre as páginas de uma pesquisa. done guarda os api_id já
 // tratados (noutra pesquisa ou nesta), para não pedir a mesma página duas vezes.
 func (s *Source) listSearch(ctx context.Context, c *httpx.Client, sr search, now time.Time,
-	done map[string]bool, seen, past, dropped, dups *int) ([]sources.Raw, error) {
+	done map[string]bool, pageErrs *[]error, seen, past, dropped, dups *int) ([]sources.Raw, error) {
 	var out []sources.Raw
 	cursor := ""
 	for n := 1; ; n++ {
@@ -192,7 +200,8 @@ func (s *Source) listSearch(ctx context.Context, c *httpx.Client, sr search, now
 			}
 			resp, err := c.Get(ctx, s.eventPageURL(e.Event.Slug), nil)
 			if err != nil {
-				return nil, fmt.Errorf("%s %s: página do evento: %w", sourceName, e.Event.APIID, err)
+				*pageErrs = append(*pageErrs, fmt.Errorf("%s %s: página do evento: %w", sourceName, e.Event.APIID, err))
+				continue
 			}
 			it, err := buildItem(e, resp.Body)
 			if err != nil {

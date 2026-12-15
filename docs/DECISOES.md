@@ -1544,3 +1544,26 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Medido [M]:** numa cópia da `out/teste3.db` e com o `perfil.yaml`, o `top(5)` do MCP e o `radar-py rank --top 5` dão os mesmos 5, pela mesma ordem e com os mesmos scores. O 1.º cálculo demora ~2 s; o seguinte, com cache, 1,4 ms. Por stdio, `initialize` e `tools/list` respondem com as 9 ferramentas; um `DELETE` e um `WITH … DELETE` são recusados e o hash da base fica igual. 24 testes em `py/tests/test_mcp.py`.
 - **Fica de fora:** o ChatGPT, que precisaria de um servidor MCP remoto em HTTPS, a expor os dados privados.
 - **Custo:** a base local tem de estar fresca (um ingest local, o `scripts/plano-b.ps1` ou a base cifrada exportada do Actions); o servidor avisa quando não está.
+
+## D72. Pré-registo: x6, a mesma extração com menos tokens (custo e velocidade) (15 dez 2026)
+
+- **Pedido do Miguel (15 dez):** otimizar o custo, a velocidade e a saída do modelo. Escrito e posto no git **antes** de extrair o x6 em qualquer item.
+- **Medido antes, no x5 (346 itens de afinação) [M]:**
+  - entrada média de **6 760 tokens** por chamada, saída de ~650, latência p50 1,6–1,7 s e p95 3,8–4,3 s;
+  - pela regressão dos tokens contra o tamanho do texto, **~5 100 tokens de cada chamada são fixos** (as instruções, com 7 162 caracteres, e o esquema JSON no prompt, com 10 455); o texto do evento são ~580 tokens em média;
+  - a cache implícita do Gemini funciona (2 010 de 5 480 tokens em cache numa 2.ª chamada igual), e não há tokens de "pensamento" reportados;
+  - a saída estruturada nativa (`response_format: json_schema`) recusa o esquema completo ("too many states"), mas **aceita o esquema só com a estrutura** (tipos e campos; 3 832 caracteres), e esse esquema **não conta como tokens de entrada** (uma chamada de teste custou 46 tokens de entrada).
+- **A variante x6** (o mesmo modelo, `gemini-3.5-flash-lite`, `temperature=0`, e a mesma camada pp9):
+  - o prompt de sistema é o do x5, palavra por palavra, mais uma secção "Regras por campo" gerada das **mesmas descrições** do esquema (as que hoje vão dentro do JSON);
+  - a mensagem do utilizador leva só o nome e o texto, sem o esquema;
+  - a saída vem pela saída estruturada nativa, com o esquema só com a estrutura (sem descrições nem limites). A validação do Pydantic continua igual (com 1 reparação).
+- **Itens:** os mesmos 346 de afinação onde o x5 + pp9 foi afinado (o que favorece o x5; o teste é conservador para o x6). O x5 + pp9 de referência é o que já está extraído; o x6 extrai-se numa cópia das bases.
+- **Regra (o x6 + pp9 substitui o x5 + pp9 como candidato do teste 3 se tudo isto se cumprir):**
+  1. `eligibility`: diferença pareada x6 − x5 ≥ −1 pp, com o limite inferior do IC 95% (bootstrap pareado, 10 000 reamostras, semente 72) ≥ −3 pp;
+  2. `is_hackathon` ≥ 98%; `format`, `open_to_portugal` e `students_ok`, cada um ≥ ao do x5 − 2 pp;
+  3. citações válidas ≥ 95% e respostas inválidas ≤ 1%;
+  4. **tokens de entrada médios ≤ 70% dos do x5** (a poupança é o objetivo).
+  - A latência (p50, p95), os 429/503 e os tokens de saída reportam-se, mas não decidem.
+- **Se passar:** o x6 + pp9 passa a ser o candidato do teste 3 (altera a D70, antes de o teste 3 ser construído; o resto da D70 fica igual). **Se falhar:** fica o x5 + pp9, e regista-se o porquê.
+- **Exploratório, não decide nada:** o `gemini-3.8-flash` (o Flash mais novo na chave) com o x6, em 80 dos 346 (40 dos 150 e 40 dos 196, semente 72), para saber quanto a qualidade sobe com um modelo maior. Trocar de modelo exige outra decisão (outro preço pago e outras quotas).
+- **Velocidade do run (à parte):** o extract espera 6 s entre chamadas (`rpm=10`), embora cada chamada demore ~1,7 s; o ritmo mede-se depois, numa corrida própria, a contar os 429.

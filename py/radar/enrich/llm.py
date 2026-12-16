@@ -48,17 +48,19 @@ class Provider:
     json_schema: bool = False
 
     def with_env_overrides(self) -> Provider:
-        """RADAR_LLM_<NOME>_MODEL e RADAR_LLM_<NOME>_RPM mudam o modelo e o ritmo."""
+        """RADAR_LLM_<NOME>_MODEL, _RPM e _TIMEOUT mudam o modelo, o ritmo e o tempo
+        máximo de cada pedido (os Flash maiores "pensam" e passam dos 60 s; D76)."""
         prefix = f"RADAR_LLM_{self.name.upper()}"
         m = os.environ.get(f"{prefix}_MODEL")
         rpm = os.environ.get(f"{prefix}_RPM")
+        timeout = os.environ.get(f"{prefix}_TIMEOUT")
         return Provider(
             self.name,
             self.base_url,
             m or self.model,
             self.key_env,
             int(rpm) if rpm else self.rpm,
-            self.timeout_s,
+            float(timeout) if timeout else self.timeout_s,
             self.json_schema,
         )
 

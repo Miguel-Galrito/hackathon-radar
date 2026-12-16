@@ -1579,6 +1579,7 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Regra:** a mesma da D74, nos mesmos 346 itens, contra o x5 + pp9: `eligibility` com diferença pareada ≥ −1 pp e IC inferior ≥ −3 pp (10 000 reamostras, semente 72); `is_hackathon` ≥ 98%; `format`, `open_to_portugal` e `students_ok` ≥ x5 − 2 pp; citações ≥ 95%; inválidas ≤ 1%; tokens de entrada ≤ 70% dos do x5.
 - **Escolha:** dos que passarem (x6 e x6b), fica o que tem menos tokens de entrada, e passa a ser o candidato do teste 3. Se nenhum passar, fica o x5 + pp9.
 - **Ordem:** com a quota grátis (~250 chamadas úteis num dia de 503), o x6b corre primeiro (346 chamadas) e os 222 itens que faltam ao x6 correm a seguir.
+- **Intercalar (16 dez) [M]:** o dia teve 72% de 503 no Flash-Lite. Das respostas ok, as que vieram à 1.ª tentativa gastam ~3 200–3 500 tokens de entrada (−40% do x5), mas muitas precisaram de uma 2.ª chamada de reparação, que duplica os tokens. A causa, vista numa sonda: o modelo preenche um valor sem citação (por exemplo, `trains_models: false` com `quote: null`), e a validação recusa-o. A regra já está no prompt de sistema, mas no esqueleto as `quote` aparecem só como `string|null`. A medição pré-registada continua com o x6b tal como está.
 
 ## D76. Pré-registo: o melhor modelo para a extração (16 dez 2026)
 
@@ -1592,3 +1593,9 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Ressalva:** a pp9 foi afinada sobre as respostas do Flash-Lite. Isso favorece o Flash-Lite, por isso a comparação é conservadora para os modelos maiores. Reporta-se também cada modelo sem a camada.
 - **Custo e quotas (reportam-se, não decidem):** os tokens por chamada, a latência e o limite diário de cada modelo na quota grátis (o `Retry-After` quando acaba). O volume diário de produção (~30–60 itens novos ou mudados) tem de caber na quota do modelo escolhido; se não couber, diz-se.
 - **Se um modelo maior ganhar:** altera a D70 (o teste 3 ainda não foi construído: 74 de 100 eventos a 15 dez) e a pergunta dos tokens (D74, D75) passa a fazer-se nesse modelo.
+- **Resultado da triagem (16 dez) [M]:** nenhum modelo maior chegou a ser medido, porque a quota grátis não chega.
+  - `gemini-3.1-pro-preview`: 429 à 1.ª chamada (`Retry-After` ~17 h): **quota grátis zero**.
+  - `gemini-3.5-flash`: 11 chamadas, 2 ok, 9 timeouts (60 s); a quota acabou ao fim de ~20 pedidos.
+  - `gemini-3.8-flash`: 10 chamadas, todas em timeout (60 s; o modelo "pensa" antes de responder); a quota acabou ao fim de ~20 pedidos. Juntou-se `RADAR_LLM_<NOME>_TIMEOUT` para dar mais tempo a estes modelos.
+  - **Preços pagos** (página oficial, lida a 16 dez; por 1 M de tokens, entrada / saída): 3.5 Flash-Lite $0,30 / $2,50; 3.8 Flash $0,75 / $3,75 até 31 dez e **$1,50 / $7,50 a partir de 1 jan 2027** (o pensamento paga-se como saída); 3.1 Pro ~$2 / $12. Com os tokens medidos do x5, dá ~$0,015–0,03 por evento no 3.8 Flash (o pensamento não está medido) [C].
+- **Decisão do Miguel (16 dez): fica na quota grátis.** O modelo continua a ser o `gemini-3.5-flash-lite`. O 3.8 Flash mede-se devagar, com os ~20 pedidos grátis por dia, nos mesmos 80 itens, e a regra desta decisão continua a valer quando houver números. Sem custo, os tokens passam a contar só para a velocidade e os limites; o que mais pesa é a qualidade e a fiabilidade (os 503).

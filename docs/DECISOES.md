@@ -1579,3 +1579,16 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Regra:** a mesma da D74, nos mesmos 346 itens, contra o x5 + pp9: `eligibility` com diferença pareada ≥ −1 pp e IC inferior ≥ −3 pp (10 000 reamostras, semente 72); `is_hackathon` ≥ 98%; `format`, `open_to_portugal` e `students_ok` ≥ x5 − 2 pp; citações ≥ 95%; inválidas ≤ 1%; tokens de entrada ≤ 70% dos do x5.
 - **Escolha:** dos que passarem (x6 e x6b), fica o que tem menos tokens de entrada, e passa a ser o candidato do teste 3. Se nenhum passar, fica o x5 + pp9.
 - **Ordem:** com a quota grátis (~250 chamadas úteis num dia de 503), o x6b corre primeiro (346 chamadas) e os 222 itens que faltam ao x6 correm a seguir.
+
+## D76. Pré-registo: o melhor modelo para a extração (16 dez 2026)
+
+- **Pedido do Miguel (16 dez):** "quero o melhor modelo possível". Até aqui só se mediu o `gemini-3.5-flash-lite`. A chave tem modelos maiores: o `gemini-3.5-flash`, o `gemini-3.8-flash` (o Flash mais novo) e o `gemini-3.1-pro-preview` (lista de 15 dez [M]). Escrito e posto no git **antes** de os correr.
+- **O que se compara:** cada modelo com o **prompt x5** (o de referência, medido no teste 2) e a camada **pp9**, `temperature=0`, contra o `gemini-3.5-flash-lite` x5 + pp9, que já está extraído. O x6 e o x6b (D74, D75) são outra pergunta (os tokens) e medem-se à parte.
+- **1.ª fase, triagem:** os 80 itens da D74 (40 dos 150 e 40 dos 196, semente 72). Cada modelo corre numa cópia das bases. Avança o modelo com a maior `eligibility` nos 80 (desempate: `is_hackathon`, `format` e, por fim, menos tokens), **só se** bater o Flash-Lite em ≥ +3 pp nos mesmos 80. Senão, fica o Flash-Lite.
+- **2.ª fase, os 346 de afinação:** o modelo que avançar corre nos 346. Passa a ser o modelo do candidato do teste 3 (com o x5 + pp9) se:
+  - a `eligibility` for **melhor** do que a do Flash-Lite: diferença pareada > 0, com o limite inferior do IC 95% > 0 (bootstrap pareado, 10 000 reamostras, semente 76);
+  - o `is_hackathon` e o `format` não descerem mais de 2 pp;
+  - cumprir o resto da D30: citações válidas ≥ 95%, inválidas ≤ 5%, p95 ≤ 15 s.
+- **Ressalva:** a pp9 foi afinada sobre as respostas do Flash-Lite. Isso favorece o Flash-Lite, por isso a comparação é conservadora para os modelos maiores. Reporta-se também cada modelo sem a camada.
+- **Custo e quotas (reportam-se, não decidem):** os tokens por chamada, a latência e o limite diário de cada modelo na quota grátis (o `Retry-After` quando acaba). O volume diário de produção (~30–60 itens novos ou mudados) tem de caber na quota do modelo escolhido; se não couber, diz-se.
+- **Se um modelo maior ganhar:** altera a D70 (o teste 3 ainda não foi construído: 74 de 100 eventos a 15 dez) e a pergunta dos tokens (D74, D75) passa a fazer-se nesse modelo.

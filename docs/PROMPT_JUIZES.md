@@ -37,3 +37,7 @@ Corrige e repete até dar "0 problemas". O verificador só confere o formato e s
 
 No fim, responde só com: o número de eventos marcados, quantos têm doubt e, numa linha cada, os 3 casos mais difíceis (id e porquê).
 ```
+
+## Teste 3 (D70, 16 dez)
+
+O mesmo prompt, com três diferenças: os lotes estão em `dados/gold/juizes/teste3/` (`t1`…`t6`, ids `t001`…); o guia é o v3 com as secções v3.1 e **v3.2** (aprovada pelo Miguel; a parte das trilhas não se marca); e cada juiz marca os 6 lotes seguidos. Os juízes são o Opus 5.5 (esforço máximo) e o Sonnet 5.5, às cegas.

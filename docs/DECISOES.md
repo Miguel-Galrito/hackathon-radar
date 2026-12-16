@@ -1415,6 +1415,23 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **A medição (uma só):** `radar-py finalize --split test3 --write --count-validated`, com o x5 + pp9, offline, contra o teste 3. Regra: **a D30 tal como está** (`is_hackathon` e `eligibility` com exatidão ≥ 90% e Wilson inferior ≥ 80%; citações válidas ≥ 95%; inválidas ≤ 5%; p95 ≤ 15 s; cobertura ≥ 95%; para o mínimo de 100, contam os itens marcados pelos dois juízes com os desacordos decididos pelo Miguel). A `eligibility` só conta certa com os 4 subcampos certos.
 - **Se passar:** o `adopted.json` fica com gemini, x5 e pp9, e o ranking, a página e a Sheet (com as trilhas) passam a usar as extrações. **Se falhar:** regista-se o número tal como sair, nada se adota e o teste 3 fica gasto; não se afina nada a olhar para ele.
 - **Construído a 16 dez [M]:** com os ingests de 13, 15 e 16 dez na `out/teste3.db`, há **136 eventos com texto fora do gold** (Luma 70, Unstop 66); entram todos, sem sorteio, em 6 lotes de ids opacos (`t001`…`t136`), e a lista está em `dados/gold/teste3.txt`. O candidato não mudou desde este pré-registo: o `schema.py` e o `postprocess.py` estão iguais, e o prompt de sistema e a mensagem do x5 em `llm.py` têm o mesmo hash. Mantém-se o Flash-Lite com o x5 + pp9 (D76: fica no grátis; D77: o x6 e o x6b ficam parados). Os juízes começaram a marcar a 16 dez; a extração do x5 nos 136 espera pela quota de 17 dez.
+- **Juízes do teste 3 (16 dez, 136 itens, guia v3 + v3.1 + v3.2) [M]:**
+
+| Campo | acordo | kappa | AC1 | conta | ≥ 0,8 |
+|---|---|---|---|---|---|
+| `is_hackathon.value` | 135/136 (99%) | 0,97 | 0,99 | kappa | sim |
+| `eligibility.students_ok` | 128/136 (94%) | 0,87 | 0,92 | kappa | sim |
+| `eligibility.open_to_portugal` | 135/136 (99%) | 0,97 | 0,99 | kappa | sim |
+| `format.value` | 127/136 (93%) | 0,89 | 0,92 | kappa | sim |
+| `eligibility.min_age` / `partners_only` | 136/136 | — | — | acordo | — |
+
+  - 0 citações inválidas. **19 desacordos em 18 itens**, decididos pelo Miguel em 7 perguntas (`dados/gold/decisoes_miguel_d70.json`, com o porquê de cada um):
+    - `students_ok` (10): "todos os níveis" ("whether you're a seasoned hacker or someone ready to build their first big idea"), "pode participar sem saber programar", "não precisas de ser especialista", uma lista de papéis que acaba em "someone with an ambitious idea", e um workshop de um coletivo de estudantes numa universidade dão **true**.
+    - `format` (8): uma seleção por resumo ou ideia na inscrição, antes de um hackathon presencial, é **triagem, não 1.ª ronda: in_person** (5 itens). "One night in Seattle" dá in_person; sem local nem modo, null (3).
+    - `open_to_portugal` (1): "international-level hackathon" é apresentação; a elegibilidade não fala de países: null.
+    - `is_hackathon` (1): o "Innov-AI-thon" ("coding challenge" em que se constrói e submete uma aplicação) é hackathon (regra 3).
+  - **Gold:** 136 itens novos com `split = "test3"`; 797 campos com os juízes de acordo, 19 do Miguel, 0 desempates do Opus, 0 falhas. Cópia antes em `dados/gold/gold.antes-teste3.jsonl`.
+  - **Ressalvas:** os dois juízes partilharam a pasta temporária da sessão (o Sonnet viu um script do outro a substituir o seu e mudou de pasta). As marcações ficaram em ficheiros separados, mas a ocultação foi parcial nesse ponto. Numa das perguntas, o texto dizia que o "Hack the Human" e o "Hack & Chill" não eram hackathons, o que não é verdade (os juízes marcaram-nos hackathon pela palavra); a pergunta era só sobre o formato, e a resposta não depende disso.
 
 ## D71. Pré-registo: o histórico do Zindi no modelo de concorrência (13 dez 2026)
 

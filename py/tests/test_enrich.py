@@ -169,6 +169,21 @@ def test_server_errors_give_up_after_two_attempts(monkeypatch) -> None:
     assert res.status == "error" and len(calls) == 2
 
 
+def test_503_waits_longer_and_slows_the_pace(monkeypatch) -> None:
+    # Um 503 é sobrecarga: espera-se 15 s (não 2 s) e o ritmo abranda; um sucesso
+    # devolve metade do abrandamento (D76).
+    slept: list[float] = []
+    model, calls = fake_llm([httpx.Response(503, json={}), json.dumps(GOOD)], monkeypatch)
+    model.sleep = slept.append
+    res = model.extract(st())
+    assert res.status == "ok" and len(calls) == 2
+    assert llm.BACKOFF_5XX_S[0] in slept
+    assert model._slow == 1.0  # 1 → 2 com o 503, → 1 com o sucesso
+    model2, _ = fake_llm([httpx.Response(503, json={})], monkeypatch)
+    model2.extract(st())
+    assert model2._slow == 4.0  # dois 503 seguidos
+
+
 def test_client_error_is_not_retried(monkeypatch) -> None:
     model, calls = fake_llm([httpx.Response(400, json={"error": "bad"})], monkeypatch)
     assert model.extract(st()).status == "error" and len(calls) == 1

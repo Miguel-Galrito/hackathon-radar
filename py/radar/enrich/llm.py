@@ -32,6 +32,12 @@ from radar.enrich.source_text import SourceText
 MAX_ATTEMPTS = 2
 MAX_RETRY_AFTER_S = 60.0
 BACKOFF_S = (2.0, 4.0)
+# Um 503 do Gemini é sobrecarga do lado do Google (15–16 dez: 49–72% das chamadas à
+# tarde). Repetir ao fim de 2 s volta a falhar e gasta a quota do dia, que conta
+# também os pedidos falhados (inferido das contas de 13–16 dez, D76). Por isso, num
+# 5xx espera-se mais, e o ritmo abranda enquanto os 5xx continuam (até 8 vezes).
+BACKOFF_5XX_S = (15.0, 45.0)
+MAX_SLOWDOWN = 8.0
 TIMEOUT_S = 60.0
 
 
@@ -488,6 +494,7 @@ class LLM:
     version: str = PROMPT_VERSION  # "x5" (D68) ou "x6" (D74)
     _client: object = field(default=None, init=False, repr=False)
     _last_call: float | None = field(default=None, init=False, repr=False)
+    _slow: float = field(default=1.0, init=False, repr=False)  # abrandamento depois de 5xx
 
     def _response_format(self) -> dict:
         if self.version == "x6b":
@@ -508,7 +515,7 @@ class LLM:
         """Espaça os pedidos para não passar de `provider.rpm` por minuto."""
         if not self.provider.rpm:
             return
-        gap = 60.0 / self.provider.rpm
+        gap = 60.0 / self.provider.rpm * self._slow
         if self._last_call is not None:
             wait = gap - (self.clock() - self._last_call)
             if wait > 0:
@@ -552,6 +559,7 @@ class LLM:
                     response_format=self._response_format(),
                 )
                 res.latency_ms += int((time.perf_counter() - t0) * 1000)
+                self._slow = max(1.0, self._slow / 2)
                 if resp.usage is not None:
                     res.input_tokens = (res.input_tokens or 0) + (resp.usage.prompt_tokens or 0)
                     res.output_tokens = (res.output_tokens or 0) + (
@@ -571,7 +579,10 @@ class LLM:
                         ) from e
                 elif e.status_code < 500:
                     raise
-                wait = retry_after if retry_after is not None else BACKOFF_S[attempt]
+                else:
+                    self._slow = min(MAX_SLOWDOWN, self._slow * 2)
+                backoff = BACKOFF_5XX_S if e.status_code >= 500 else BACKOFF_S
+                wait = retry_after if retry_after is not None else backoff[attempt]
             except (openai.APIConnectionError, openai.APITimeoutError) as e:
                 res.latency_ms += int((time.perf_counter() - t0) * 1000)
                 last = e

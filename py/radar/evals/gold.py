@@ -150,7 +150,7 @@ class JudgedTest:
 TESTS = {t.name: t for t in (JudgedTest("test2", "D58", "n"), JudgedTest("test3", "D70", "t"))}
 # Testes já medidos: a medição única foi feita, e os itens passam a ser de afinação
 # (o teste 2 desde a D68). `--split test2` continua a reproduzir a D58.
-SPENT_TESTS = ("test2",)
+SPENT_TESTS = ("test2", "test3")  # o test3 foi medido a 17/12/2026 (D70)
 # As divisões que a linha de comandos aceita (`bakeoff`, `review`).
 SPLITS = ("all", "dev", "test", *TESTS)
 

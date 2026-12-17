@@ -262,3 +262,8 @@ uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --cou
 - **O x6 e o x6b no Flash-Lite:** o x6 poupa 35% dos tokens mas perde 5,6 pp na `eligibility` (124 itens); o x6b poupa ~40% à 1.ª tentativa, mas precisa muitas vezes de uma reparação. Combinar o x5 com o x6 daria no máximo +1 item. Com a quota grátis, os tokens não custam e a quota é curta (~400 tentativas por dia, contando os 503, que à tarde foram 72%), por isso a quota vai primeiro para o teste 3 (D77). Depois de um 503, o extract passa a esperar 15–45 s e a abrandar.
 - **Teste 3 (D70):** com os ingests de 13, 15 e 16 dez, **136 eventos** (Luma 70, Unstop 66). Dois juízes: κ 0,87–0,97 nos 4 campos, 0 citações inválidas; o Miguel decidiu os 19 desacordos em 7 perguntas. O gold tem 482 itens. O candidato (x5 + pp9) está confirmado igual ao do pré-registo.
 - **Falta:** `extract --ids ../dados/gold/teste3.txt` na `out/teste3.db` quando a quota voltar (17 dez, ~08:00), repetido até 0 chamadas, e depois **uma vez** `finalize --db ../out/teste3.db --split test3 --write --count-validated`.
+
+## 17 dez 2026: a medição única do teste 3 (falha)
+
+- Extração x5 nos 136 itens: 135 ok; um item deu sempre 503. Medição pré-registada (D70) corrida uma vez: `is_hackathon` 92%, `eligibility` **85%** (Wilson 78%), citações 98%, p95 6,3 s, cobertura 99% **[M]**. Falha a D30 outra vez, pela mesma margem do teste 2 (84%). Nada adotado; o teste 3 está gasto.
+- **Lição:** dois testes pré-registados dão o mesmo número (84–85%) e a afinação dá 92–94%. O que se afina em poucas centenas de itens não passa todo para eventos novos. Antes de outra tentativa, a pergunta é se a regra (90% com os 4 subcampos certos) é a certa para o uso, ou se a `eligibility` tem de se medir campo a campo.

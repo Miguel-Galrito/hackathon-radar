@@ -92,6 +92,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(cli_llm, "DISAGREEMENTS_PATH", gdir / "desacordos_d54.json")
     monkeypatch.setattr(cli_llm, "DECISIONS_PATH", gdir / "decisoes_miguel_d54.json")
     monkeypatch.setattr(adoption, "ADOPTED_PATH", tmp_path / "adopted.json")
+    # Estes testes descrevem a mecânica com o test3 ainda por medir (como até 17 dez).
+    monkeypatch.setattr(gold, "SPENT_TESTS", ("test2",))
     items = [
         gold.GoldItem(
             "devfolio", sid, f"h-{sid}", _labels(sid), split=sp, adjudicated_by=LABELERS[sp]
@@ -111,7 +113,8 @@ def test_all_is_tuning_and_never_an_unmeasured_test():
     def ids(split):
         return sorted(g.source_id for g in items if gold.in_split(g, split))
 
-    assert ids("all") == ["a1", "a2", "a3", "a4", "b1", "b2"]  # o test2 está gasto (D68)
+    assert ids("all")[:6] == ["a1", "a2", "a3", "a4", "b1", "b2"]  # o test2 está gasto (D68)
+    assert {"c1", "c2"} <= set(ids("all"))  # e o test3 também, desde 17/12/2026 (D70)
     assert ids("dev") == ids("test") == ["a1", "a2", "a3", "a4"]  # a divisão antiga
     assert ids("test2") == ["b1", "b2"]
     assert ids("test3") == ["c1", "c2"]
@@ -136,7 +139,7 @@ def test_registry_keeps_the_d58_names_and_adds_the_d70_ones():
         "gold.antes-teste3.jsonl",
     )
     assert set(gold.SPENT_TESTS) <= set(gold.TESTS)
-    assert cli_llm.NEXT_TEST == "test3"
+    assert cli_llm.NEXT_TEST is None  # o test3 foi medido a 17/12/2026; um test4 entra em TESTS
     assert judges.by_id_prefix("n") is t2 and judges.by_id_prefix("t") is t3
     assert judges.by_id_prefix("k") is None
 
@@ -415,7 +418,21 @@ def test_new_test_build_excludes_every_gold_split_and_uses_t_ids(env):
     dbp = _db(env / "r.db", [*SPLITS, "x1", "x2", "x3"])
     cli_llm.OPUS_MAPPING.write_text(json.dumps({"n001": "devfolio:b1"}), encoding="utf-8")
     lots = env / "juizes" / "teste3"
-    assert _cli("new-test", "--db", dbp, "--build", lots, "--force", "--per-batch", "2") == 0
+    assert (
+        _cli(
+            "new-test",
+            "--db",
+            dbp,
+            "--split",
+            "test3",
+            "--build",
+            lots,
+            "--force",
+            "--per-batch",
+            "2",
+        )
+        == 0
+    )
     listing = cli_llm.GOLD_DIR / "teste3.txt"
     assert listing.read_text(encoding="utf-8").split() == [
         "devfolio:x1",
@@ -434,7 +451,7 @@ def test_new_test_build_excludes_every_gold_split_and_uses_t_ids(env):
         "t003": "devfolio:x3",
     }
     # Construído uma vez, não se refaz (a lista é o teste).
-    assert _cli("new-test", "--db", dbp, "--build", lots, "--force") == 1
+    assert _cli("new-test", "--db", dbp, "--split", "test3", "--build", lots, "--force") == 1
 
 
 def test_new_test_refuses_spent_tests_and_used_prefixes(env):
@@ -442,5 +459,24 @@ def test_new_test_refuses_spent_tests_and_used_prefixes(env):
     cli_llm.OPUS_MAPPING.write_text(json.dumps({"n001": "devfolio:b1"}), encoding="utf-8")
     lots = env / "lotes"
     assert _cli("new-test", "--db", dbp, "--split", "test2", "--build", lots, "--force") == 1
-    assert _cli("new-test", "--db", dbp, "--id-prefix", "n", "--build", lots, "--force") == 1
+    assert (
+        _cli(
+            "new-test",
+            "--db",
+            dbp,
+            "--split",
+            "test3",
+            "--id-prefix",
+            "n",
+            "--build",
+            lots,
+            "--force",
+        )
+        == 1
+    )
     assert not (cli_llm.GOLD_DIR / "teste3.txt").exists() and not lots.exists()
+
+
+def test_test3_is_spent_after_its_measurement() -> None:
+    # O test3 foi medido uma vez a 17/12/2026 (D70): passa a contar como afinação.
+    assert gold.SPENT_TESTS == ("test2", "test3")

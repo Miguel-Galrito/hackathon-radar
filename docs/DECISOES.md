@@ -1433,6 +1433,21 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - **Gold:** 136 itens novos com `split = "test3"`; 797 campos com os juízes de acordo, 19 do Miguel, 0 desempates do Opus, 0 falhas. Cópia antes em `dados/gold/gold.antes-teste3.jsonl`.
   - **Ressalvas:** os dois juízes partilharam a pasta temporária da sessão (o Sonnet viu um script do outro a substituir o seu e mudou de pasta). As marcações ficaram em ficheiros separados, mas a ocultação foi parcial nesse ponto. Numa das perguntas, o texto dizia que o "Hack the Human" e o "Hack & Chill" não eram hackathons, o que não é verdade (os juízes marcaram-nos hackathon pela palavra); a pergunta era só sobre o formato, e a resposta não depende disso.
 
+- **Resultado da medição única (17 dez, 11:41 UTC; `out/finalize-teste3.log`, privado) [M]:** extração x5 a 17 dez: 135 de 136 (um item do Unstop deu sempre 503, em mais de 20 tentativas; conta na cobertura).
+
+| Campo (136 itens) | regras | Gemini x5 | **x5 + pp9** | D30 |
+|---|---|---|---|---|
+| `is_hackathon` | 85% | 88% | **92%** [86%–95%] | passa |
+| `eligibility` | 33% | 73% | **85%** [78%–90%] | **falha**: < 90%, Wilson 78% < 80% |
+| `open_to_portugal` | 84% | 78% | 96% | — |
+| `students_ok` | 33% | 93% | 89% | — |
+| `format` | 12% | 86% | 93% | — |
+| citações válidas / inválidas | — | 98% / 0% | 98% / 0% | passa |
+| p95 / cobertura | — | 6,3 s / 99% | 6,3 s / 99% | passa |
+
+  - **Veredito: o x5 + pp9 não passa a D30.** Nada adotado; o teste 3 está gasto (`SPENT_TESTS`) e não se afina nada a olhar para ele.
+  - **O padrão:** é a 2.ª vez que o mesmo acontece. Na afinação a `eligibility` dá 92–94%, e nos testes novos 84% (teste 2) e 85% (teste 3). A diferença de ~9 pp entre a afinação e os testes é o custo de afinar regras e prompts em poucas centenas de itens. A pp9 sobe a `eligibility` de 73% para 85% e o `open_to_portugal` de 78% para 96%, mas desce o `students_ok` de 93% para 89%.
+
 ## D71. Pré-registo: o histórico do Zindi no modelo de concorrência (13 dez 2026)
 
 - **Contexto:** o modelo da D67 treinou só com o Topcoder e o Hackster, porque os termos do Zindi para ler são "cinzento, contra". O rank-v3 usa, nas competições de ML das fontes que contam pessoas (hoje, só o Zindi), a mediana 0,336 das 103 competições de ML do histórico (Topcoder Data Science), porque as árvores davam ~0,12.

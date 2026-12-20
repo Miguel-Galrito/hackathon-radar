@@ -139,7 +139,7 @@ def test_registry_keeps_the_d58_names_and_adds_the_d70_ones():
         "gold.antes-teste3.jsonl",
     )
     assert set(gold.SPENT_TESTS) <= set(gold.TESTS)
-    assert cli_llm.NEXT_TEST is None  # o test3 foi medido a 17/12/2026; um test4 entra em TESTS
+    assert cli_llm.NEXT_TEST == "test4"  # o test3 foi medido a 17/12/2026 (D70); o test4 é o da D80
     assert judges.by_id_prefix("n") is t2 and judges.by_id_prefix("t") is t3
     assert judges.by_id_prefix("k") is None
 

@@ -340,7 +340,7 @@ def _score(name: str, preds: dict, ref: dict, full: set | None = None):
 def cmd_bakeoff(args: argparse.Namespace) -> int:
     from radar.enrich import adoption, llm, postprocess, run
     from radar.enrich.schema import PROMPT_VERSION
-    from radar.evals import bakeoff, gold
+    from radar.evals import bakeoff, decisions, gold
 
     version = args.prompt_version or PROMPT_VERSION
     # Só se chama o modelo para a versão atual do prompt, e nunca com --offline:
@@ -415,6 +415,8 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
 
     reports, verdicts, detections = [], [], []
     base = rules_baseline(texts, items_by_key, ref)
+    dec_rules = decisions.score("regras (Fases 1–2)", base, ref)
+    dec_reports: list = []
     rep = _score("regras (Fases 1–2)", base, ref, full)
     rep.answered = len(ref)
     reports.append(rep)
@@ -457,7 +459,12 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
                 keys = {k for k in ref if pred_owner.get(k, text_owner.get(k)) == i}
                 _call_stats(c, rep, prov.name, prov.model, keys, version)
             reports.append(rep)
-            verdicts.append(bakeoff.judge(rep, n_reviewed))
+            if args.split in gold.DECISION_RULE_TESTS:
+                dec = decisions.score(label, p, ref)
+                dec_reports.append(dec)
+                verdicts.append(decisions.judge(rep, dec, dec_rules, n_reviewed))
+            else:
+                verdicts.append(bakeoff.judge(rep, n_reviewed))
             detections.append(bakeoff.not_hackathon_detection(p, ref))
             restricted_det.append(bakeoff.restricted_detection(p, ref))
 
@@ -483,6 +490,9 @@ def cmd_bakeoff(args: argparse.Namespace) -> int:
         fields=JUDGED_REPORT_FIELDS if judged else None,
         judged=judged_line,
     )
+    if args.split in gold.DECISION_RULE_TESTS:
+        text = text.replace("## Regra de adoção (D30)", "## Regra de adoção (D80)")
+        text += "\n\n" + decisions.table(dec_reports, dec_rules) + "\n"
     text = text.replace(
         "\n\nGold:",
         f"\n\nPrompt {version} · divisão {args.split} ({len(ref)} itens)."

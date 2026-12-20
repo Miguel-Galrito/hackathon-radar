@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -36,6 +37,18 @@ func init() { sources.Register(New()) }
 
 // Name implementa sources.Source.
 func (s *Source) Name() string { return name }
+
+// Configured implementa sources.Configured. Desde 13/12/2026 a API do Devfolio
+// responde 403 da Cloudflare a todos os pedidos, também aos do ingest diário (D78).
+// Pela regra 3 do projeto, uma fonte que bloqueia por anti-bot fica de fora: o
+// ingest de todas as fontes salta-a. Com RADAR_DEVFOLIO=1 (ou -source devfolio)
+// tenta-se outra vez, para ver se o bloqueio acabou.
+func (s *Source) Configured() (bool, string) {
+	if os.Getenv("RADAR_DEVFOLIO") == "1" {
+		return true, ""
+	}
+	return false, "desligada: 403 da Cloudflare desde 13/12/2026 (regra 3, D78); RADAR_DEVFOLIO=1 volta a tentar"
+}
 
 // listPage é uma página de /api/hackathons.
 type listPage struct {

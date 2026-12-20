@@ -1639,3 +1639,24 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 - **Decisão:** com a quota grátis (D76), os tokens não custam dinheiro, e a poupança do x6 e do x6b vale menos do que a quota que gastam a medir-se (346 + 222 itens). A quota vai **primeiro para o teste 3** (a extração do x5 nos itens dele), que decide a adoção. O x6 e o x6b ficam **parados com os números intercalares** (D74, D75), sem veredito; retomam-se se sobrar quota depois do teste 3, ou se um dia se passar para a quota paga.
 - **Para gastar menos quota com os 503:** depois de um 5xx, o extract espera 15 s e depois 45 s (eram 2 s e 4 s), e o ritmo abranda para o dobro a cada 5xx seguido (até 8 vezes), voltando ao normal a cada resposta ok. O efeito mede-se na próxima corrida (a fração de 503 por tentativa).
 - O 3.8 Flash continua a medir-se devagar, nos ~20 pedidos grátis por dia dele (quota própria; não compete com o Flash-Lite), com `RADAR_LLM_GEMINI_TIMEOUT=300`.
+
+## D78. O Devfolio fica de fora por omissão (403 da Cloudflare) (20 dez 2026)
+
+- **Medido:** desde 13 dez, todos os pedidos à API do Devfolio dão 403 da Cloudflare, no PC e no GitHub Actions; o run diário ficou vermelho todos os dias de 14 a 20 dez só por isso (os outros passos, incluindo o deploy da página, correram bem) [M].
+- **Regra 3 do projeto:** sem contornar anti-bots; a fonte fica de fora. O `devfolio` implementa `sources.Configured` e o ingest de todas as fontes salta-a com um aviso. Com `RADAR_DEVFOLIO=1` (ou `radar ingest -source devfolio`) tenta-se outra vez, para ver se o bloqueio acabou. Os itens que já estão na base ficam; a página e o ranking deixam de os ver atualizados.
+
+## D79. O que a regra D30 mede e o que o ranking usa (análise exploratória, 20 dez 2026)
+
+- **Não é uma medição de adoção:** usa os testes 2 e 3, já gastos, e foi feita depois de ver os resultados. Não adota nada; serve para decidir a próxima regra.
+- **A diferença:** a D30 conta a `eligibility` certa só com os 4 subcampos iguais ao gold. O ranking (`rank._ineligible_by_extraction`) só usa a extração para **tirar** um item, e só com valores explícitos: `is_hackathon=false`, `open_to_portugal=false`, `partners_only=true` ou `students_ok=false`. Um `students_ok` `true` contra `null` é um erro na D30 e não muda nada no ranking.
+- **Medido nas decisões do ranking (fica / sai / extra), contra o gold [M]:**
+
+| | regras (produção hoje) | LLM x5 + pp9 |
+|---|---|---|
+| teste 2 (196): decisões certas | 175 (89,3%) | **192 (98,0%)** |
+| teste 3 (135): decisões certas | 100 (74,1%) | **121 (89,6%)** |
+| tirou um que devia ficar (os dois testes) | 0 | 1 (de 331) |
+| deixou ficar um que devia sair | 21 + 35 | 4 + 11 |
+
+  - A LLM erra quase só "para o lado seguro": deixa ficar eventos que deviam sair (sobretudo meetups, conferências e workshops com "hack" no nome, e restrições a uma universidade ou cidade). Só tirou indevidamente um evento (um "não aceita estudantes" que o gold não diz).
+- **Proposta, para o Miguel decidir:** uma regra de adoção orientada à decisão (D80), pré-registada antes de um teste 4: por exemplo, decisões certas ≥ 90% com Wilson ≥ 80%, "tirou indevidamente" ≤ 2%, e melhor do que as regras com IC pareado acima de 0 — mais as condições técnicas da D30 (citações, inválidas, p95, cobertura). O teste 4 precisa de ≥ 100 eventos novos, que o ingest junta em ~3–5 dias.

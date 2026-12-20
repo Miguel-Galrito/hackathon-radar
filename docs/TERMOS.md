@@ -11,15 +11,15 @@ Os termos mudam. Volta a lê-los antes da primeira publicação e sempre que ent
 | Fonte | Termos (versão) | robots.txt | Ler (ingest) | Publicar factos | Estado |
 |---|---|---|---|---|---|
 | Devpost | [termos](https://info.devpost.com/terms), 5 dez 2025 | permite `*` | **proibido** sem autorização escrita | **proibido** | fora, à espera de decisão |
-| Devfolio | [termos](https://devfolio.co/terms-of-use), 29 dez 2020 | permite tudo | cinzento, a favor | cinzento, a favor | adaptador feito |
-| Unstop | [termos](https://unstop.com/legal/terms-of-use), sem data | `Allow: /api/public/*` | cinzento, a favor | cinzento, a favor | adaptador feito |
+| Devfolio | [termos](https://devfolio.co/terms-of-use), 29 dez 2020 | permite tudo | cinzento, a favor | cinzento, a favor | adaptador feito; **desligado desde 20 dez: 403 da Cloudflare (D78)** |
+| Unstop | [termos](https://unstop.com/legal/terms-of-use), sem data | `Allow: /api/public/*` | cinzento, a favor | cinzento, a favor | adaptador feito; **desligado desde 20 dez: 403 da Cloudflare (D78)** |
 | Luma | [termos](https://luma.com/terms), sem data | permite; `api.lu.ma` só bloqueia `/insights/` | cinzento, a favor | cinzento, a favor | adaptador feito (ver a decisão abaixo) |
 | MLH | [termos](https://www.mlh.com/terms), 16 jun 2021 | `Allow: /` | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito; não publicar sem perguntar |
 | Hack Club | [/data](https://hackathons.hackclub.com/data), sem data; repo MIT | sem robots (404) | permitido | permitido, **com crédito** | adaptador feito |
 | hackathonmaxxing | [/dev](https://www.hackathonmaxxing.com/dev) e /legal, 22 nov 2026 | só bloqueia `/admin`, `/api/admin`, `/auth/` | permitido (API oficial) | permitido, **com atribuição** | adaptador feito |
 | Técnico | Termos e Condições, 25 nov 2026; Direitos de Autor, 21 jun 2016 | só bloqueia `/wp-admin/`, `/login`… | cinzento, a favor (RSS público) | cinzento, a favor (só factos) | adaptador feito |
 | Zindi | [termos](https://zindi.world/terms), sem data | `api.zindi.world` sem regras | cinzento, contra; **lido também para o histórico do modelo, por decisão do Miguel (13 dez, D71)** | cinzento, contra | adaptador feito (só factos no bruto); histórico só para o modelo (D71); não publicar sem perguntar |
-| Hackster | [termos](https://www.hackster.io/terms), 11 ago 2023 | permite `/contests` | cinzento, a favor | cinzento, a favor | adaptador feito |
+| Hackster | [termos](https://www.hackster.io/terms), 11 ago 2023 | permite `/contests` | cinzento, a favor | cinzento, a favor | adaptador feito; **desligado desde 20 dez: 403 da Cloudflare (D78)** |
 | Topcoder | [termos](https://www.topcoder.com/policy/terms-and-conditions/), 11 mai 2022 | `api.topcoder.com` sem robots (404) | cinzento, a favor (uso pessoal) | cinzento, contra | adaptador feito (0 ativos sem login) |
 | Páginas vigiadas | ver "watch" abaixo | — | cinzento, a favor | depende da página | 5 de 6 a responder |
 | Luma (pesquisa global) | os mesmos termos do Luma | `api.lu.ma` só proíbe `/insights/` | cinzento, a favor | cinzento, a favor | adaptador estendido a 12 dez (6 pesquisas globais) |

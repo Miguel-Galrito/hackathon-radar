@@ -305,3 +305,14 @@ func TestFixturesWithoutPersonalData(t *testing.T) {
 		}
 	}
 }
+
+func TestConfiguredSkipsDevfolioUnlessAsked(t *testing.T) {
+	t.Setenv("RADAR_DEVFOLIO", "")
+	if ok, why := New().Configured(); ok || why == "" {
+		t.Errorf("Configured() = %v, %q; quero desligada com motivo (D78)", ok, why)
+	}
+	t.Setenv("RADAR_DEVFOLIO", "1")
+	if ok, _ := New().Configured(); !ok {
+		t.Error("com RADAR_DEVFOLIO=1 devia tentar")
+	}
+}

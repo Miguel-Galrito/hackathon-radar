@@ -6,7 +6,7 @@ Junta hackathons e competições de ML de várias plataformas numa só base. Ord
 
 ![O ranking do site, com o painel "Why #3" aberto](docs/img/site-ranking-why-desktop-escuro.jpg)
 
-> **Estado (15 dez 2026):** Fases 1, 2, 4 e 5 feitas; a Fase 3 continua sem modelo adotado. O x4 + pp8 falhou a regra de adoção no teste 2 (`eligibility` 84%, D58), e o candidato seguinte (x5 + pp9, 94% na afinação) espera pelo teste 3, pré-registado na D70. O ranking é o `rank-v3`, com as submissões previstas por um LightGBM (D67). O site público passou a Vue (D72) e há um servidor MCP local para conversar com o ranking (D73).
+> **Estado (20 dez 2026):** Fases 1, 2, 4 e 5 feitas e em produção: cron diário no GitHub Actions, página pública em Vue (D72) e um servidor MCP local para conversar com o ranking (D73). A Fase 3 continua sem modelo adotado: o Gemini 3.5 Flash-Lite com o x5 + pp9 falhou a regra de adoção em dois testes pré-registados (`eligibility` 84% e 85%, D58 e D70). Uma análise nas decisões que o ranking toma (D79) dá-lhe 98% e 90% contra 89% e 74% das regras; a próxima regra de adoção mede isso (D80, por pré-registar). O ranking é o `rank-v3` (LightGBM, D67).
 
 ## Site e chat em números (15 dez 2026)
 

@@ -4,18 +4,15 @@ O que se fez, o que se descobriu e como retomar. Escrito para quem pega no proje
 
 Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 
-## Como retomar (estado a 13 dez 2026, 20:00)
+## Como retomar (estado a 20 dez 2026)
 
-**Num minuto:** as Fases 0–2, 4 e 5 estão feitas; a Fase 3 continua sem modelo adotado.
-- **Extração com LLM:** o x4 + pp8 falhou a D30 no teste 2 (D58). O candidato seguinte é o **x5 + pp9** (D68): `eligibility` 94% nos 346 itens de afinação **[M]**. O **teste 3 está pré-registado (D70)**, mas a base `out/teste3.db` só tem 55 eventos novos com texto e são precisos 100: junta-se o ingest dos próximos dias, sem tirar nenhum, e depois juízes → decisões do Miguel → extração x5 → `finalize --split test3` uma vez.
-- **Ranking:** `rank-v3` (D67): o prémio divide-se pelas submissões previstas por um LightGBM treinado com 2 130 eventos terminados (Topcoder e Hackster).
-- **Fase 4 medida:** concorrência (D67, adotada), deduplicação com embeddings (D65, não passa), classificador destilado (D66, não passa), revocação do filtro do Go (D63, ~94%; alargado na D69).
-- **Fase 5 (D64):** cron diário, base na cache do Actions cifrada e página de saúde. **Só fica ativa com o push e o segredo `RADAR_DB_KEY`** (o Miguel cria-o).
-- **Fontes:** Kaggle (D60) e HackQuest (D62) ligados; as stablecoins de dólar contam como USD (D62). O **Devfolio dá 403 da Cloudflare desde 13 dez**: pelas regras, não se contorna.
-- **Site e chat (15 dez):** o site público é o `web/` (Vue, em inglês, 4 páginas, D72), a ler `data/*.json` do `radar-py site`. O `radar-py mcp` é um servidor MCP local só de leitura para conversar com o ranking no Claude (D73). **O site só fica no ar quando o Miguel ligar o GitHub Pages** (Settings → Pages → Source: GitHub Actions); o 1.º cron (14 dez) falhou no deploy por isso.
+**Num minuto:** as Fases 0–2, 4 e 5 estão feitas e a correr todos os dias; a Fase 3 (extração com LLM) não está adotada.
+- **Produção:** o cron diário corre no GitHub Actions e publica https://miguel-galrito.github.io/hackathon-radar/ (Vue, D72). O Devfolio está desligado (403 da Cloudflare, D78). **Falta o segredo `RADAR_DB_KEY`:** sem ele a base recomeça do zero em cada run, a guarda do triplo não funciona e cada dia todos os itens contam como novos. A Sheet só sincroniza com os segredos dela.
+- **Extração com LLM:** Gemini 3.5 Flash-Lite (quota grátis, D76) com o x5 + pp9. Falhou a D30 nos testes 2 e 3 (`eligibility` 84% e 85%). A D79 mostra que, nas decisões do ranking, acerta 98% e 90% (as regras 89% e 74%), com 1 exclusão indevida em 331. Próximo passo, se o Miguel quiser: pré-registar uma regra orientada à decisão (D80) e medi-la num teste 4.
+- **Ranking:** `rank-v3` (D67). **Assistente:** `radar-py mcp` (D73), MCP local só de leitura.
 
 **Onde está cada coisa:**
-- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D71 (a D71: o histórico do Zindi não melhorou o modelo de submissões, por isso nada mudou no ranking). As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D79. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
 - **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
 - **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
 - **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).

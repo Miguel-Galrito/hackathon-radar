@@ -147,7 +147,16 @@ class JudgedTest:
         return f"gold.antes-teste{self.number}.jsonl"
 
 
-TESTS = {t.name: t for t in (JudgedTest("test2", "D58", "n"), JudgedTest("test3", "D70", "t"))}
+TESTS = {
+    t.name: t
+    for t in (
+        JudgedTest("test2", "D58", "n"),
+        JudgedTest("test3", "D70", "t"),
+        JudgedTest("test4", "D80", "u"),  # mede-se com a regra orientada à decisão
+    )
+}
+# Os testes que se medem pela regra D80 (decisões do ranking), não pela D30.
+DECISION_RULE_TESTS = ("test4",)
 # Testes já medidos: a medição única foi feita, e os itens passam a ser de afinação
 # (o teste 2 desde a D68). `--split test2` continua a reproduzir a D58.
 SPENT_TESTS = ("test2", "test3")  # o test3 foi medido a 17/12/2026 (D70)

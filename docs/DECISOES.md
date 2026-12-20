@@ -1660,3 +1660,18 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
 
   - A LLM erra quase só "para o lado seguro": deixa ficar eventos que deviam sair (sobretudo meetups, conferências e workshops com "hack" no nome, e restrições a uma universidade ou cidade). Só tirou indevidamente um evento (um "não aceita estudantes" que o gold não diz).
 - **Proposta, para o Miguel decidir:** uma regra de adoção orientada à decisão (D80), pré-registada antes de um teste 4: por exemplo, decisões certas ≥ 90% com Wilson ≥ 80%, "tirou indevidamente" ≤ 2%, e melhor do que as regras com IC pareado acima de 0 — mais as condições técnicas da D30 (citações, inválidas, p95, cobertura). O teste 4 precisa de ≥ 100 eventos novos, que o ingest junta em ~3–5 dias.
+
+## D80. Pré-registo: a regra orientada à decisão e o teste 4 (20 dez 2026)
+
+- **Decisão do Miguel (20 dez):** pré-registar uma regra que mede o que o ranking usa (D79) e medi-la num teste novo. Escrito e posto no git **antes** de o teste 4 existir.
+- **Candidato:** Gemini `gemini-3.5-flash-lite`, prompt **x5** e camada **pp9**, tal como estão neste commit (os mesmos da D70; nada muda até à medição).
+- **Itens (o teste 4, `split = "test4"`, ids `u001`…):** todos os eventos com texto que não estão no gold (482 itens), de ingests feitos **depois deste commit** na `out/teste4.db` (cópia da `out/teste3.db`), por ordem de chave, sem sorteio. Mínimo de 100. Só sai um item por razão mecânica, e conta-se.
+- **Rótulos:** como na D70 — Opus 5.5 (esforço máximo) e Sonnet 5.5, às cegas, guia v3 + v3.1 + v3.2, os mesmos campos; os desacordos decide-os o Miguel; sem resposta, o Opus. Cada juiz numa pasta temporária própria (ressalva da D70).
+- **A medição (uma só):** `radar-py finalize --db ../out/teste4.db --split test4 --write --count-validated`. **Regra D80** (`py/radar/evals/decisions.py`): para cada item, a decisão do ranking (fica / sai / extra), tirada com `rank._ineligible_by_extraction` da extração do modelo e da do gold. Passa se:
+  1. decisões certas ≥ 90%, com o limite inferior de Wilson ≥ 80%;
+  2. "tirou indevidamente" (itens que pelo gold ficam e o modelo tira) ≤ 2% dos que ficam;
+  3. melhor do que as regras das Fases 1–2 nos mesmos itens: diferença pareada com o limite inferior do IC 95% > 0 (bootstrap, 10 000 reamostras, semente 80);
+  4. as condições técnicas da D30: ≥ 100 itens marcados, cobertura ≥ 95%, citações válidas ≥ 95%, inválidas ≤ 5%, p95 ≤ 15 s.
+  - A exatidão por campo (a D30) reporta-se na mesma, mas não decide.
+- **Se passar:** o `adopted.json` fica com gemini, x5 e pp9, e o ranking, a página e a Sheet passam a usar as extrações. **Se falhar:** regista-se tal como sair; o teste 4 fica gasto.
+- **Ressalva:** a D80 nasceu de olhar para os resultados dos testes 2 e 3 (D79). É por isso que só vale num teste novo.

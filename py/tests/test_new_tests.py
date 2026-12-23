@@ -139,7 +139,9 @@ def test_registry_keeps_the_d58_names_and_adds_the_d70_ones():
         "gold.antes-teste3.jsonl",
     )
     assert set(gold.SPENT_TESTS) <= set(gold.TESTS)
-    assert cli_llm.NEXT_TEST == "test4"  # o test3 foi medido a 17/12/2026 (D70); o test4 é o da D80
+    assert (
+        cli_llm.NEXT_TEST is None
+    )  # o test4 (D80) foi medido a 23/12/2026; um test5 entra em TESTS
     assert judges.by_id_prefix("n") is t2 and judges.by_id_prefix("t") is t3
     assert judges.by_id_prefix("k") is None
 
@@ -479,4 +481,4 @@ def test_new_test_refuses_spent_tests_and_used_prefixes(env):
 
 def test_test3_is_spent_after_its_measurement() -> None:
     # O test3 foi medido uma vez a 17/12/2026 (D70): passa a contar como afinação.
-    assert gold.SPENT_TESTS == ("test2", "test3")
+    assert gold.SPENT_TESTS == ("test2", "test3", "test4")

@@ -33,7 +33,7 @@ export const BUILT: Built[] = [
   },
   {
     title: 'Evaluation like a small research project',
-    text: 'Gold labels come from two blind LLM judges (Claude Opus and Sonnet); I decide only their disagreements. On the two newest judged sets they agreed with κ 0.97 and 1.00. Adoption rules and test sets are committed before any result, and each test set is used once.',
+    text: 'Gold labels come from two blind LLM judges (Claude Opus and Sonnet); I decide only their disagreements. On the newest test set (112 events) they agreed with κ between 0.91 and 1.00. Adoption rules and test sets are committed before any result, and each test set is used once.',
     ref: ['D30', 'D54', 'D63', 'D65'],
   },
   {
@@ -51,9 +51,9 @@ export interface NotShipped {
 
 export const NOT_SHIPPED: NotShipped[] = [
   {
-    what: 'LLM extraction in the ranking',
-    result: 'The best prompt scored 84% on eligibility in its pre-registered test; my bar was 90%. The next candidate scores 94% on tuning data and waits for a fresh test set of 100 events.',
-    ref: 'D58',
+    what: 'An LLM extraction that passes my own bar',
+    result: 'Three one-shot tests, three misses: 84% and 85% on eligibility, then 88.3% correct ranking decisions, against a bar of 90%. I use it anyway, as an explicit override, because on all three tests it beat the rules it replaces (98, 90 and 88% against 89, 74 and 67%).',
+    ref: 'D82',
   },
   {
     what: 'Deduplication with embeddings',

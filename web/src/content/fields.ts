@@ -43,7 +43,7 @@ export const FIELDS: Field[] = [
     id: 'hours',
     label: 'Hours',
     short: 'Estimated hours of work for a competitive entry.',
-    long: 'In-person events: the event duration, between 3 and 48 hours. Online hackathons: 25 hours. ML competitions: 40 hours. These are rules, not measurements; the LLM extraction will replace them once a model passes the adoption rule.',
+    long: 'In-person events: the event duration, between 3 and 48 hours. Online hackathons: 25 hours. ML competitions: 40 hours. These are rules, not measurements. When the event text supports it, the LLM extraction replaces them with an estimate backed by a quote.',
     measured: false,
   },
   {

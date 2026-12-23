@@ -159,7 +159,7 @@ TESTS = {
 DECISION_RULE_TESTS = ("test4",)
 # Testes já medidos: a medição única foi feita, e os itens passam a ser de afinação
 # (o teste 2 desde a D68). `--split test2` continua a reproduzir a D58.
-SPENT_TESTS = ("test2", "test3")  # o test3 foi medido a 17/12/2026 (D70)
+SPENT_TESTS = ("test2", "test3", "test4")  # test3: 17/12/2026 (D70); test4: 23/12/2026 (D80)
 # As divisões que a linha de comandos aceita (`bakeoff`, `review`).
 SPLITS = ("all", "dev", "test", *TESTS)
 

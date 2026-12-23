@@ -121,7 +121,7 @@ const ADOPTION = [
         model fixes conventions the model keeps missing. Pages are re-sent only when their content hash changes.
       </p>
       <p class="mt-4 text-ui text-fg-secondary">
-        The extraction is not in the ranking yet. My adoption rule, committed before the first model call:
+        My adoption rule, committed before the first model call:
       </p>
       <ul class="mt-3 space-y-2">
         <li v-for="a in ADOPTION" :key="a" class="grid grid-cols-[1rem_1fr] gap-x-3 text-ui text-fg-secondary">
@@ -129,15 +129,24 @@ const ADOPTION = [
         </li>
       </ul>
       <p class="mt-4 text-ui text-fg-secondary">
-        The last candidate passed everything except eligibility: 84% in its one-shot test (D58). The next one scores
-        94% on 346 tuning items and waits for 100 new events to build a fresh test.
+        No candidate has passed it: eligibility reached 84% and 85% in two one-shot tests. That rule asks for four
+        exact sub-fields, but the ranking only uses them to decide whether an event stays. So I committed a second
+        rule about those decisions and tested it on 112 new events. It missed too: 88.3% correct against a bar of
+        90%, and p95 latency of 16.6 s against 15 s.
+      </p>
+      <p class="mt-4 text-ui text-fg-secondary">
+        Since 23 December 2026 the ranking uses it anyway. That is my override, not a pass: in the three tests it made
+        98%, 90% and 88% of the ranking decisions correctly, against 89%, 74% and 67% for the rules it replaces, and
+        it wrongly removed 1 event out of 344.
       </p>
       <p class="mt-3 text-meta text-fg-muted">
         Decisions <a :href="decision('D30')" class="hover:text-fg">D30</a>,
         <a :href="decision('D31')" class="hover:text-fg">D31</a>,
         <a :href="decision('D58')" class="hover:text-fg">D58</a>,
         <a :href="decision('D68')" class="hover:text-fg">D68</a>,
-        <a :href="decision('D70')" class="hover:text-fg">D70</a>
+        <a :href="decision('D70')" class="hover:text-fg">D70</a>,
+        <a :href="decision('D80')" class="hover:text-fg">D80</a>,
+        <a :href="decision('D82')" class="hover:text-fg">D82</a>
       </p>
     </Reveal>
 

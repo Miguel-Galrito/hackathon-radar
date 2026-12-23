@@ -31,5 +31,7 @@ def test_score_counts_wrong_out_and_missed() -> None:
 def test_test4_is_registered_with_the_decision_rule() -> None:
     t4 = gold.TESTS["test4"]
     assert (t4.decision, t4.id_prefix) == ("D80", "u")
-    assert "test4" in gold.DECISION_RULE_TESTS and "test4" not in gold.SPENT_TESTS
+    assert (
+        "test4" in gold.DECISION_RULE_TESTS and "test4" in gold.SPENT_TESTS
+    )  # medido a 23/12/2026
     assert decisions.D80.min_accuracy == 0.90 and decisions.D80.max_wrong_out == 0.02

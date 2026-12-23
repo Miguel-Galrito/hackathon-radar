@@ -1,6 +1,7 @@
 """Fase 3: esquema, citações, cliente LLM (com um servidor falso), runner e cache."""
 
 import json
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -504,3 +505,17 @@ def test_students_ok_needs_some_quote() -> None:
 def test_x5_prompt_has_tracks_and_students_quote() -> None:
     assert "tracks.items" in llm.SYSTEM_PROMPT and "students_quote" in llm.SYSTEM_PROMPT
     assert "tracks" not in llm.SYSTEM_PROMPT_X4
+
+
+def test_run_stops_at_max_seconds_and_leaves_the_rest(seeded, monkeypatch) -> None:
+    """O teto de tempo do cron (D82): o que falta fica para a corrida seguinte."""
+    from radar import db
+    from radar.enrich import run
+
+    model, calls = fake_llm([json.dumps(GOOD)], monkeypatch)
+    ticks = iter([0.0, 0.0, 700.0, 800.0])
+    texts = [replace(st(), source_id=f"t{i}") for i in range(3)]
+    path = seeded([make_item(t.source_id, source=t.source) for t in texts])
+    stats = run.run(db.connect(path), texts, [model], max_seconds=600, clock=lambda: next(ticks))
+    assert (stats.calls, len(calls)) == (1, 1)
+    assert "tempo esgotado" in stats.unavailable[0]

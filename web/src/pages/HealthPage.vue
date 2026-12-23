@@ -139,7 +139,7 @@ const cell = 'py-2.5 pr-4 text-ui tnum whitespace-nowrap'
       <Reveal class="wide-w mt-16" aria-label="LLM calls">
         <h2 class="text-title">LLM calls, last 7 days</h2>
         <p v-if="!h.llm.length" class="mt-3 text-ui text-fg-muted">
-          No calls in the last 7 days. The extraction only runs for an adopted model, and none is adopted yet.
+          No calls in the last 7 days.
         </p>
         <div v-else class="mt-4 overflow-x-auto">
           <table class="w-full min-w-[40rem] border-collapse text-left">

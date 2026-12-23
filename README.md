@@ -6,7 +6,7 @@ Junta hackathons e competições de ML de várias plataformas numa só base. Ord
 
 ![O ranking do site, com o painel "Why #3" aberto](docs/img/site-ranking-why-desktop-escuro.jpg)
 
-> **Estado (20 dez 2026):** Fases 1, 2, 4 e 5 feitas e em produção: cron diário no GitHub Actions, página pública em Vue (D72) e um servidor MCP local para conversar com o ranking (D73). A Fase 3 continua sem modelo adotado: o Gemini 3.5 Flash-Lite com o x5 + pp9 falhou a regra de adoção em dois testes pré-registados (`eligibility` 84% e 85%, D58 e D70). Uma análise nas decisões que o ranking toma (D79) dá-lhe 98% e 90% contra 89% e 74% das regras; a próxima regra de adoção mede isso (D80, por pré-registar). O ranking é o `rank-v3` (LightGBM, D67).
+> **Estado (23 dez 2026):** Fases 1, 2, 4 e 5 feitas e em produção: cron diário no GitHub Actions, página pública em Vue (D72) e um servidor MCP local para conversar com o ranking (D73). Na Fase 3, a extração com LLM (Gemini 3.5 Flash-Lite, x5 + pp9) **falhou a regra de adoção em três testes pré-registados** (D58, D70, D80) e está em uso desde 23 dez por decisão explícita do Miguel (D82), porque acerta mais decisões do ranking do que as regras que substitui: 98/90/88% contra 89/74/67%. O ranking é o `rank-v3` (LightGBM, D67).
 
 ## Site e chat em números (15 dez 2026)
 
@@ -33,7 +33,7 @@ Tudo medido em cópias da base, sem rede nos testes. Os pormenores estão nas de
 
 Medido a 8–9 dez 2026 sobre a base da Fase 2 (`out/fase3.db`, com as migrações 0004 e 0005).
 
-> **Ainda não há modelo adotado.** Os números desta secção são os de 8–9 dez, contra o pré-preenchimento do gold. Depois, o gold passou a ser marcado por dois juízes LLM às cegas, com os desacordos decididos pelo Miguel (D54–D58), e a medição única no teste 2 deu `eligibility` 84%, abaixo dos 90% da regra (D58). Gasto em APIs: 0 €.
+> **Nota:** os números desta secção são os de 8–9 dez, contra o pré-preenchimento do gold. Depois, o gold passou a ser marcado por dois juízes LLM às cegas, com os desacordos decididos pelo Miguel (D54–D58), e a medição única no teste 2 deu `eligibility` 84%, abaixo dos 90% da regra (D58). Gasto em APIs: 0 €.
 
 **Texto para a LLM ler:** 173 de 255 itens (Unstop 145, Devfolio 21, Luma 3, hackathonmaxxing 3, Técnico 1). O MLH, o Hack Club, o Hackster e a Zindi não guardam descrição.
 

@@ -20,7 +20,7 @@ const STAGES = [
   {
     title: 'Enrich',
     tech: 'Python · LightGBM · Gemini',
-    text: 'A LightGBM model predicts how many people will submit. An LLM extracts eligibility, team size and hours with a quote per field; it is not in the ranking until it passes its pre-registered test.',
+    text: 'A LightGBM model predicts how many people will submit. An LLM extracts eligibility, team size and hours with a quote per field, and removes events that are not hackathons or are closed to Portugal.',
   },
   {
     title: 'Rank',

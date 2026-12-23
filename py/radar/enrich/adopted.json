@@ -1,7 +1,8 @@
 {
-  "adopted": null,
+  "adopted": "gemini",
   "failover": null,
-  "prompt_version": "x1",
-  "decided_at": null,
-  "evidence": "Ainda não houve bake-off: faltam as chaves dos fornecedores e a revisão humana do gold (DECISOES D30, D32)."
+  "prompt_version": "x5",
+  "postprocess": "pp9",
+  "decided_at": "2026-12-23",
+  "evidence": "Decisão do Miguel (D82), não da regra: o x5 + pp9 falhou a D30 (testes 2 e 3) e a D80 (teste 4: decisões certas 88,3% < 90%, p95 16,6 s > 15 s). É usado porque acertou mais decisões do ranking do que as regras em produção nos três testes: 98/90/88% contra 89/74/67%, com 1 exclusão indevida em 344."
 }

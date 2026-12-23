@@ -83,8 +83,16 @@ def cmd_extract(args: argparse.Namespace) -> int:
         texts = [st for st in texts if st.key not in gone]
         if before != len(texts):
             print(f"{before - len(texts)} itens já passaram ou fecharam: ficam sem extração")
+        texts = by_ranking(conn, texts)
     version = getattr(args, "prompt_version", None) or llm.PROMPT_VERSION
-    stats = run.run(conn, texts, [llm.LLM(p, version=version) for p in chain], limit=args.limit)
+    max_min = getattr(args, "max_minutes", None)
+    stats = run.run(
+        conn,
+        texts,
+        [llm.LLM(p, version=version) for p in chain],
+        limit=args.limit,
+        max_seconds=max_min * 60 if max_min else None,
+    )
     print(
         f"extract: {stats.candidates} itens com texto · {stats.skipped} já extraídos · "
         f"{stats.calls} chamadas · ok {stats.ok} · inválidas {stats.invalid} · "
@@ -93,6 +101,19 @@ def cmd_extract(args: argparse.Namespace) -> int:
     for u in stats.unavailable:
         print(f"  indisponível: {u}")
     return 0
+
+
+def by_ranking(conn: sqlite3.Connection, texts: list) -> list:
+    """Os textos pela ordem em que contam (D82): primeiro os eventos abertos, do melhor
+    lugar para o pior, e depois os outros. A quota grátis do dia pode não chegar a todos.
+    Usa o perfil genérico, o do site e do cron."""
+    from radar import cli, profile, rank
+
+    prof = profile.load(cli.REPO / "perfil.example.yaml", "generico")
+    ctx = cli.ranking_context(conn, prof, datetime.now(UTC))
+    ranked = rank.rank_items(db.load_items(conn), ctx)
+    place = {r.item.key: r.rank for r in ranked if r.rank is not None}
+    return sorted(texts, key=lambda st: (place.get(st.key, 10**9), st.key))
 
 
 def past_or_closed(items: list, now: datetime) -> set[tuple[str, str]]:
@@ -1279,6 +1300,12 @@ def register(sub, common) -> None:
     common(p, perfil=False)
     p.add_argument("--providers", default="", help="por omissão, o adotado + failover")
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument(
+        "--max-minutes",
+        type=float,
+        default=None,
+        help="para ao fim deste tempo; o que falta fica para a corrida seguinte",
+    )
     p.add_argument("--ids", default=None, help="ficheiro com as chaves fonte:id a extrair")
     p.add_argument(
         "--include-past",

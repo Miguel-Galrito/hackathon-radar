@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -67,7 +69,11 @@ def run(
     *,
     now: datetime | None = None,
     limit: int | None = None,
+    max_seconds: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> RunStats:
+    """`limit` e `max_seconds` param a corrida; o que falta fica para a seguinte."""
+    t0 = clock()
     stats = RunStats(candidates=len(texts))
     done = done_keys(conn, chain, chain[0].prompt_version if chain else PROMPT_VERSION)
     alive = list(chain)
@@ -76,6 +82,9 @@ def run(
             stats.skipped += 1
             continue
         if limit is not None and stats.calls >= limit:
+            break
+        if max_seconds is not None and clock() - t0 >= max_seconds:
+            stats.unavailable.append(f"tempo esgotado ({max_seconds / 60:.0f} min)")
             break
         if not alive:
             break

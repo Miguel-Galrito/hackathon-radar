@@ -1675,3 +1675,42 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - A exatidão por campo (a D30) reporta-se na mesma, mas não decide.
 - **Se passar:** o `adopted.json` fica com gemini, x5 e pp9, e o ranking, a página e a Sheet passam a usar as extrações. **Se falhar:** regista-se tal como sair; o teste 4 fica gasto.
 - **Ressalva:** a D80 nasceu de olhar para os resultados dos testes 2 e 3 (D79). É por isso que só vale num teste novo.
+- **Teste 4 construído e marcado (23 dez) [M]:** 112 eventos novos (Luma 60, Unstop 52), dos ingests de 20 e 23 dez, em 4 lotes. Opus × Sonnet: `is_hackathon` 112/112, `students_ok` κ 0,98, `open_to_portugal` κ 0,91, `format` κ 0,94; 0 citações inválidas. 10 desacordos em 10 itens, decididos pelo Miguel (`decisoes_miguel_d80.json`). O gold tem 594 itens.
+- **Desvios do pré-registo:** os juízes correram nas versões 5.6 do Opus e do Sonnet (o texto dizia 5.5). O contexto do Opus trazia decisões do Miguel do teste 3, e ele avisou que as viu; não viu as respostas do Gemini nem as do Sonnet.
+- **Resultado da medição única (23 dez, 16:49 UTC; `out/finalize-teste4.log`, privado) [M]:** 111 respostas ok e 1 inválida em 112.
+
+| | decisões certas [Wilson] | tirou indevidamente | deixou ficar | contra as regras (IC 95%) |
+|---|---|---|---|---|
+| regras (produção) | 75/112 (67,0%) | 0/73 | 37 | — |
+| x5 sem camada | 103/111 (92,8%) [86–96%] | 6/72 (8,3%) | 2 | +26,1 pp [+16,2; +36,0] |
+| **x5 + pp9 (candidato)** | **98/111 (88,3%)** [81–93%] | 0/72 | 13 | +21,6 pp [+14,4; +29,7] |
+
+  - **Veredito: não passa.** Falha em dois pontos: decisões certas 88,3% (pedia ≥ 90%) e p95 16,6 s (pedia ≤ 15 s). Passa nos outros: Wilson, exclusões indevidas, melhor do que as regras, citações (98%), inválidas (1%) e cobertura (99%). Nada adotado; o teste 4 está gasto.
+  - **Análise depois da medição (exploratória):**
+    - em 11 dos 13 erros, o Gemini tinha tirado o evento, com razão, e foi a pp9 que desfez a exclusão. A pp9 continua a ser precisa: sem ela, os três testes dão 60 exclusões indevidas em 344; com ela, 1;
+    - 5 dos 13 são o mesmo texto (InnovAshtra, "Participation: Across India"), em que os juízes discordaram e o Miguel decidiu `false`. Com `null`, daria 103/111 (92,8%), e a regra falharia na mesma pelo p95;
+    - o p95 é das repetições depois de um 503: nas 64 respostas à 1.ª tentativa é 13,6 s.
+  - **Os três testes juntos:** a LLM + pp9 acerta 98%, 90% e 88% das decisões do ranking; as regras, 89%, 74% e 67%.
+
+## D81. A deduplicação agrupa em vez de comparar todos os pares (23 dez 2026)
+
+- **Medido:** o `radar-py rank` passou de ~4 s (639 itens) para 37–112 s (780 itens), com o PC carregado por outros processos (parte da diferença é essa carga). O `find_duplicates` comparava os 303 810 pares e voltava a calcular o URL e as datas em cada um. Com a base a persistir (D64), piorava todos os dias.
+- **Escolha:** calcular as chaves uma vez por item e comparar só os que têm o mesmo URL ou o mesmo dia de início. As regras não mudam.
+- **Resultado [M]:** 10,5 s → 35 ms com 780 itens, e os mesmos duplicados que o código antigo em três bases (18, 10 e 10). Um teste compara o agrupamento com a regra par a par.
+
+## D82. A extração com LLM entra no ranking por decisão do Miguel, sem ter passado a regra (23 dez 2026)
+
+- **O facto:** o Gemini 3.5 Flash-Lite com o x5 + pp9 **falhou** as duas regras pré-registadas: a D30 (testes 2 e 3) e a D80 (teste 4: 88,3% < 90% de decisões certas, p95 16,6 s > 15 s). Isto não muda, e o `finalize` continua a dizer "Adotado: None".
+- **A decisão do Miguel:** usá-la na mesma, porque a alternativa em produção (só as regras) é pior nos três testes [M]: decisões certas 98/90/88% contra 89/74/67%, com 1 exclusão indevida em 344. O p95 não pesa num processo que corre uma vez por dia. O `adopted.json` diz que é uma decisão e não uma aprovação, e o site também.
+- **O que não foi medido nos testes 2 a 4:** as horas e o tamanho da equipa. Só têm números de afinação (D68: horas 82%).
+- **No cron:**
+  - a extração segue a ordem do ranking (perfil genérico): primeiro os eventos abertos, do melhor lugar para o pior;
+  - tem um teto de 12 min (`--max-minutes`), porque o job tem 30. O que falta fica para o dia seguinte;
+  - uma falha do Gemini não pára a página (`continue-on-error`). Um item sem extração fica com as regras.
+- **Efeito na `out/teste4.db` (perfil genérico, 213 extrações usadas) [M]:**
+  - saem 11 eventos do ranking, entre eles o "Build Your Bharat", que estava em 2.º lugar e só aceita certas universidades indianas;
+  - entram 18, todos do 23.º lugar para baixo: a plataforma dizia presencial ou híbrido fora de Lisboa, e a LLM lê uma 1.ª ronda online (o "como se entra" do guia v3, D55). A final de muitos é na Índia.
+  - **Limite da D80:** media quem sai pela elegibilidade, não este efeito do formato. Nos testes 2 a 4, o `format` acertou 88%, 93% e 86%.
+- **Precisa** do segredo `GEMINI_API_KEY` no GitHub (criado a 23 dez com o OK do Miguel).
+- **Para voltar atrás:** `"adopted": null` no `adopted.json`.
+

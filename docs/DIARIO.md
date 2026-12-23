@@ -4,15 +4,15 @@ O que se fez, o que se descobriu e como retomar. Escrito para quem pega no proje
 
 Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 
-## Como retomar (estado a 20 dez 2026)
+## Como retomar (estado a 23 dez 2026)
 
 **Num minuto:** as Fases 0–2, 4 e 5 estão feitas e a correr todos os dias; a Fase 3 (extração com LLM) não está adotada.
-- **Produção:** o cron diário corre no GitHub Actions e publica https://miguel-galrito.github.io/hackathon-radar/ (Vue, D72). O Devfolio está desligado (403 da Cloudflare, D78). **Falta o segredo `RADAR_DB_KEY`:** sem ele a base recomeça do zero em cada run, a guarda do triplo não funciona e cada dia todos os itens contam como novos. A Sheet só sincroniza com os segredos dela.
-- **Extração com LLM:** Gemini 3.5 Flash-Lite (quota grátis, D76) com o x5 + pp9. Falhou a D30 nos testes 2 e 3 (`eligibility` 84% e 85%). A D79 mostra que, nas decisões do ranking, acerta 98% e 90% (as regras 89% e 74%), com 1 exclusão indevida em 331. Próximo passo, se o Miguel quiser: pré-registar uma regra orientada à decisão (D80) e medi-la num teste 4.
+- **Produção:** o cron diário corre no GitHub Actions e publica https://miguel-galrito.github.io/hackathon-radar/ (Vue, D72). O Devfolio está desligado (403 da Cloudflare, D78). A base persiste entre runs desde 21 dez (segredo `RADAR_DB_KEY`). A Sheet só sincroniza com os segredos dela.
+- **Extração com LLM:** em uso desde 23 dez por decisão do Miguel (D82): Gemini 3.5 Flash-Lite (quota grátis), x5 + pp9. **Não passou** a regra em nenhum dos três testes (D58, D70, D80), mas acerta mais decisões do ranking do que as regras (98/90/88% contra 89/74/67%). No cron, tem um teto de 12 min por dia. Para melhorar: em 11 dos 13 erros do teste 4, foi a pp9 que desfez uma exclusão certa.
 - **Ranking:** `rank-v3` (D67). **Assistente:** `radar-py mcp` (D73), MCP local só de leitura.
 
 **Onde está cada coisa:**
-- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D79. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
+- **Decisões:** [DECISOES.md](DECISOES.md), de D1 a D82. As D52–D56 são o gold feito por juízes LLM; a D57 é o x4+pp8; a D58 é o teste 2 e o seu resultado; a D59 são os termos do dev.events, do HackQuest e do Kaggle; a D60 é o Kaggle ligado; a D61 é o `rank-v2` (equipas do Kaggle).
 - **Convenções de marcação:** [GUIA_MARCACAO.md](GUIA_MARCACAO.md) (guia v3, decidido pelo Miguel por perguntas).
 - **Fontes:** [FONTES.md](FONTES.md), com a medição de 20 candidatas a 12 dez, e [TERMOS.md](TERMOS.md).
 - **Colunas:** [BLUEPRINT.md](BLUEPRINT.md). **Tarefas abertas:** [TAREFAS.md](TAREFAS.md).
@@ -264,3 +264,10 @@ uv run radar-py finalize --db ../out/fontes-novas.db --split test2 --write --cou
 
 - Extração x5 nos 136 itens: 135 ok; um item deu sempre 503. Medição pré-registada (D70) corrida uma vez: `is_hackathon` 92%, `eligibility` **85%** (Wilson 78%), citações 98%, p95 6,3 s, cobertura 99% **[M]**. Falha a D30 outra vez, pela mesma margem do teste 2 (84%). Nada adotado; o teste 3 está gasto.
 - **Lição:** dois testes pré-registados dão o mesmo número (84–85%) e a afinação dá 92–94%. O que se afina em poucas centenas de itens não passa todo para eventos novos. Antes de outra tentativa, a pergunta é se a regra (90% com os 4 subcampos certos) é a certa para o uso, ou se a `eligibility` tem de se medir campo a campo.
+
+## 23 dez 2026: teste 4 (falha) e a LLM em uso por decisão
+
+- **Teste 4 (D80):** 112 eventos novos, juízes com κ 0,91–1,00, 10 desacordos decididos pelo Miguel. O x5 + pp9 deu 88,3% de decisões certas (pedia 90%) e p95 16,6 s (pedia 15 s): **falha** [M].
+- **D82:** o Miguel decidiu usá-lo na mesma, por ser melhor do que as regras em produção. O site e o README dizem que não passou.
+- **D81:** a deduplicação comparava todos os pares; agrupada, passou de 10,5 s para 35 ms com o mesmo resultado [M].
+- O cron ficou verde a 21, 22 e 23 dez, e a base persiste.

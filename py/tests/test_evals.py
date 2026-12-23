@@ -406,7 +406,8 @@ def test_adoption_env_override(tmp_path, monkeypatch) -> None:
     a = adoption.load()
     assert (a.adopted, a.prompt_version, a.postprocess) == ("gemini", "x3", "pp2")
     monkeypatch.delenv("RADAR_ADOPTED")
-    assert adoption.load().adopted is None  # o adopted.json versionado
+    v = adoption.load()  # o adopted.json versionado: decisão do Miguel (D82)
+    assert (v.adopted, v.failover, v.prompt_version, v.postprocess) == ("gemini", None, "x5", "pp9")
 
 
 def test_competition_goes_to_sheet_as_extra() -> None:

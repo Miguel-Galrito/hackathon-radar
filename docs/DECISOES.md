@@ -1712,5 +1712,6 @@ Cada decisão tem o contexto, a escolha e o custo. Quando uma mudar, não se apa
   - entram 18, todos do 23.º lugar para baixo: a plataforma dizia presencial ou híbrido fora de Lisboa, e a LLM lê uma 1.ª ronda online (o "como se entra" do guia v3, D55). A final de muitos é na Índia.
   - **Limite da D80:** media quem sai pela elegibilidade, não este efeito do formato. Nos testes 2 a 4, o `format` acertou 88%, 93% e 86%.
 - **Precisa** do segredo `GEMINI_API_KEY` no GitHub (criado a 23 dez com o OK do Miguel).
+- **1.º run em produção (23 dez, run 51396474883) [M]:** 48 chamadas em 12 min, 46 ok, 2 erros, p95 15,4 s, para uma fila de 396. Com ~40 itens novos ou mudados por dia, a fila quase não descia. O teto passa a 35 min e o job a 60 (~140 chamadas por dia [?], abaixo da quota de ~400 tentativas da D77).
 - **Para voltar atrás:** `"adopted": null` no `adopted.json`.
 

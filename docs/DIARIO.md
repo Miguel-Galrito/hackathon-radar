@@ -8,7 +8,7 @@ Legenda: **[M]** medido, **[C]** lido no código, **[?]** suposição.
 
 **Num minuto:** as Fases 0–2, 4 e 5 estão feitas e a correr todos os dias; a Fase 3 (extração com LLM) não está adotada.
 - **Produção:** o cron diário corre no GitHub Actions e publica https://miguel-galrito.github.io/hackathon-radar/ (Vue, D72). O Devfolio está desligado (403 da Cloudflare, D78). A base persiste entre runs desde 21 dez (segredo `RADAR_DB_KEY`). A Sheet só sincroniza com os segredos dela.
-- **Extração com LLM:** em uso desde 23 dez por decisão do Miguel (D82): Gemini 3.5 Flash-Lite (quota grátis), x5 + pp9. **Não passou** a regra em nenhum dos três testes (D58, D70, D80), mas acerta mais decisões do ranking do que as regras (98/90/88% contra 89/74/67%). No cron, tem um teto de 12 min por dia. Para melhorar: em 11 dos 13 erros do teste 4, foi a pp9 que desfez uma exclusão certa.
+- **Extração com LLM:** em uso desde 23 dez por decisão do Miguel (D82): Gemini 3.5 Flash-Lite (quota grátis), x5 + pp9. **Não passou** a regra em nenhum dos três testes (D58, D70, D80), mas acerta mais decisões do ranking do que as regras (98/90/88% contra 89/74/67%). No cron, tem um teto de 35 min por dia. Para melhorar: em 11 dos 13 erros do teste 4, foi a pp9 que desfez uma exclusão certa.
 - **Ranking:** `rank-v3` (D67). **Assistente:** `radar-py mcp` (D73), MCP local só de leitura.
 
 **Onde está cada coisa:**

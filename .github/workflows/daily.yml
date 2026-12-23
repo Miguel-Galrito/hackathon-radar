@@ -48,7 +48,7 @@ concurrency:
 jobs:
   radar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     outputs:
       ingest: ${{ steps.ingest.outcome }}
     env:
@@ -107,14 +107,14 @@ jobs:
 
       - name: Extração com LLM (só o que mudou; nada sem modelo adotado)
         # Uma falha do fornecedor não pára a página: sem extração, o item fica com as
-        # regras. O teto de tempo cabe nos 30 min do job; o que falta segue amanhã (D82).
+        # regras. O teto de tempo cabe nos 60 min do job; o que falta segue amanhã (D82).
         continue-on-error: true
         working-directory: py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run radar-py extract --db ../out/radar.db --max-minutes 12
+        run: uv run radar-py extract --db ../out/radar.db --max-minutes 35
 
       - name: Sync da Google Sheet
         if: env.HAS_SHEET == 'true'
